@@ -1,0 +1,95 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Summit Scouts</title>
+<style>
+:root{--ink:#2b1a0e;--cream:#f4ecd6;--wood:#cf9a55;--wood2:#b17a3c;--edge:#6b4423;--note:#f7d95e}
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;background:#9fd0e8;font:800 15px/1.35 "Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;color:var(--ink)}
+canvas{display:block}
+.hide{display:none!important}
+
+/* ---------- main menu: logo + wooden signpost over the live 3D island ---------- */
+#menu{position:fixed;inset:0;display:flex;align-items:center;padding:0 7vw;background:linear-gradient(90deg,#1a1030e0 0%,#2a1538a0 38%,#2a153800 72%),radial-gradient(ellipse at 50% 120%,#0006,#0000 60%);overflow:auto}
+.wrap{width:min(92vw,430px);margin:auto 0;padding:24px 0}
+.logo{margin:0 0 2px;color:var(--cream);font-size:clamp(54px,11vw,104px);line-height:.86;letter-spacing:-2px;font-weight:900;text-shadow:0 4px 0 #0005,0 0 30px #0004;transform:rotate(-2deg);transform-origin:left}
+.logo small{display:block;font-size:.46em;letter-spacing:.24em;margin-top:6px;color:#e9dcb4}
+.tag{margin:12px 0 22px;color:#f0e6c8;text-shadow:0 2px 0 #0007;font-weight:700}
+#home{position:relative;padding-left:26px}
+#home::before{content:"";position:absolute;left:0;top:-8px;bottom:-34px;width:16px;border-radius:8px;background:linear-gradient(90deg,#4d321b,#7a5230 40%,#5b3b20);box-shadow:3px 3px 0 #0004}
+
+/* wooden sign buttons */
+button{position:relative;isolation:isolate;display:block;width:100%;margin:10px 0;padding:14px 22px 14px 18px;border:0;background:var(--edge);color:var(--ink);font:inherit;font-size:20px;letter-spacing:.04em;text-transform:uppercase;text-align:left;cursor:pointer;
+ border-radius:10px;filter:drop-shadow(0 4px 0 #0005);transition:transform .08s}
+button::before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:8px;
+ background:repeating-linear-gradient(100deg,#0000 0 38px,#0000000f 38px 40px),linear-gradient(var(--wood),var(--wood2))}
+button:hover{transform:translateX(5px)}button:hover::before{filter:brightness(1.12)}button:active{transform:translateX(5px) translateY(2px)}
+button:disabled{opacity:.5;cursor:not-allowed}
+#home button{border-radius:0;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%)}
+#home button::before{border-radius:0;clip-path:polygon(0 0,calc(100% - 27px) 0,calc(100% - 3px) 50%,calc(100% - 27px) 100%,0 100%);inset:3px 0 3px 3px}
+#home button:nth-of-type(3){width:86%}#home button:nth-of-type(4){width:74%}
+#home button.alt{font-size:18px}
+button.alt{font-size:16px;padding:11px 18px}
+.card button{clip-path:none;font-size:16px;padding:11px 16px;text-align:center}.card button:hover{transform:none}
+
+/* paper panels for the sub-menus */
+.card{background:var(--cream);border:4px solid var(--edge);border-radius:16px;padding:22px 24px;box-shadow:6px 6px 0 #0005;color:var(--ink)}
+.card h1{margin:0 0 6px;font-size:32px;letter-spacing:-.5px}.card p{margin:6px 0 12px;font-weight:700}
+input,select,textarea{font:inherit;font-weight:700;width:100%;padding:8px 10px;border:3px solid var(--edge);border-radius:10px;margin:4px 0 10px;background:#fffaf0;color:var(--ink)}
+input[type=color]{padding:2px;height:40px}input[type=range]{padding:0;border:0;background:none}
+label{display:block;font-size:13px}textarea{resize:none;font:11px monospace;word-break:break-all}
+
+/* yellow sticky note (bottom right of the menu) */
+#note{position:fixed;right:4vw;bottom:5vh;width:min(300px,40vw);padding:14px 16px;background:var(--note);border:4px solid #8a6a14;border-radius:14px;box-shadow:4px 4px 0 #0004;font-size:14px;line-height:1.35;transform:rotate(1.2deg)}
+#note b{display:block;margin-bottom:4px;font-size:15px}
+
+/* ---------- in-game HUD ---------- */
+/* the PEAK-style status bar: stamina (green) on the left, afflictions eat the bar from the right */
+#hud{position:fixed;left:50%;bottom:20px;width:min(66vw,620px);transform:translateX(-50%);pointer-events:none}
+#sbar{position:relative;display:flex;height:34px;padding:4px;border:4px solid var(--cream);border-radius:22px;background:#0d1b1c;box-shadow:0 0 0 3px #0008,0 6px 0 #0006}
+.seg{position:relative;display:block;flex:none;height:100%;border-right:3px solid #0d1b1c;transition:width .25s ease}
+.seg.g{background:linear-gradient(#a6ee4a,#7fd22f);border-radius:16px 0 0 16px}
+.seg.gap{background:#1d3a3b}
+.seg.w{background:repeating-linear-gradient(135deg,#8f5e36 0 7px,#6d4526 7px 14px)}
+.seg.h{background:repeating-linear-gradient(135deg,#f8c93c 0 7px,#d9a21d 7px 14px)}
+.seg.c{background:repeating-linear-gradient(135deg,#53b9f2 0 7px,#2f8fcc 7px 14px)}
+.seg.i{background:repeating-linear-gradient(135deg,#f2662a 0 7px,#c9421a 7px 14px);border-right:0;border-radius:0 16px 16px 0}
+.seg .ic{position:absolute;left:50%;top:-40px;width:30px;height:30px;transform:translateX(-50%);filter:drop-shadow(0 2px 0 #0007)}
+.seg .ic svg{width:100%;height:100%;display:block}
+#compass{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:6px 18px 6px 10px;border:3px solid var(--cream);border-radius:22px;background:#1a1030cc;color:#fff;font-size:14px;pointer-events:none}
+#needle{width:28px;text-align:center;font-size:24px;line-height:1;color:#ffd27a;text-shadow:0 0 10px #ffa030;transition:transform .08s linear}
+#alt{position:fixed;top:14px;right:18px;color:#fff;text-shadow:0 2px 0 #0007;text-align:right;font-size:22px}
+#alt small{font-size:13px;opacity:.85}
+#team{position:fixed;left:18px;top:14px;color:#fff;text-shadow:0 2px 0 #0007}
+#msg{position:fixed;top:14%;width:100%;text-align:center;color:#fff;text-shadow:0 3px 0 #0008;font-size:24px;pointer-events:none}
+#cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;transition:transform .1s}
+#slots{position:fixed;right:18px;bottom:18px;display:flex;gap:8px}#slots div{width:52px;height:52px;border:3px solid var(--cream);border-radius:12px;color:#fff;text-align:center;font-size:11px;padding-top:6px;background:#0005}
+#hint{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);color:#fff;text-shadow:0 2px 0 #0009;font-size:14px;pointer-events:none;text-align:center;max-width:70vw}
+</style></head><body>
+<div id="menu"><div class="wrap">
+ <div id="home"><h1 class="logo">SUMMIT<small>SCOUTS</small></h1><p class="tag">Four scouts. One island. Hold on.</p>
+ <button id="play">Play offline</button><button id="mp">Multiplayer</button><button id="cust" class="alt">Customise</button><button id="set" class="alt">Settings</button></div>
+ <div id="pmp" class="card hide"><h1>Multiplayer</h1><p>No server needed: one player hosts, friends join with copy-and-paste codes. Same Wi-Fi works best.</p><button id="hostb">Host a game</button><button id="joinb" class="alt">Join a game</button><button class="alt back">Back</button></div>
+ <div id="phost" class="card hide"><h1>Host</h1><button id="inv">Create invite code</button><label>Invite code (send to a friend)<textarea id="invc" readonly rows="3"></textarea></label><button id="cpy" class="alt">Copy invite</button><label>Friend's reply code<textarea id="repc" rows="3"></textarea></label><button id="acc" class="alt">Connect friend</button><p id="hst"></p><button class="start">Start climbing</button><button class="alt back">Back</button></div>
+ <div id="pjoin" class="card hide"><h1>Join</h1><label>Host's invite code<textarea id="jin" rows="3"></textarea></label><button id="mkr">Create reply code</button><label>Reply code (send to host)<textarea id="jout" readonly rows="3"></textarea></label><button id="cpy2" class="alt">Copy reply</button><p id="jst"></p><button id="jstart" class="start" disabled>Start climbing</button><button class="alt back">Back</button></div>
+ <div id="pcust" class="card hide"><h1>Scout</h1><label>Name<input id="name" maxlength="12" value="Scout"></label><label>Body colour<input id="col" type="color" value="#2fb8b0"></label><label>Hat colour<input id="hat" type="color" value="#f0a030"></label><button class="alt back">Done</button></div>
+ <div id="pset" class="card hide"><h1>Settings</h1><label>Mouse sensitivity<input id="sens" type="range" min="0.2" max="3" step="0.1" value="1"></label><label>Graphics<select id="gfx"><option>low</option><option selected>medium</option><option>high</option></select></label><label>Volume<input id="vol" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+ <p style="font-size:13px"><b>Hold either mouse button</b>: grab with both hands, then <b>W/A/S/D</b> to climb. <b>Space</b> while hanging: lunge. Space on the ground: jump. <b>Shift</b>: run. <b>E</b>: use nearby item. <b>Esc</b>: menu.</p><button class="alt back">Back</button></div>
+</div>
+<div id="note"><b>Tip</b>The sun is setting. Find the crash site on the beach, then climb: hold a mouse button to grab with both hands. Camps have fires to rest by; pick up items with E.</div></div>
+
+<div id="hud" class="hide"><div id="sbar">
+ <i id="sg" class="seg g"></i><i id="sgap" class="seg gap"></i>
+ <i id="sw" class="seg w"><b class="ic"><svg viewBox="0 0 32 32"><circle cx="16" cy="9" r="5" fill="none" stroke="#2a1608" stroke-width="5"/><path d="M8 28h16l3-15H5z" fill="#8f5e36" stroke="#2a1608" stroke-width="3" stroke-linejoin="round"/></svg></b></i>
+ <i id="sh" class="seg h"><b class="ic"><svg viewBox="0 0 32 32"><path d="M11 3c1 6 10 4 11 12 1 7-4 14-11 13S4 20 8 14c3-4-2-7 3-11z" fill="#f7b92e" stroke="#2a1608" stroke-width="3" stroke-linejoin="round"/></svg></b></i>
+ <i id="sc" class="seg c"><b class="ic"><svg viewBox="0 0 32 32" fill="none" stroke-linecap="round"><g stroke="#2a1608" stroke-width="7"><path d="M16 4v24M5 10l22 12M27 10L5 22"/></g><g stroke="#8be0ff" stroke-width="3"><path d="M16 4v24M5 10l22 12M27 10L5 22"/></g></svg></b></i>
+ <i id="si" class="seg i"><b class="ic"><svg viewBox="0 0 32 32"><path d="M16 29C5 21 2 15 2 10.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 14 2.5C30 15 27 21 16 29z" fill="#f2501e" stroke="#2a1608" stroke-width="3" stroke-linejoin="round"/><path d="M17 7l-4 7 5 3-4 8" fill="none" stroke="#2a1608" stroke-width="2.6" stroke-linejoin="round"/></svg></b></i>
+</div></div>
+<div id="compass" class="hide"><div id="needle">&#9650;</div><div id="ctext"></div></div>
+<div id="alt" class="hide"></div><div id="team" class="hide"></div><div id="msg"></div><div id="cross" class="hide"></div><div id="slots" class="hide"></div><div id="hint" class="hide"></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="src/net.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/models.js"></script>
+<script src="src/gltf.js"></script>
+<script src="src/gfx.js"></script>
+<script src="src/props.js"></script>
+<script src="src/main.js"></script></body></html>
