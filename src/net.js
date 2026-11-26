@@ -1,44 +1,58 @@
-// Serverless multiplayer: the host's browser acts as the server (star topology over WebRTC data channels).
-// Players exchange two copy/paste codes (invite -> reply). No signalling server required.
+// Multiplayer: the HOST'S BROWSER IS THE SERVER (star topology: every guest connects to the host, the host relays to the others, up to 3 friends).
+// A game is a 4-digit room code. PeerJS (loaded from a CDN in index.html) is only a free matchmaking lookup that turns the code into a
+// connection; all game traffic then flows directly between the players' browsers over WebRTC. No server program to run.
 const Net={
-  role:null,myId:1,slots:[],dc:null,nextId:2,onmsg:()=>{},onleft:()=>{},onstatus:()=>{},
-  cfg:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]},
-  enc:d=>btoa(JSON.stringify({type:d.type,sdp:d.sdp})),
-  dec(s){return JSON.parse(atob(String(s).replace(/\s+/g,'')))},
-  gather(pc){return new Promise(r=>{if(pc.iceGatheringState==='complete')return r();
-    pc.addEventListener('icegatheringstatechange',()=>pc.iceGatheringState==='complete'&&r());setTimeout(r,5000)})},
-  get open(){return this.role==='host'?this.slots.some(s=>s.dc&&s.dc.readyState==='open'):!!(this.dc&&this.dc.readyState==='open')},
-  get count(){return this.slots.filter(s=>s.dc&&s.dc.readyState==='open').length},
-  // HOST: create an invite for one friend (max 3). Returns {slot, code}
-  async invite(){
-    this.role='host';this.myId=1;
-    const live=this.slots.filter(s=>s.pc.connectionState!=='closed'&&s.pc.connectionState!=='failed');
-    if(live.length>=3)throw new Error('Room is full (4 players max).');
-    const slot={id:this.nextId++,pc:new RTCPeerConnection(this.cfg)};this.slots.push(slot);
-    slot.dc=slot.pc.createDataChannel('game');
-    slot.dc.onopen=()=>{slot.dc.send(JSON.stringify({t:'welcome',id:slot.id}));this.onstatus('Player '+slot.id+' connected ('+this.count+'/3 friends)')};
-    slot.dc.onmessage=e=>{let m;try{m=JSON.parse(e.data)}catch{return}if(m.t!=='s')return;m.id=slot.id;
-      const out=JSON.stringify(m);for(const o of this.slots)if(o!==slot&&o.dc.readyState==='open')o.dc.send(out);this.onmsg(m)};
-    const gone=()=>{if(slot.gone)return;slot.gone=true;const out=JSON.stringify({t:'left',id:slot.id});
-      for(const o of this.slots)if(o!==slot&&o.dc.readyState==='open')o.dc.send(out);this.onleft(slot.id);this.onstatus('Player '+slot.id+' left')};
-    slot.dc.onclose=gone;slot.pc.onconnectionstatechange=()=>{if(['failed','closed','disconnected'].includes(slot.pc.connectionState))gone()};
-    await slot.pc.setLocalDescription(await slot.pc.createOffer());await this.gather(slot.pc);
-    return {slot,code:this.enc(slot.pc.localDescription)};
-  },
-  // HOST: paste the friend's reply code
-  async accept(slot,code){await slot.pc.setRemoteDescription(this.dec(code))},
-  // GUEST: paste the host's invite code, returns reply code to send back
-  async join(code){
-    this.role='guest';const pc=new RTCPeerConnection(this.cfg);this.pc=pc;
-    pc.ondatachannel=e=>{const dc=e.channel;this.dc=dc;
-      dc.onopen=()=>this.onstatus('Connected to host!');
-      dc.onclose=()=>{this.onstatus('Disconnected from host');this.onleft('*')};
-      dc.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch{return}
-        if(m.t==='welcome')this.myId=m.id;else if(m.t==='left')this.onleft(m.id);else if(m.t==='s')this.onmsg(m)}};
-    await pc.setRemoteDescription(this.dec(code));await pc.setLocalDescription(await pc.createAnswer());await this.gather(pc);
-    return this.enc(pc.localDescription);
-  },
-  send(obj){obj.id=this.myId;const s=JSON.stringify(obj);
-    if(this.role==='host'){for(const o of this.slots)if(o.dc.readyState==='open')o.dc.send(s)}
-    else if(this.dc&&this.dc.readyState==='open')this.dc.send(s)}
+  role:null,myId:1,slots:[],conn:null,peer:null,nextId:2,started:false,code:null,full:false,
+  onmsg:()=>{},onleft:()=>{},onstatus:()=>{},onstart:()=>{},
+  PFX:'summitscouts-',
+  opts:{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]}},
+  get open(){return this.role==='host'?this.slots.some(s=>!s.gone&&s.conn.open):!!(this.conn&&this.conn.open)},
+  get count(){return this.slots.filter(s=>!s.gone&&s.conn.open).length},
+  _peer(id){if(typeof Peer==='undefined')throw new Error('The multiplayer library did not load. Check your internet connection and reload.');return new Peer(id,this.opts)},
+  _err(e){const t=e&&e.type;if(t==='peer-unavailable')return new Error('No game found with that code. Check the numbers and that the host is still waiting.');
+    if(['timeout','network','server-error','socket-error','socket-closed'].includes(t))return new Error('Could not reach the matchmaking service. Check your internet and try again.');
+    return e instanceof Error?e:new Error(String(t||e))},
+  // HOST: reserve a random 4-digit room code. Resolves with the code.
+  async host(){
+    if(this.role==='host'&&this.code&&this.peer&&!this.peer.destroyed)return this.code;
+    this.leave();this.role='host';this.myId=1;
+    for(let i=0;i<20;i++){const code=String(1000+Math.floor(Math.random()*9000));
+      try{await this._claim(code);this.code=code;return code}catch(e){if(e&&e.type==='unavailable-id')continue;this.leave();throw this._err(e)}}
+    this.leave();throw new Error('Could not get a free room code. Try again.')},
+  _claim(code){return new Promise((res,rej)=>{let done=false;const p=this._peer(this.PFX+code);this.peer=p;
+    const to=setTimeout(()=>{if(!done){done=true;try{p.destroy()}catch{}rej({type:'timeout'})}},10000);
+    p.on('open',()=>{if(done)return;done=true;clearTimeout(to);res()});
+    p.on('error',e=>{if(!done){done=true;clearTimeout(to);try{p.destroy()}catch{}rej(e)}else this.onstatus('Connection problem: '+((e&&e.type)||e))});
+    p.on('disconnected',()=>{if(!p.destroyed)try{p.reconnect()}catch{}}); // keep the room alive if the lookup connection blips
+    p.on('connection',c=>this._accept(c))})},
+  _accept(conn){
+    if(this.slots.filter(s=>!s.gone).length>=3){conn.on('open',()=>{conn.send({t:'full'});setTimeout(()=>conn.close(),400)});return}
+    const slot={id:this.nextId++,conn,gone:false};this.slots.push(slot);
+    const others=()=>this.slots.filter(o=>o!==slot&&!o.gone&&o.conn.open);
+    conn.on('open',()=>{conn.send({t:'welcome',id:slot.id,go:this.started});this.onstatus('Player '+slot.id+' joined ('+this.count+'/3 friends)')});
+    conn.on('data',m=>{if(!m||m.t!=='s')return;m.id=slot.id;for(const o of others())o.conn.send(m);this.onmsg(m)}); // host relays to the other guests
+    const gone=()=>{if(slot.gone)return;slot.gone=true;for(const o of others())o.conn.send({t:'left',id:slot.id});this.onleft(slot.id);this.onstatus('Player '+slot.id+' left')};
+    conn.on('close',gone);conn.on('error',gone)},
+  // HOST: tell everyone the climb has started
+  startGame(){if(this.role!=='host')return;this.started=true;for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'go'})},
+  // GUEST: join a room by its 4-digit code
+  join(code){code=String(code).replace(/\D/g,'');if(code.length!==4)return Promise.reject(new Error('Enter the 4-digit room code.'));
+    this.leave();this.role='guest';this.full=false;
+    return new Promise((res,rej)=>{let done=false,to;const fail=e=>{if(done)return;done=true;clearTimeout(to);this.leave();rej(this._err(e))};
+      let p;try{p=this._peer(undefined)}catch(e){this.leave();return rej(e)}this.peer=p;to=setTimeout(()=>fail({type:'timeout'}),15000);
+      p.on('error',e=>done?this.onstatus('Connection problem: '+((e&&e.type)||e)):fail(e));
+      p.on('open',()=>{const c=p.connect(this.PFX+code,{reliable:true,serialization:'json'});this.conn=c;
+        c.on('data',m=>{if(!m)return;
+          if(m.t==='welcome'){this.myId=m.id;if(!done){done=true;clearTimeout(to);this.code=code;this.onstatus('Connected to host!');res()}if(m.go){this.started=true;this.onstart()}}
+          else if(m.t==='go'){this.started=true;this.onstart()}
+          else if(m.t==='full'){this.full=true;fail(new Error('That game is full (4 players max).'))}
+          else if(m.t==='left')this.onleft(m.id);else if(m.t==='s')this.onmsg(m)});
+        c.on('close',()=>{if(this.full||!this.role)return;this.onstatus('Disconnected from host');this.onleft('*')});
+        c.on('error',e=>fail(e))})})},
+  leave(){const was=this.role;for(const s of this.slots)try{s.conn.close()}catch{}
+    try{this.conn&&this.conn.close()}catch{}try{this.peer&&this.peer.destroy()}catch{}
+    this.slots=[];this.peer=null;this.conn=null;this.role=null;this.code=null;this.started=false;this.nextId=2;this.myId=1;if(was)this.onleft('*')},
+  send(obj){obj.id=this.myId;
+    if(this.role==='host'){for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send(obj)}
+    else if(this.conn&&this.conn.open)this.conn.send(obj)}
 };

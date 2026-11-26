@@ -4,51 +4,66 @@ Co-op climbing game (Three.js). No build step and no server needed.
 
 ## Put it on GitHub Pages (free hosting)
 1. On github.com click **New repository**, name it (e.g. `summit-scouts`), set it **Public**, and create it.
-2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (7 files; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
+2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (8 files; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
 3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and **Save**.
 4. After about a minute your game is live at `https://YOUR-USERNAME.github.io/summit-scouts/`. Share that link; friends can use it for multiplayer.
 
-Notes: `src/models.js` is about 5.5 MB (all the 3D models), well inside GitHub's limits. The first load takes several seconds while the mountain is generated. It needs internet to load three.js from the jsDelivr CDN. Use a desktop browser (Chrome, Edge or Firefox) with hardware acceleration on.
+Notes: `src/models.js` is about 5.5 MB (all the 3D models), well inside GitHub's limits. The first load takes a while (the new terrain is heavier to generate) while the mountain is built. It needs internet to load three.js from the jsDelivr CDN. Use a desktop browser (Chrome, Edge or Firefox) with hardware acceleration on.
 
 ## Play
 - Double-click `index.html` (works from a folder), or use the GitHub Pages link above.
 - Needs internet to load three.js from the jsDelivr CDN. If something breaks, a red bar at the top shows the error.
 
-## Multiplayer (host acts as the server)
-One player hosts; up to 3 friends join over WebRTC. No separate server.
-1. Host: Multiplayer > Host a game > Create invite code, send it to a friend (chat/message).
-2. Friend: Multiplayer > Join a game > paste the code > Create reply code, send it back.
-3. Host: paste the reply > Connect friend. Repeat for each friend (a new invite per friend).
-4. Everyone clicks Start climbing. Press Esc to open the menu (e.g. to invite more people).
-Best on the same Wi-Fi/LAN. Over the internet it uses Google's public STUN server; strict school or
-corporate networks that block peer-to-peer UDP may fail to connect. If the host leaves, the game ends for guests.
+## Multiplayer (the host is the server)
+The host's browser is the game server: friends connect to the host, and the host relays everyone's positions (star topology, up to 3 friends, 4 players total). A game is a **4-digit room code**.
+1. Host: Multiplayer > Host a game. Tell friends the 4 digits.
+2. Friends: Multiplayer > Join a game > type the digits > Join.
+3. Host clicks **Start climbing**. Friends get a "host started" notice and click Start climbing too (players joining later are told the game is already running).
+4. Esc opens the menu any time; Multiplayer > Leave current game disconnects you.
+
+A short code can't find another computer by itself, so a free public PeerJS matchmaking service (loaded from jsDelivr / peerjs.com) is used only to look up the code and introduce the browsers. After that all game data goes directly between players over WebRTC; there is no game server to run. It needs internet for everyone, and strict school or corporate networks that block peer-to-peer traffic may fail to connect. If the lookup service is down, multiplayer says so (offline play is unaffected). The host leaving ends the game for guests. Codes are only 4 digits, so anyone who guesses one while your room is open could join; close the room (Leave current game) once your friends are in.
 
 ## Controls
-- Mouse: look. **Hold either mouse button = grab with BOTH hands** (aim at rock within arm's reach; the crosshair turns green when something is grabbable). Release the button to let go.
+- Mouse: look. **Hold a grab button = grab with BOTH hands** (default: left or right mouse button; both grab buttons are rebindable under Settings > Rebind keys, to any key or any mouse button incl. middle and side buttons) (aim at rock within arm's reach; the crosshair turns green when something is grabbable). Release the button to let go.
 - **W / A / S / D while hanging**: climb up / sideways / down. Your hands slide along the wall with you, so you climb continuously with no re-grabbing. Near a flat ledge, keep holding W and you pull yourself over it.
 - **Space while hanging**: lunge in the direction you are looking (jump between holds). Space on the ground: jump. Shift: run. E: use nearby item. Esc: menu.
 - **Angle matters.** Climbing is fastest on slabs (leaning back), normal on vertical walls, and slow and tiring on overhangs and ceilings. Walking is slower uphill (much slower on steep slopes) and faster downhill.
+- **Ragdoll.** Hard landings and long falls send you limp: a physics skeleton tumbles down the rock with a third-person camera, and you take extra damage from each hard impact. Get up with Space (or C) once you stop moving. Press **C** any time to go limp on purpose.
 - Pulling over a ledge (mantle) needs a ledge within hand reach, costs stamina and takes a moment. You can't mantle off a steep overhang.
 - Hanging drains stamina. Rest on ledges, the beach and the trail to recover.
 
 ## The map
-- You start on a wide sandy **beach** with old stone ruins. Walk across it to the foot of the mountain.
-- The mountain is **~217 m tall** (about twice the old one) and is a real 3D rock mass: a chunky pile of boulders, cliff bands, huge shelves, overhangs, long outcrops, arches with windows, caverns, tunnels, chimneys and cracks. Every surface is grabbable, ceilings included.
-- **There is no trail.** Every metre is a climb. Plan a route from rest ledge to rest ledge: reading the rock is the game.
-- Six biomes by altitude, shown by name on the altitude readout: Shore, Tropics, Mesa, Alpine (cold, snowy teal rock), Caldera (dark ash rock) and Peak (snow). It gets colder as you climb.
-- Food and camps sit on flat shelves at six height tiers.
-- First load takes several seconds while the mountain is generated.
+- You start on a wide sandy **beach** with old stone ruins and walk to the foot of the mountain.
+- The mountain (**~200 m**) is generated by `src/terrain.js` (v2, a natural heightfield): four chained hills, **Jungle** (~50 m), **Desert** (~100 m), **Alpine** (~150 m) and **Caldera** with the summit. Every cliff band wanders, merges and splits, leaves walkable ramp gullies, and a 3D noise pass bulges and undercuts the faces into real overhangs. Each of the first three hills has a levelled camp shelf with a campfire on its plateau.
+- Rock is added in three seeded passes: macro obstacles (boulders, buttresses, buttes, hoodoos, arches, shards, noses, chasms), medium pieces (ledges, ramps, roofs, alcoves, rock piles) and micro footholds, with a guarantee that no steep stretch of wall is more than about 7 m from a rest spot; floating rock specks are cleaned up.
+- Biomes follow the hills (Shore, Jungle, Desert, Alpine, Caldera) and are shown on the altitude readout; each has its own rock and ground colours and temperature (Alpine is cold).
+- The map is deterministic. Everyone gets the same one from the fixed seed `WORLD_SEED` at the top of `terrain.js` (change it for a different mountain). If a `DailySeed` global exists (`DailySeed.seed`) it is used instead.
+- First load takes longer than before while the mountain is generated.
 
 ## Look and models
 - **Sunset.** A fixed low sun lights the island: procedural sky with sun disc, stars and clouds, a glittering sea, warm sun-ward haze, and a post pass (bloom, god rays, filmic grade). The mountain's shadows and ambient occlusion are baked into the terrain when it is generated. Graphics: **low** = direct render, **medium** = post-processing, **high** = post + anti-aliased HDR + sharper resolution. Change the sun direction or colours at the top of `src/gfx.js`.
-- **Models** (embedded in `src/models.js`): rigged hiker (teammates, survivors), A-frame tent, campfire with animated flames and real light, lantern, backpack, wooden crate, rope coil, compass, binoculars, first-aid kit, mushrooms, bushes, and the beach crash site (with solid collision). Palms, pines and boulders are generated in code and sway in the wind.
-- **Survivors** wave when you get close. The crash site and every camp have one. Teammates raise their arms when climbing.
+- **Models** (embedded in `src/models.js`): rigged hiker (other players), A-frame tent, campfire with animated flames and real light, lantern, backpack, wooden crate, rope coil, compass, binoculars, first-aid kit, mushrooms, bushes, and the beach crash site (with solid collision). Palms, pines and boulders are generated in code and sway in the wind.
 
-## Items (press E)
-Mushroom (food), Medkit (health), Lantern (warmth), Compass (shows the way and distance to the summit for 3 min), Rope (cheaper climbing for 90 s), Binoculars (hold **Z** to zoom), Supply pack (a bit of everything), Crate (opens into two more items). Rest by a campfire to warm up, heal and recover stamina faster.
+## Inventory and items
+Pressing **E** picks an item up into your inventory instead of using it. You have **3 hand slots** (keys **1-3**, instant) and **4 backpack slots** (keys **4-7**, about a second to dig out). Hold **Q** and press a number to drop an item, hold **R** and press a number to swap it between hands and backpack. Crates still open on E into two more items.
+
+| Item | Weight | Effect |
+|---|---|---|
+| Mushroom | 0.5 kg | Hunger and a little stamina |
+| Bandage | 0.3 kg | +20 health |
+| Medkit | 2 kg | +50 health |
+| Lantern | 3 kg | Warmth |
+| Compass | 0.5 kg | Arrow to the summit for 3 min |
+| Rope | 4 kg | Cheaper climbing for 90 s |
+| Binoculars | 1.5 kg | Hold **Z** to zoom while carried (not used up) |
+| Supply pack | 5 kg | Food and stamina, no healing |
+
+**Health does not regenerate.** Only bandages and medkits heal you (resting at a fire still warms you and restores stamina).
+
+**Weight.** Everything you carry counts toward your load (shown above the slots). A heavier load shrinks your maximum stamina (brown segment of the bar), drains stamina faster while hanging, running, jumping and mantling, slows stamina recovery, slows walking, and above about 8 kg also drains stamina while you walk.
 
 ## Files
-`index.html`, `src/main.js` (game), `src/gfx.js` (sunset rendering), `src/props.js` (procedural models), `src/gltf.js` (model loader), `src/models.js` (embedded models), `src/ui.js`, `src/net.js`.
+`index.html`, `src/main.js` (game), `src/terrain.js` (world generator), `src/gfx.js` (sunset rendering), `src/props.js` (procedural models), `src/gltf.js` (model loader), `src/models.js` (embedded models), `src/ui.js`, `src/net.js` (multiplayer).
 
 ## Status bar
 One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show as striped segments that eat into your maximum stamina from the right. Eat food and cocoa, use medkits, and avoid being cold or hurt to keep the bar long.

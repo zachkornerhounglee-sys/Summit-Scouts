@@ -34,8 +34,12 @@ button.alt{font-size:16px;padding:11px 18px}
 .card{background:var(--cream);border:4px solid var(--edge);border-radius:16px;padding:22px 24px;box-shadow:6px 6px 0 #0005;color:var(--ink)}
 .card h1{margin:0 0 6px;font-size:32px;letter-spacing:-.5px}.card p{margin:6px 0 12px;font-weight:700}
 input,select,textarea{font:inherit;font-weight:700;width:100%;padding:8px 10px;border:3px solid var(--edge);border-radius:10px;margin:4px 0 10px;background:#fffaf0;color:var(--ink)}
-input[type=color]{padding:2px;height:40px}input[type=range]{padding:0;border:0;background:none}
-label{display:block;font-size:13px}textarea{resize:none;font:11px monospace;word-break:break-all}
+input[type=color]{padding:2px;height:40px}
+.big{display:block;width:100%;text-align:center;font-size:56px;letter-spacing:.25em;font-weight:900;padding:4px 4px 4px .25em;margin:4px 0 10px;background:#fffaf0;border:3px solid var(--edge);border-radius:12px;user-select:all}input.big{font-size:48px}input[type=range]{padding:0;border:0;background:none}
+label{display:block;font-size:13px}
+.kr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:1px 0}.kr span{font-size:13px}
+.card button.kb{width:112px;margin:3px 0;padding:6px 8px;font-size:14px;flex:none}.card button.kb.wait{filter:brightness(1.3)}
+#kbl{max-height:44vh;overflow:auto;padding-right:6px;margin-bottom:8px}textarea{resize:none;font:11px monospace;word-break:break-all}
 
 /* yellow sticky note (bottom right of the menu) */
 #note{position:fixed;right:4vw;bottom:5vh;width:min(300px,40vw);padding:14px 16px;background:var(--note);border:4px solid #8a6a14;border-radius:14px;box-shadow:4px 4px 0 #0004;font-size:14px;line-height:1.35;transform:rotate(1.2deg)}
@@ -61,20 +65,33 @@ label{display:block;font-size:13px}textarea{resize:none;font:11px monospace;word
 #team{position:fixed;left:18px;top:14px;color:#fff;text-shadow:0 2px 0 #0007}
 #msg{position:fixed;top:14%;width:100%;text-align:center;color:#fff;text-shadow:0 3px 0 #0008;font-size:24px;pointer-events:none}
 #cross{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #0008;transition:transform .1s}
-#slots{position:fixed;right:18px;bottom:18px;display:flex;gap:8px}#slots div{width:52px;height:52px;border:3px solid var(--cream);border-radius:12px;color:#fff;text-align:center;font-size:11px;padding-top:6px;background:#0005}
+/* inventory: 3 hand slots (1-3) + 4 backpack slots (4-7) */
+#slots{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;pointer-events:none;color:#fff;text-shadow:0 2px 0 #0008}
+#slots .ld{font-size:13px;padding:2px 10px;border-radius:10px;background:#0006}#slots .ld.md{color:#ffd27a}#slots .ld.hv{color:#ff8a6a}
+#slots .grp{display:flex;gap:6px;position:relative;padding-top:15px}
+#slots .gl{position:absolute;top:0;right:2px;font-style:normal;font-size:10px;letter-spacing:.12em;text-transform:uppercase;opacity:.85}
+.sl{position:relative;width:58px;height:58px;border:3px solid var(--cream);border-radius:12px;background:#0007;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden}
+.sl.pk{width:50px;height:50px;border-color:var(--wood);background:#2b1a0ea0}
+.sl.em{opacity:.5}
+.sl i{position:absolute;left:5px;top:2px;font-style:normal;font-size:11px;opacity:.9}
+.sl b{font-size:22px;line-height:1.1}
+.sl span{font-size:9px;line-height:1.1;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.sl.dig{outline:3px solid var(--note);outline-offset:-3px;animation:dg .45s infinite alternate}@keyframes dg{to{background:#f7d95e55}}
 #hint{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);color:#fff;text-shadow:0 2px 0 #0009;font-size:14px;pointer-events:none;text-align:center;max-width:70vw}
 </style></head><body>
 <div id="menu"><div class="wrap">
  <div id="home"><h1 class="logo">SUMMIT<small>SCOUTS</small></h1><p class="tag">Four scouts. One island. Hold on.</p>
  <button id="play">Play offline</button><button id="mp">Multiplayer</button><button id="cust" class="alt">Customise</button><button id="set" class="alt">Settings</button></div>
- <div id="pmp" class="card hide"><h1>Multiplayer</h1><p>No server needed: one player hosts, friends join with copy-and-paste codes. Same Wi-Fi works best.</p><button id="hostb">Host a game</button><button id="joinb" class="alt">Join a game</button><button class="alt back">Back</button></div>
- <div id="phost" class="card hide"><h1>Host</h1><button id="inv">Create invite code</button><label>Invite code (send to a friend)<textarea id="invc" readonly rows="3"></textarea></label><button id="cpy" class="alt">Copy invite</button><label>Friend's reply code<textarea id="repc" rows="3"></textarea></label><button id="acc" class="alt">Connect friend</button><p id="hst"></p><button class="start">Start climbing</button><button class="alt back">Back</button></div>
- <div id="pjoin" class="card hide"><h1>Join</h1><label>Host's invite code<textarea id="jin" rows="3"></textarea></label><button id="mkr">Create reply code</button><label>Reply code (send to host)<textarea id="jout" readonly rows="3"></textarea></label><button id="cpy2" class="alt">Copy reply</button><p id="jst"></p><button id="jstart" class="start" disabled>Start climbing</button><button class="alt back">Back</button></div>
+ <div id="pmp" class="card hide"><h1>Multiplayer</h1><p>The host's game is the server. Host a game to get a 4-digit code. Friends pick Join and type it. Up to 4 players, works over the internet.</p><button id="hostb">Host a game</button><button id="joinb" class="alt">Join a game</button><button id="leaveb" class="alt hide">Leave current game</button><button class="alt back">Back</button></div>
+ <div id="phost" class="card hide"><h1>Your room</h1><p>Give friends this code:</p><div id="hcode" class="big">····</div><p id="hst"></p><button id="hstart" class="start">Start climbing</button><button class="alt back">Back</button></div>
+ <div id="pjoin" class="card hide"><h1>Join</h1><label>Room code<input id="jcode" class="big" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off"></label><button id="jgo">Join</button><p id="jst"></p><button id="jstart" class="start" disabled>Start climbing</button><button class="alt back">Back</button></div>
  <div id="pcust" class="card hide"><h1>Scout</h1><label>Name<input id="name" maxlength="12" value="Scout"></label><label>Body colour<input id="col" type="color" value="#2fb8b0"></label><label>Hat colour<input id="hat" type="color" value="#f0a030"></label><button class="alt back">Done</button></div>
+ <div id="pkeys" class="card hide"><h1>Controls</h1><p>Click a control, then press the new key, or click a mouse button (left, middle, right or side) on an empty part of this page. Anything already in use is swapped. Esc cancels.</p><div id="kbl"></div><button id="kreset" class="alt">Reset to defaults</button><button id="kback" class="alt">Back</button></div>
  <div id="pset" class="card hide"><h1>Settings</h1><label>Mouse sensitivity<input id="sens" type="range" min="0.2" max="3" step="0.1" value="1"></label><label>Graphics<select id="gfx"><option>low</option><option selected>medium</option><option>high</option></select></label><label>Volume<input id="vol" type="range" min="0" max="1" step="0.05" value="0.5"></label>
- <p style="font-size:13px"><b>Hold either mouse button</b>: grab with both hands, then <b>W/A/S/D</b> to climb. <b>Space</b> while hanging: lunge. Space on the ground: jump. <b>Shift</b>: run. <b>E</b>: use nearby item. <b>Esc</b>: menu.</p><button class="alt back">Back</button></div>
+ <button id="kbo" class="alt">Rebind keys</button>
+ <p style="font-size:13px"><b>Hold a grab button</b> (default: either mouse button; rebindable to any key or mouse button): grab with both hands, then <b>W/A/S/D</b> to climb. <b>Space</b> while hanging: lunge. Space on the ground: jump. <b>Shift</b>: run. Default keys (all rebindable): <b>E</b> pick up, <b>1-3</b> hand slots, <b>4-7</b> backpack slots, hold <b>Q</b>+number drop, hold <b>R</b>+number swap, <b>C</b> go limp. <b>Esc</b>: menu.</p><button class="alt back">Back</button></div>
 </div>
-<div id="note"><b>Tip</b>The sun is setting. Find the crash site on the beach, then climb: hold a mouse button to grab with both hands. Camps have fires to rest by; pick up items with E.</div></div>
+<div id="note"><b>Tip</b>The sun is setting. Find the crash site on the beach, then climb: hold a grab button (default: a mouse button) to grab with both hands. Camps have fires to rest by. Press E to pick things up, then use them from your slots (1-7). Health never regrows on its own: bandages and medkits only. Heavy loads drain stamina.</div></div>
 
 <div id="hud" class="hide"><div id="sbar">
  <i id="sg" class="seg g"></i><i id="sgap" class="seg gap"></i>
@@ -86,9 +103,11 @@ label{display:block;font-size:13px}textarea{resize:none;font:11px monospace;word
 <div id="compass" class="hide"><div id="needle">&#9650;</div><div id="ctext"></div></div>
 <div id="alt" class="hide"></div><div id="team" class="hide"></div><div id="msg"></div><div id="cross" class="hide"></div><div id="slots" class="hide"></div><div id="hint" class="hide"></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="src/net.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/models.js"></script>
+<script src="src/terrain.js"></script>
 <script src="src/gltf.js"></script>
 <script src="src/gfx.js"></script>
 <script src="src/props.js"></script>
