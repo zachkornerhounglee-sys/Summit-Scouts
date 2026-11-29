@@ -1,6 +1,6 @@
 // Procedural models + helpers (global Props). Everything is generated in code: no external assets.
 const Props=(()=>{
- const P={time:{value:0},chunks:[]};
+ const P={time:{value:0},wind:{value:1},viewMul:1,shadowOn:false,shadowFar:80,chunks:[]};
  const col=(r,g,b)=>[r,g,b];
  // ---- tiny geometry builder (positions/colours/indices) so many parts merge into ONE draw call
  class B{constructor(){this.p=[];this.c=[];this.i=[]}
@@ -47,25 +47,25 @@ const Props=(()=>{
   for(let i=0;i<n;i++){const y=pos.getY(i),t=Math.max(0,Math.min(1,y*.5+.55));cols[i*3]=lerp(.4,.62,t);cols[i*3+1]=lerp(.36,.56,t);cols[i*3+2]=lerp(.34,.5,t)}
   g.setAttribute('color',new THREE.BufferAttribute(cols,3));const f=g.toNonIndexed();f.computeVertexNormals();return f};
  // ---- materials with wind sway (patched vertex shader); amount ~ metres of tip travel
- P.windMat=(base,amount)=>{base.onBeforeCompile=sh=>{sh.uniforms.uTime=P.time;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
+ P.windMat=(base,amount)=>{base.onBeforeCompile=sh=>{sh.uniforms.uTime=P.time;sh.uniforms.uWind=P.wind;sh.vertexShader='uniform float uTime;uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);
 #ifdef USE_INSTANCING
  float ph=instanceMatrix[3].x*0.07+instanceMatrix[3].z*0.11;
 #else
  float ph=0.0;
 #endif
  float sw=sin(uTime*1.4+ph)*0.6+sin(uTime*2.9+ph*1.7)*0.3;float hh=max(position.y,0.0);
- transformed.x+=sw*${amount.toFixed(3)}*hh*hh*0.02;transformed.z+=cos(uTime*1.1+ph)*${amount.toFixed(3)}*hh*hh*0.012;`)};return base};
+ transformed.x+=sw*uWind*${amount.toFixed(3)}*hh*hh*0.02;transformed.z+=cos(uTime*1.1+ph)*uWind*${amount.toFixed(3)}*hh*hh*0.012;`)};return base};
  P.std=(o)=>new THREE.MeshStandardMaterial(Object.assign({vertexColors:true,roughness:.85,metalness:0},o||{}));
  // ---- chunked instancing: many instances grouped per spatial cell so far-away cells can be hidden
  P.instanced=(scene,geo,mat,pts,place,cell=64,far=420)=>{const cells=new Map(),m4=new THREE.Matrix4();
   pts.forEach((p,i)=>{const k=Math.floor(p.x/cell)+','+Math.floor(p.y/50)+','+Math.floor(p.z/cell);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(p)});
   const out=[];for(const list of cells.values()){const im=new THREE.InstancedMesh(geo,mat,list.length);const c=new THREE.Vector3();
    list.forEach((p,i)=>{place(m4,p,i);im.setMatrixAt(i,m4);c.add(p)});c.multiplyScalar(1/list.length);let r=0;list.forEach(p=>r=Math.max(r,p.distanceTo(c)));
-   im.frustumCulled=false;im.userData={c:c.clone(),r:r+(geo.boundingSphere?geo.boundingSphere.radius*2:4),far};scene.add(im);P.chunks.push(im);out.push(im)}
+   im.frustumCulled=false;im.castShadow=false;im.receiveShadow=true;im.userData={c:c.clone(),r:r+(geo.boundingSphere?geo.boundingSphere.radius*2:4),far};scene.add(im);P.chunks.push(im);out.push(im)}
   return out};
  const fr=new THREE.Frustum(),pm=new THREE.Matrix4(),sph=new THREE.Sphere();
  P.cull=(camera,far=420)=>{camera.updateMatrixWorld();pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(pm);
-  for(const m of P.chunks){const u=m.userData;sph.center.copy(u.c);sph.radius=u.r;m.visible=camera.position.distanceTo(u.c)-u.r<(u.far||far)&&fr.intersectsSphere(sph)}};
+  for(const m of P.chunks){const u=m.userData;sph.center.copy(u.c);sph.radius=u.r;const dd=camera.position.distanceTo(u.c)-u.r;m.visible=dd<(u.far||far)*P.viewMul&&fr.intersectsSphere(sph);m.castShadow=P.shadowOn&&dd<P.shadowFar}};
  // ---- soft glow sprite texture + sparks
  P.glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})();
  P.sparks=(n,color)=>{const geo=new THREE.BufferGeometry(),pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);geo.setAttribute('position',new THREE.BufferAttribute(pos,3));
@@ -86,7 +86,7 @@ const Props=(()=>{
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),new THREE.MeshStandardMaterial({color:0xffd27a,emissive:0xffa030,emissiveIntensity:.8,roughness:.4,metalness:.5}));ball.position.y=15.2;g.add(ball);
   const geo=new THREE.PlaneGeometry(7,4,14,8),cols=[],p=geo.attributes.position;for(let i=0;i<p.count;i++){const v=(p.getY(i)+2)/4,stripe=v>.38&&v<.62;const c=stripe?[.95,.92,.85]:[.9,.18,.16];cols.push(...c)}geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
   const mat=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.8,metalness:0});
-  mat.onBeforeCompile=sh=>{sh.uniforms.uTime=P.time;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);float k=(position.x+3.5)/7.0;transformed.z+=sin(position.x*1.6-uTime*5.0)*0.45*k+sin(position.y*2.0-uTime*3.0)*0.12*k;transformed.y+=sin(position.x*1.2-uTime*4.0)*0.12*k;`)};
+  mat.onBeforeCompile=sh=>{sh.uniforms.uTime=P.time;sh.uniforms.uWind=P.wind;sh.vertexShader='uniform float uTime;uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=vec3(position);float k=(position.x+3.5)/7.0;transformed.z+=(sin(position.x*1.6-uTime*5.0)*0.45*k+sin(position.y*2.0-uTime*3.0)*0.12*k)*(0.55+0.45*uWind);transformed.y+=sin(position.x*1.2-uTime*4.0)*0.12*k;`)};
   const cloth=new THREE.Mesh(geo,mat);cloth.position.set(3.7,12.8,0);g.add(cloth);return g};
   // merge baked parts that share a material into one mesh each (hundreds of nodes -> a handful of draw calls)
  P.merge=parts=>{const by=new Map();parts.forEach(p=>{if(!by.has(p.material))by.set(p.material,[]);by.get(p.material).push(p.geometry)});const grp=new THREE.Group();
