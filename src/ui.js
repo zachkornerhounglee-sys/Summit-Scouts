@@ -7,7 +7,7 @@ const ACTIONS=[['grab','Grab, both hands (hold)','Mouse0'],['grab2','Grab, alt (
  ...[1,2,3,4,5,6,7].map(n=>['s'+n,n<4?'Hand slot '+n:'Backpack slot '+(n-3),'Digit'+n]),
  ['emote','Emote wheel (hold)','KeyG'],['ping','Ping / mark a route','KeyX'],['rope','Tie in / untie rope','KeyF'],['help','Give a teammate a hand','KeyT'],['map','Expedition map','KeyM'],['photo','Group photo (near summit)','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY']];
 const DEFAULT_KEYS=Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]]));
-const keyName=c=>/^Mouse\d/.test(c)?({Mouse0:'Left Click',Mouse1:'Middle Click',Mouse2:'Right Click'}[c]||'Mouse '+(+c.slice(5)+1)):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',Tab:'Tab',Backquote:'`',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Enter',CapsLock:'Caps'}[c])||(/^Key/.test(c)?c.slice(3):/^Digit/.test(c)?c.slice(5):/^Numpad/.test(c)?'Num '+c.slice(6):c);
+const keyName=c=>/^Mouse\d/.test(c)?({Mouse0:'Left Click',Mouse1:'Middle Click',Mouse2:'Right Click',Mouse3:'Back Button',Mouse4:'Forward Button'}[c]||'Mouse '+(+c.slice(5)+1)):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',Tab:'Tab',Backquote:'`',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Enter',CapsLock:'Caps'}[c])||(/^Key/.test(c)?c.slice(3):/^Digit/.test(c)?c.slice(5):/^Numpad/.test(c)?'Num '+c.slice(6):c);
 // ---- touch devices: detected once; S.touchUI (auto | on | off) can override it. First launch on a phone starts on light graphics.
 const IS_TOUCH=(()=>{try{return matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&!matchMedia('(pointer:fine)').matches)}catch{return false}})();
 const TouchUI={on:()=>S.touchUI==='on'||(S.touchUI!=='off'&&IS_TOUCH)};
@@ -41,9 +41,19 @@ function banner(t){t=String(t);try{Game.failBoot&&Game.failBoot(t)}catch{}
  bannerCur=t;b.style.display='flex';$('errt').textContent=t+(bannerN>1?'  (\u00D7'+bannerN+')':'')}
 addEventListener('error',e=>{const m=(e.error&&e.error.message)||e.message;Game.error=Game.error||m;banner('Error: '+m+(IS_TOUCH?'':' (press F12 for details)'))});
 addEventListener('unhandledrejection',e=>banner('Error: '+(e.reason&&e.reason.message||e.reason)));
+let pauseContext=false;
+let settingsReturn='home';
 const page=p=>{
-['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal'].forEach(i=>$(i).classList.toggle('hide',i!=p));document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult');try{Exped.preview(p==='pcust')}catch{}if(p==='pexp')buildExp();if(p==='pcust')buildCust();if(p==='pjournal')buildJournal()}
+['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
+const menu=$('menu');menu.classList.toggle('pause-mode',p==='ppause'||(p==='pset'&&pauseContext));
+document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');
+try{Exped.preview(p==='pcust')}catch{}if(p==='pexp')buildExp();if(p==='pcust')buildCust();if(p==='pjournal')buildJournal()}
 ;
+Game.openPauseMenu=()=>{pauseContext=true;page('ppause')};
+Game.handlePauseEscape=()=>{if(!pauseContext)return false;if(!$('ppause').classList.contains('hide')){pauseContext=false;if(Game.resume)Game.resume()}else page('ppause');return true};
+Game.returnToMainMenu=()=>{pauseContext=false;if(Game.leavePause)Game.leavePause();page('home')};
+async function playIntroWithoutMenu(){const menu=$('menu');menu.classList.add('cinematic-hidden');try{return await Intro.play()}finally{menu.classList.remove('cinematic-hidden')}}
+
 const rv=()=>Math.floor(Math.random()*9000)+1;
 // start (or resume) a run. o.id = start that expedition fresh (new random variant); no args = resume what is loaded; guests/hosts always use the room's expedition
 async function begin(o){if(!Game.ready){banner('The 3D world did not start'+(Game.error?': '+Game.error:' (still loading? wait a moment, or press F12)'));return}
@@ -54,10 +64,14 @@ async function begin(o){if(!Game.ready){banner('The 3D world did not start'+(Gam
  if(id!==Game.level||v!==Game.variant){const ok=await Game.setLevel(id,v);if(!ok)return}
  if(Net.role==='guest'&&Net.hash&&Game.hash&&Net.hash!==Game.hash)Game.msg('Warning: your mountain differs from the host\'s (different browser?). Climbing together may look odd.',8);
  const fresh=(o&&o.campaign&&id===1)||(Net.role&&!Game.played&&id===1);
- if(fresh&&S.intro!==false&&typeof Intro!=='undefined')await Intro.play();   // lore intro on a new run (skippable)
+ if(fresh&&S.intro!==false&&typeof Intro!=='undefined')await playIntroWithoutMenu();   // hide the front-end menu during the cinematic
  Game.played=true;Game.start();try{if(Net.open&&S.voiceMode!=='off')Social.voiceStart()}catch{}}
 $('play').onclick=()=>page('pexp');$('single').onclick=()=>openLevels('play');$('resume').onclick=()=>begin();
-$('mp').onclick=()=>{$('leaveb').classList.toggle('hide',!Net.role);page('pmp')};$('cust').onclick=()=>page('pcust');$('set').onclick=()=>page('pset');
+$('mp').onclick=()=>{$('leaveb').classList.toggle('hide',!Net.role);page('pmp')};$('cust').onclick=()=>page('pcust');$('set').onclick=()=>{pauseContext=false;settingsReturn='home';page('pset')};
+$('pauseResume').onclick=()=>{pauseContext=false;if(Game.resume)Game.resume()};
+$('pauseSettings').onclick=()=>{pauseContext=true;settingsReturn='ppause';page('pset')};
+$('pauseMain').onclick=()=>Game.returnToMainMenu();
+$('setback').onclick=()=>{const target=settingsReturn;settingsReturn='home';if(target==='ppause')page('ppause');else page('home')};
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{S.name=$('name').value||'Scout';S.col=$('col').value;S.hat=$('hat').value;save();page('home')});
 
 ['name','col','hat','packCol','accCol'].forEach(i=>{const e=$(i);if(e)e.addEventListener('input',()=>{if(i==='name')S.name=e.value||'Scout';else if(i==='packCol'||i==='accCol')S[i]=e.value;else S[i]=e.value;save();try{Exped.refreshPreview()}catch{}})});
@@ -86,19 +100,47 @@ Net.onstatus=t=>{if(Net.role==='host'){$('hst').textContent=t}else{$('jst').text
 $('name').value=S.name;$('col').value=S.col;$('hat').value=S.hat;
 // ---- key rebinding page
 let listening=null;
-function buildKeys(){const box=$('kbl');box.innerHTML='';
- for(const [id,label] of ACTIONS){const r=document.createElement('div');r.className='kr';const t=document.createElement('span');t.textContent=label;const b=document.createElement('button');b.className='kb';b.textContent=keyName(S.keys[id]);b.onclick=()=>listen(id,b);r.append(t,b);box.appendChild(r)}}
-function listen(id,b){if(listening)buildKeys();const nb=[...$('kbl').querySelectorAll('button')][ACTIONS.findIndex(a=>a[0]===id)];listening={id};nb.textContent='Key or click…';nb.classList.add('wait')}
-// capture phase on window: swallow the next key press OR mouse click before the game sees it. Esc cancels. A binding already used elsewhere is swapped.
-// Mouse buttons are stored as 'Mouse0' (left), 'Mouse1' (middle), 'Mouse2' (right), 'Mouse3'/'Mouse4' (side buttons). Click on an empty part of the page, not on a button.
-function bindCode(code){const id=listening.id;listening=null;
- if(code!=='Escape'){const old=S.keys[id];for(const k in S.keys)if(k!==id&&S.keys[k]===code)S.keys[k]=old;S.keys[id]=code;save()}buildKeys()}
-addEventListener('keydown',e=>{if(!listening)return;e.preventDefault();e.stopImmediatePropagation();bindCode(e.code)},true);
-addEventListener('mousedown',e=>{if(!listening||(e.target.closest&&e.target.closest('button,input,select,label')))return;e.preventDefault();e.stopImmediatePropagation();bindCode('Mouse'+e.button)},true);
-$('kbo').onclick=()=>{buildKeys();page('pkeys')};
+function buildKeys(){
+ const box=$('kbl');box.innerHTML='';
+ for(const [id,label] of ACTIONS){
+  const r=document.createElement('div');r.className='kr';
+  const t=document.createElement('span');t.textContent=label;
+  const b=document.createElement('button');b.className='kb';b.type='button';b.textContent=keyName(S.keys[id]);
+  b.setAttribute('aria-label','Rebind '+label);b.onclick=()=>listen(id);
+  r.append(t,b);box.appendChild(r);
+ }
+}
+function listen(id){
+ listening={id};buildKeys();
+ const i=ACTIONS.findIndex(a=>a[0]===id),b=$('kbl').querySelectorAll('button')[i];
+ if(b){b.textContent='Press a key…';b.classList.add('wait')}
+}
+function bindCode(code){
+ if(!listening)return;
+ const id=listening.id;listening=null;
+ if(code!=='Escape'&&code){
+  // Swap an existing assignment instead of leaving two actions on the same input.
+  const old=S.keys[id];for(const k in S.keys)if(k!==id&&S.keys[k]===code)S.keys[k]=old;
+  S.keys[id]=code;save();
+ }
+ buildKeys();
+}
+// Capture before game controls and browser shortcuts. Escape cancels rebinding.
+addEventListener('keydown',e=>{
+ if(!listening||!e.code)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ if(!e.repeat)bindCode(e.code);
+},true);
+// After selecting an action, click an empty area to bind a mouse button.
+// Ignore buttons themselves so the initial click that arms rebinding is not captured.
+addEventListener('pointerdown',e=>{
+ if(!listening||e.pointerType!=='mouse')return;
+ if(e.target.closest&&e.target.closest('button,input,select,label,a'))return;
+ e.preventDefault();e.stopImmediatePropagation();bindCode('Mouse'+e.button);
+},true);
+$('kbo').onclick=()=>{listening=null;buildKeys();page('pkeys')};
 $('kback').onclick=()=>{listening=null;page('pset')};
 $('kreset').onclick=()=>{Object.assign(S.keys,DEFAULT_KEYS);listening=null;save();buildKeys()};
-
 
 // ================= EXPEDITION SELECT (level select + previews + results) =================
 const prng=s=>{s=s>>>0;return()=>(s=(s*1664525+1013904223)>>>0)/4294967296};
@@ -205,4 +247,4 @@ Game.loaded=()=>{if(Game.bootDone)return;Game.bootDone=true;const l=$('boot');Ga
 // something went wrong while booting: say so and uncover the menu (the red bar above explains) instead of hanging on the loading screen
 Game.failBoot=t=>{const l=$('boot');if(!l||Game.bootDone||l._failing)return;l._failing=1;const st=$('lstage');if(st)st.textContent='Something went wrong. The menu will open in a moment.';setTimeout(()=>{if(!Game.bootDone){Game.bootDone=true;l.classList.add('done');setTimeout(()=>l.remove(),900)}},2500)};
 {const TP=TouchUI.on()?TIPS_T:TIPS;let i=Math.floor(Math.random()*TP.length);$('ltip').textContent='Tip: '+TP[i];const iv=setInterval(()=>{if(!$('boot')||$('boot').classList.contains('done'))return clearInterval(iv);i=(i+1)%TP.length;$('ltip').textContent='Tip: '+TP[i]},3500)}
-$('introb').onclick=async()=>{if(!Game.ready){banner('The world is still loading');return}await Intro.play(true)};
+$('introb').onclick=async()=>{if(!Game.ready){banner('The world is still loading');return}await playIntroWithoutMenu()};

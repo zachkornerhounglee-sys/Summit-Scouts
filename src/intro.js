@@ -1,72 +1,231 @@
-// Intro: a short skippable lore cinematic that plays over the live world when a new run starts (and from Settings > Game > Watch the intro).
-// Everything is in-engine: a storm over the sea, the wreck on the beach, six mountains rising through fog, the fire on the summit, a title.
-// It drives the camera through the menu-camera hook in main.js (Intro.camera returns true while it has the camera) and borrows two of my
-// systems for atmosphere: Weather (a storm with lightning for the first shots, then it clears) and Sfx (thunder, a low drone).
-// Skip any time with Space, Enter, Escape or a click.
-const Intro=(()=>{
- const I={active:false,timeScale:1,seen:Store.get('introSeen',0)};
- const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),E=x=>{x=clamp(x,0,1);return x*x*(3-2*x)},lerpV=(a,b,t)=>a.clone().lerp(b,t);
- // The story, one line at a time: [start s, end s, text]
- const LINES=[[.8,4.8,'The storm came out of nowhere.'],[5.1,9,'The plane never made it home.'],[9.6,13.8,'Four scouts. One island. Nothing but wreckage.'],
-  [14.6,18.8,'Six mountains rise through the fog,'],[19,22.8,'each one crowned with a fire that will not die.'],[23.2,27.6,'Reach the fire. The fog will carry you on.']];
- const END=31,TITLE=[29.6,31];
- let el,cap,ttl,fade,t=0,skipT=-1,res=null,menuWas='',demo=false,thunder=[],lastLine=-1,world=null;
- function ui(){if(el||!document.body)return;const st=document.createElement('style');st.textContent=`
-  #intro{position:fixed;inset:0;z-index:30;pointer-events:auto;display:none;cursor:pointer}#intro.on{display:block}
-  #intro .bar{position:absolute;left:0;right:0;height:11vh;background:#000;transition:height 1.2s}#intro .bar.t{top:0}#intro .bar.b{bottom:0}
-  #intro .vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,#0000 55%,#000b 100%);pointer-events:none}
-  #icap{position:absolute;left:0;right:0;bottom:15vh;text-align:center;color:#f4ecd6;font:italic 600 clamp(20px,3.2vw,38px)/1.3 Georgia,"Fredoka",serif;text-shadow:0 3px 14px #000,0 1px 0 #000;opacity:0;transition:opacity 1s;padding:0 8vw;letter-spacing:.02em}
-  #icap.on{opacity:1}
-  #ittl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#f4ecd6;font-family:"Bungee","Arial Rounded MT Bold",sans-serif;font-size:clamp(60px,13vw,170px);letter-spacing:.14em;text-shadow:0 6px 0 #0007,0 0 60px #ffb04a;opacity:0;transform:scale(.9);transition:opacity 1.2s,transform 3s}
-  #ittl.on{opacity:1;transform:scale(1)}
-  #ifade{position:absolute;inset:0;background:#000;opacity:1;transition:opacity 1.6s;pointer-events:none}
-  #iskip{position:absolute;right:22px;bottom:14px;color:#f4ecd6aa;font:700 13px "Fredoka",sans-serif;letter-spacing:.08em;text-shadow:0 1px 0 #000}`;document.head.appendChild(st);
-  el=document.createElement('div');el.id='intro';el.innerHTML='<div class="bar t"></div><div class="bar b"></div><div class="vig"></div><div id="icap"></div><div id="ittl">CLIMB</div><div id="ifade"></div><div id="iskip">Space to skip</div>';document.body.appendChild(el);
-  cap=el.querySelector('#icap');ttl=el.querySelector('#ittl');fade=el.querySelector('#ifade')}
- // ---------- camera shots (functions of the shot's own time u in 0..1) ----------
- function frame(T){const P=Ctx.P,S=Ctx.SPAWN,m=V(Ctx.PX,0,Ctx.PZ),site=(typeof LV!=='undefined'&&LV.crash)||S,Y=V(0,1,0);
-  let d=V(S.x-m.x,0,S.z-m.z);if(d.lengthSq()<1)d.set(0,0,1);d.normalize();const side=V(-d.z,0,d.x),top=V(Ctx.PX,Ctx.PEAK*.8,Ctx.PZ);
-  const fire=(typeof SUMFIRE!=='undefined'&&SUMFIRE&&SUMFIRE.pos)?SUMFIRE.pos.clone():V(Ctx.PX,Ctx.PEAK,Ctx.PZ);
-  // A: low over the sea, storm, drifting toward the wreck
-  const A0=site.clone().addScaledVector(d,95).addScaledVector(Y,34),A1=site.clone().addScaledVector(d,22).addScaledVector(side,-6).addScaledVector(Y,7);
-  // B: slow orbit of the wreck
-  const ang0=Math.atan2(d.z,d.x)+.4,orb=u=>{const a=ang0+u*1.25,r=lerp(17,12,u);return V(site.x+Math.cos(a)*r,site.y+4.2+u*1.4,site.z+Math.sin(a)*r)};
-  // C: rise and turn to the mountain
-  const C0=orb(1),C1=m.clone().addScaledVector(d,150).addScaledVector(side,24).setY(Ctx.PEAK*.78);
-  // D: push in on the summit fire
-  const D1=fire.clone().addScaledVector(d,-1).addScaledVector(side,26).addScaledVector(Y,16).addScaledVector(d,34);
-  let pos,look,fov;
-  if(T<7){const u=T/7;pos=lerpV(A0,A1,E(u));look=site.clone().addScaledVector(Y,2+4*u);fov=lerp(64,56,u);pos.y+=Math.sin(T*9)*.12*(1-u)+Math.sin(T*23)*.05}
-  else if(T<14.2){const u=(T-7)/7.2;pos=orb(E(u)*.98+.02*u);look=site.clone().addScaledVector(Y,1.7);fov=56;}
-  else if(T<22.4){const u=E((T-14.2)/8.2);pos=lerpV(C0,C1,u);look=lerpV(site.clone().addScaledVector(Y,3),top,E(clamp((T-14.2)/6,0,1)));fov=lerp(58,70,u)}
-  else if(T<28.6){const u=E((T-22.4)/6.2);pos=lerpV(C1,D1,u);look=lerpV(top,fire.clone().addScaledVector(Y,3),u);fov=lerp(70,52,u)}
-  else{pos=D1.clone();look=fire.clone().addScaledVector(Y,3);fov=52}
-  return{pos,look,fov}}
- I.camera=(cam,dt)=>{if(!I.active)return false;dt*=I.timeScale;if(skipT<0)t+=dt;else skipT+=dt;
-  const f=frame(Math.min(t,END));for(let k=0;k<6&&Ctx.sdf(f.pos.x,f.pos.y,f.pos.z)<2.5;k++)f.pos.y+=4;   // never end up inside rock
-  cam.position.copy(f.pos);cam.lookAt(f.look);if(Math.abs(cam.fov-f.fov)>.01){cam.fov=f.fov;cam.updateProjectionMatrix()}
-  // captions
-  let li=-1;for(let i=0;i<LINES.length;i++)if(t>=LINES[i][0]&&t<LINES[i][1])li=i;
-  if(li!==lastLine){lastLine=li;if(li>=0){cap.textContent=LINES[li][2];cap.classList.add('on')}else cap.classList.remove('on')}
-  ttl.classList.toggle('on',t>=TITLE[0]&&t<TITLE[1]+.6);
-  // fades: in at the start, out for the last second (or fast when skipping)
-  if(skipT>=0){fade.style.transition='opacity .5s';fade.style.opacity='1';if(skipT>.6){I.finish();return true}}
-  else{if(t>.4&&t<END-1.4)fade.style.opacity='0';else if(t>=END-1.4)fade.style.opacity='1'}
-  // sky: a storm for the first shots, then it clears; thunder rolls in on cue
-  if(typeof Weather!=='undefined'){if(t<9&&!I._storm){I._storm=1;Weather.set('storm')}else if(t>=9&&I._storm===1){I._storm=2;Weather.set('clear')}}
-  if(typeof Sfx!=='undefined'){if(t>.5&&!I._t1){I._t1=1;try{Sfx.thunder(1800)}catch{}}if(t>3.2&&!I._t2){I._t2=1;try{Sfx.thunder(700)}catch{}}if(t>=TITLE[0]&&!I._t3){I._t3=1;try{Sfx.thump(42,2.4,.5)}catch{}}}
-  if(t>=END)I.finish();return true};
- I.finish=()=>{if(!I.active)return;I.active=false;skipT=-1;try{Weather.set(null)}catch{}
-  el.classList.remove('on');const m=document.getElementById('menu');if(m)m.style.display=menuWas;Ctx.camera.fov=75;Ctx.camera.updateProjectionMatrix();
-  Store.set('introSeen',I.seen=I.seen+1);const r=res;res=null;if(r)r()};
- I.skip=()=>{if(I.active&&skipT<0)skipT=0};
- // plays the intro; resolves when it ends or is skipped. `watch` = launched from Settings (returns to the menu afterwards)
- I.play=(watch)=>new Promise(resolve=>{ui();if(I.active||!el||!Ctx.camera){resolve();return}
-  demo=!!watch;res=resolve;t=0;skipT=-1;lastLine=-1;I._storm=0;I._t1=I._t2=I._t3=0;I.active=true;
-  const m=document.getElementById('menu');menuWas=m?m.style.display:'';if(m)m.style.display='none';
-  try{Sfx.init();Sfx.resume()}catch{}
-  fade.style.transition='none';fade.style.opacity='1';cap.classList.remove('on');ttl.classList.remove('on');el.classList.add('on');void fade.offsetWidth;fade.style.transition='opacity 1.6s'});
- const kill=e=>{if(!I.active)return;if(e.type==='keydown'&&!['Space','Enter','Escape','NumpadEnter'].includes(e.code))return;e.preventDefault&&e.preventDefault();e.stopPropagation&&e.stopPropagation();I.skip()};
- addEventListener('keydown',kill,true);addEventListener('mousedown',kill,true);addEventListener('touchstart',kill,{capture:true,passive:false});
- if(document.body)ui();else document.addEventListener('DOMContentLoaded',ui);
- return I})();
+// 30-second lore intro for Summit Scouts. Runs over the live expedition world;
+// the menu camera yields to this controller until the player skips or it ends.
+const Intro = (() => {
+  const DURATION = 30;
+  const LINES = [
+    { at: 0,   title: 'THE STORM TOOK THE PLANE.', sub: 'A single island. A long way from home.' },
+    { at: 5.5, title: 'FOUR SCOUTS. ONE ISLAND.', sub: 'The wreck was only the beginning.' },
+    { at: 10.5,title: 'SIX MOUNTAINS RISE THROUGH THE FOG.', sub: 'Each summit hides a fire.' },
+    { at: 17,  title: 'REACH THE FIRE.', sub: 'When the flame is found, the fog will carry you on.' },
+    { at: 24,  title: 'SUMMIT SCOUTS', sub: 'FOUR SCOUTS. ONE ISLAND. HOLD ON.', titleCard: true }
+  ];
+  let state = null;
+  let root = null;
+  let style = null;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const smooth = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+  const mix = (a, b, t) => a + (b - a) * t;
+  const vec = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  function buildShots() {
+    const spawn = SPAWN.clone();
+    const summit = vec(PX, PEAK, PZ);
+    const down = vec(spawn.x - summit.x, 0, spawn.z - summit.z);
+    if (down.lengthSq() < .01) down.set(0, 0, 1);
+    down.normalize();
+    const side = vec(-down.z, 0, down.x);
+    const wreck = LV && LV.crash ? LV.crash.clone() : spawn.clone();
+    const fire = SUMFIRE && SUMFIRE.pos ? SUMFIRE.pos.clone() : summit.clone();
+    const mid = spawn.clone().lerp(summit, .48);
+
+    // Begin beyond the foothills, sweep past the crash site, reveal the massif,
+    // then make a close orbit of the summit fire before the title card.
+    const seaPos = spawn.clone().addScaledVector(down, 112).addScaledVector(side, 18);
+    seaPos.y = Math.max(4, spawn.y + 1.3);
+    const seaLook = spawn.clone(); seaLook.y += 22;
+
+    const wreckA = wreck.clone().addScaledVector(side, 18).addScaledVector(down, 9); wreckA.y += 8;
+    const wreckB = wreck.clone().addScaledVector(side, -15).addScaledVector(down, 4); wreckB.y += 6.5;
+    const wreckLook = wreck.clone(); wreckLook.y += 1.4;
+
+    const revealPos = mid.clone().addScaledVector(side, 126).addScaledVector(down, -34);
+    revealPos.y = Math.max(PEAK * .6 + 48, spawn.y + 95);
+    const revealLook = mid.clone(); revealLook.y = PEAK * .52;
+
+    const firePosA = fire.clone().addScaledVector(side, 24).addScaledVector(down, 8); firePosA.y += 10;
+    const firePosB = fire.clone().addScaledVector(side, -18).addScaledVector(down, 13); firePosB.y += 7;
+    const fireLook = fire.clone(); fireLook.y += 1.5;
+
+    const finalePos = mid.clone().addScaledVector(side, 105).addScaledVector(down, -18);
+    finalePos.y = Math.max(PEAK * .62 + 56, spawn.y + 100);
+    const finaleLook = mid.clone(); finaleLook.y = PEAK * .48;
+
+    return [
+      { at: 0,    pos: seaPos,    look: seaLook,   fov: 72 },
+      { at: 5.5,  pos: wreckA,    look: wreckLook, fov: 58 },
+      { at: 10.5, pos: revealPos, look: revealLook,fov: 70 },
+      { at: 17,   pos: firePosA,  look: fireLook,  fov: 54 },
+      { at: 24,   pos: finalePos, look: finaleLook,fov: 66 },
+      { at: 30,   pos: finalePos.clone().addScaledVector(side, 20), look: finaleLook, fov: 72 }
+    ];
+  }
+
+  function addStyle() {
+    if (style) return;
+    style = document.createElement('style');
+    style.textContent = `
+      #ss-intro{position:fixed;inset:0;z-index:25;overflow:hidden;display:block;opacity:0;pointer-events:auto;color:#f4ecd6;font-family:Georgia,'Times New Roman',serif;background:transparent;transition:opacity .9s ease}
+      #ss-intro.on{opacity:1}
+      #ss-intro .ss-vignette{position:absolute;inset:0;background:linear-gradient(180deg,#08111a9c 0%,transparent 24%,transparent 62%,#06101bc4 100%),radial-gradient(ellipse at 50% 48%,transparent 25%,#050b14a8 100%);pointer-events:none}
+      #ss-intro .ss-top,#ss-intro .ss-bottom{position:absolute;left:0;right:0;height:clamp(22px,5vh,58px);background:#080b12e8;transform:scaleY(0);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+      #ss-intro .ss-top{top:0;transform-origin:top}#ss-intro .ss-bottom{bottom:0;transform-origin:bottom}
+      #ss-intro.on .ss-top,#ss-intro.on .ss-bottom{transform:scaleY(1)}
+      #ss-intro .ss-copy{position:absolute;left:7vw;right:7vw;bottom:clamp(86px,15vh,150px);max-width:1000px;margin:auto;text-align:left;text-shadow:0 3px 12px #000,0 1px 2px #000;transition:opacity .35s,transform .5s;transform:translateY(12px)}
+      #ss-intro.on .ss-copy{transform:translateY(0)}
+      #ss-intro .ss-kicker{font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.34em;color:#e5bd78;margin-bottom:12px}
+      #ss-intro .ss-heading{font-weight:700;font-size:clamp(24px,4.3vw,52px);line-height:1.08;letter-spacing:.045em;margin:0;max-width:1000px}
+      #ss-intro .ss-sub{font:500 clamp(13px,1.5vw,17px)/1.5 system-ui,sans-serif;letter-spacing:.035em;color:#e7e0d1;margin:12px 0 0;max-width:650px}
+      #ss-intro .ss-skip{position:absolute;right:max(22px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));font:700 10px/1.4 system-ui,sans-serif;letter-spacing:.16em;color:#f4ecd6b8;text-shadow:0 2px 6px #000;user-select:none}
+      #ss-intro .ss-title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(ellipse at center,#07101a18 0%,#07101a62 62%,#07101a9c 100%);opacity:0;transition:opacity 1.2s ease}
+      #ss-intro .ss-title.show{opacity:1}
+      #ss-intro .ss-title b{font:900 clamp(42px,9vw,100px)/.95 system-ui,sans-serif;letter-spacing:-.055em;color:#f4ecd6;text-shadow:0 5px 0 #0005,0 12px 35px #000a}
+      #ss-intro .ss-title em{font:700 clamp(12px,1.7vw,17px)/1.4 system-ui,sans-serif;font-style:normal;letter-spacing:.42em;margin-top:18px;color:#e7c58d;text-shadow:0 3px 10px #000}
+      #ss-intro .ss-title small{font:600 11px/1.4 system-ui,sans-serif;letter-spacing:.2em;margin-top:34px;color:#f4ecd6b8}
+      #ss-intro .ss-flash{position:absolute;inset:0;background:#dfeaff;opacity:0;pointer-events:none;mix-blend-mode:screen}
+      #ss-intro .ss-range{position:absolute;left:0;right:0;bottom:0;width:100%;height:min(34vh,280px);opacity:0;transition:opacity 1.5s;pointer-events:none;filter:blur(1px)}
+      #ss-intro .ss-range.show{opacity:.28}
+      @media(max-width:600px){#ss-intro .ss-copy{left:7vw;right:7vw;bottom:14vh}#ss-intro .ss-heading{font-size:clamp(23px,7vw,36px)}#ss-intro .ss-skip{font-size:9px}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function mount() {
+    addStyle();
+    root = document.createElement('div');
+    root.id = 'ss-intro';
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', 'Summit Scouts opening cinematic');
+    root.innerHTML = `
+      <div class="ss-vignette"></div>
+      <svg class="ss-range" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 300L0 210 72 165 126 204 205 112 260 185 337 146 402 218 490 102 554 180 626 132 704 218 790 92 850 170 924 120 1002 214 1080 154 1140 194 1200 145 1200 300Z" fill="#07121c"/>
+        <path d="M0 300L0 250 110 206 184 234 270 175 346 230 430 188 515 242 608 170 690 226 782 182 860 244 948 164 1038 230 1114 188 1200 222 1200 300Z" fill="#0b1a24"/>
+      </svg>
+      <div class="ss-top"></div><div class="ss-bottom"></div>
+      <div class="ss-copy" aria-live="polite"><div class="ss-kicker">A SUMMIT SCOUTS STORY</div><h2 class="ss-heading"></h2><p class="ss-sub"></p></div>
+      <div class="ss-title"><b>SUMMIT<br>SCOUTS</b><em>FOUR SCOUTS. ONE ISLAND.</em><small>THE CLIMB IS JUST BEGINNING</small></div>
+      <div class="ss-flash"></div>
+      <div class="ss-skip">SPACE / ENTER / ESC &nbsp;·&nbsp; CLICK TO SKIP</div>`;
+    document.body.appendChild(root);
+    root.addEventListener('click', onSkip);
+    requestAnimationFrame(() => { if (root) root.classList.add('on'); });
+  }
+
+  function onSkip(e) {
+    if (e) { e.preventDefault(); e.stopPropagation(); }
+    finish(true);
+  }
+  function onKey(e) {
+    if (!state || !['Space', 'Enter', 'Escape'].includes(e.code)) return;
+    e.preventDefault(); e.stopImmediatePropagation(); finish(true);
+  }
+
+  function setLine(t) {
+    if (!root || !state) return;
+    let idx = 0;
+    for (let i = 1; i < LINES.length; i++) if (t >= LINES[i].at) idx = i;
+    if (idx === state.line) return;
+    state.line = idx;
+    const line = LINES[idx];
+    const copy = root.querySelector('.ss-copy');
+    const title = root.querySelector('.ss-title');
+    const range = root.querySelector('.ss-range');
+    if (line.titleCard) {
+      copy.style.opacity = '0';
+      title.classList.add('show');
+      range.classList.add('show');
+      if (!state.fanfare) { state.fanfare = true; try { if (typeof Sfx !== 'undefined' && Sfx.fanfare) Sfx.fanfare(); } catch (_) {} }
+    } else {
+      copy.style.opacity = '0';
+      title.classList.remove('show');
+      range.classList.toggle('show', idx >= 2);
+      const h = root.querySelector('.ss-heading');
+      const p = root.querySelector('.ss-sub');
+      h.textContent = line.title;
+      p.textContent = line.sub;
+      requestAnimationFrame(() => { if (root && state) copy.style.opacity = '1'; });
+    }
+  }
+
+  function flash() {
+    if (!root) return;
+    const el = root.querySelector('.ss-flash');
+    el.style.transition = 'none'; el.style.opacity = '.72';
+    requestAnimationFrame(() => {
+      if (!el.isConnected) return;
+      el.style.transition = 'opacity .65s ease-out'; el.style.opacity = '0';
+    });
+    try { if (typeof Sfx !== 'undefined' && Sfx.introThunder) Sfx.introThunder(); } catch (_) {}
+  }
+
+  function frame(cam, dt) {
+    const s = state;
+    s.t = Math.min(DURATION, s.t + Math.max(0, Math.min(.08, dt || 0)));
+    const shots = s.shots;
+    let i = 0;
+    while (i < shots.length - 2 && s.t > shots[i + 1].at) i++;
+    const a = shots[i], b = shots[i + 1];
+    const k = smooth((s.t - a.at) / Math.max(.001, b.at - a.at));
+    const p = a.pos.clone().lerp(b.pos, k);
+    const target = a.look.clone().lerp(b.look, k);
+    // A very small handheld drift gives the shots life without making the camera seasick.
+    const drift = s.t < 10.5 ? .11 : .045;
+    p.x += Math.sin(s.t * .72) * drift;
+    p.y += Math.sin(s.t * .91) * drift * .6;
+    p.z += Math.cos(s.t * .63) * drift;
+    cam.position.copy(p);
+    cam.lookAt(target);
+    cam.fov = mix(a.fov, b.fov, k);
+    cam.updateProjectionMatrix();
+    setLine(s.t);
+
+    if (!s.thunder1 && s.t >= 2.7) { s.thunder1 = true; flash(); }
+    if (!s.thunder2 && s.t >= 8.1) { s.thunder2 = true; flash(); }
+    if (s.t >= DURATION) { finish(false); return true; }
+    return true;
+  }
+
+  function finish(skipped) {
+    const s = state;
+    if (!s) return;
+    state = null;
+    clearTimeout(s.guard);
+    document.removeEventListener('keydown', onKey, true);
+    if (root) {
+      root.removeEventListener('click', onSkip);
+      root.classList.remove('on');
+      const old = root;
+      root = null;
+      setTimeout(() => { if (old.parentNode) old.parentNode.removeChild(old); }, 950);
+    }
+    try { if (typeof Sfx !== 'undefined' && Sfx.introStop) Sfx.introStop(); } catch (_) {}
+    try { if (typeof camera !== 'undefined') { camera.fov = S.fov || 75; camera.updateProjectionMatrix(); } } catch (_) {}
+    s.resolve(!!skipped);
+  }
+
+  function play() {
+    if (state) return state.promise;
+    if (typeof THREE === 'undefined' || typeof SPAWN === 'undefined' || !SPAWN) return Promise.resolve(false);
+    let resolve;
+    const promise = new Promise(r => { resolve = r; });
+    state = { t: 0, line: -1, shots: buildShots(), promise, resolve, thunder1: false, thunder2: false, fanfare: false, guard: null };
+    mount();
+    document.addEventListener('keydown', onKey, true);
+    try {
+      if (typeof Sfx !== 'undefined') {
+        if (Sfx.init) Sfx.init();
+        if (Sfx.resume) Sfx.resume();
+        if (Sfx.introStart) Sfx.introStart();
+      }
+    } catch (_) {}
+    state.guard = setTimeout(() => finish(false), (DURATION + 8) * 1000);
+    return promise;
+  }
+
+  return {
+    camera(cam, dt) { return state ? frame(cam, dt) : false; },
+    play,
+    get playing() { return !!state; }
+  };
+})();

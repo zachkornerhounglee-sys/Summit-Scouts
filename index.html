@@ -101,6 +101,17 @@ label{display:block;font-size:13px}
 #hint{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);color:#fff;text-shadow:0 2px 0 #0009;font-size:14px;pointer-events:none;text-align:center;max-width:70vw}
 /* ---------- v2 UI: motion, pages, cards ---------- */
 #menu{z-index:2}
+#menu.cinematic-hidden{visibility:hidden!important;pointer-events:none!important}
+/* centered, simplified in-game pause screen */
+#menu.pause-mode{justify-content:center;align-items:center;padding:24px;overflow:auto;background:radial-gradient(ellipse at 50% 35%,#243247df,#080d18f2);backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px)}
+#menu.pause-mode .wrap{width:min(94vw,640px);margin:auto;padding:12px 0}
+#menu.pause-mode #ppause{width:min(92vw,420px);margin:auto;text-align:center;padding:30px 32px}
+#menu.pause-mode #ppause h1{font-size:clamp(36px,7vw,48px);margin-bottom:8px}
+#menu.pause-mode #ppause p{color:#5b4b3c}
+#menu.pause-mode #ppause button{max-width:320px;margin:12px auto;text-align:center}
+#menu.pause-mode #ppause #pauseResume{font-size:22px;padding:16px 22px}
+#menu.pause-mode #note{display:none}
+#menu.pause-mode .wrap.wide{width:min(96vw,680px)}
 #menu::before{content:"";position:fixed;left:-5%;right:-5%;bottom:0;height:46vh;z-index:-1;pointer-events:none;background:
  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 300' preserveAspectRatio='none'%3E%3Cpath d='M0 300V190l90-60 70 40 110-100 90 90 80-50 120 120 100-90 120 80 90-60 110 70 90-40 130 60V300z' fill='%231a1030' fill-opacity='.55'/%3E%3C/svg%3E") bottom/110% 100% repeat-x;animation:drift 90s linear infinite}
 #menu::after{content:"";position:fixed;left:-5%;right:-5%;bottom:0;height:30vh;z-index:-1;pointer-events:none;background:
@@ -192,6 +203,7 @@ input,select,textarea{font-size:16px}  /* 16px stops iOS zooming the page when a
   <div class="row"><label>Pack colour</label><input id="packCol" type="color" value="#a0522d" style="width:80px"></div><div class="row"><label>Accessory colour</label><input id="accCol" type="color" value="#c8402a" style="width:80px"></div>
   <p class="lockn">Locked items unlock by earning badges (see Journal).</p><button class="alt back">Done</button></div>
  <div id="pjournal" class="card wide hide"><h1>Expedition journal</h1><div id="jbody"></div><button class="alt back">Back</button></div>
+ <div id="ppause" class="card hide"><h1>Paused</h1><p>Your expedition is paused.</p><button id="pauseResume">Resume</button><button id="pauseSettings" class="alt">Settings</button><button id="pauseMain" class="alt">Main Menu</button><p style="font-size:12px;opacity:.75;margin-top:16px">Press ESC to resume</p></div>
  <div id="pkeys" class="card hide"><h1>Controls</h1><p>Click a control, then press the new key, or click a mouse button (left, middle, right or side) on an empty part of this page. Anything already in use is swapped. Esc cancels.</p><div id="kbl"></div><button id="kreset" class="alt">Reset to defaults</button><button id="kback" class="alt">Back</button></div>
 
  <div id="plevels" class="card hide"><h1>Choose your expedition</h1><div class="lvgrid"><div id="lvlist"></div><div id="lvdet"><canvas id="lvpv" width="640" height="360"></canvas><h2 id="lvname"></h2><p id="lvsub"></p><p id="lvdesc"></p><div id="lvstat" class="stats"></div><p id="lvwarn"></p><button id="lvgo">Start expedition</button><button id="lvback" class="alt">Back</button></div></div></div>
@@ -218,7 +230,7 @@ input,select,textarea{font-size:16px}  /* 16px stops iOS zooming the page when a
    <div class="row"><label>Effects</label><input data-s="sfx" type="range" min="0" max="1" step="0.05"></div><div class="row"><label>Ambience (wind, wildlife, water)</label><input data-s="amb" type="range" min="0" max="1" step="0.05"></div><div class="row"><label>Voice chat</label><input data-s="voiceVol" type="range" min="0" max="1.5" step="0.05"></div></div>
   <div class="tabp" id="tc"><button id="kbo" class="alt">Rebind keys</button>
    <p class="touchonly" style="font-size:13px"><b>Touch:</b> left stick moves / climbs (push it all the way to run). Drag anywhere on the right to look. <b>GRAB</b> holds on (tap again to let go), <b>JUMP</b> jumps or lunges, tap the slots at the top to use items, and the <b>&hellip;</b> button has ping, rope, emotes, map and more.</p><p style="font-size:13px"><b>Hold a grab button</b> (default: either mouse button) to grab with both hands, then <b>W/A/S/D</b> to climb. <b>Space</b> while hanging: lunge. <b>Shift</b>: run. <b>E</b> pick up, <b>1-7</b> slots, <b>Q</b>/<b>R</b>+number drop/swap, <b>C</b> go limp. <b>G</b> (hold) emote wheel, <b>X</b> ping, <b>F</b> rope up, <b>T</b> give a hand, <b>M</b> map, <b>P</b> group photo, <b>V</b> voice, <b>Tab</b> stats. <b>Esc</b>: menu. Everything is rebindable.</p></div>
-  <button class="alt back">Back</button></div>
+  <button id="setback" class="alt">Back</button></div>
 </div>
 <div id="note"><b>Tip</b>Weather rolls in, so watch the forecast. Hold G for emotes, X to ping a route, F to rope up. Pick an expedition, then climb: hold a grab button (default: a mouse button) to grab with both hands. Each mountain has an easy trail, harder routes and hidden caves. Camps have fires to rest by. Press E to pick things up, then use them from your slots (1-7). Health never regrows on its own: bandages and medkits only. Heavy loads drain stamina.</div></div>
 

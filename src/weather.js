@@ -65,7 +65,7 @@ const Weather=(()=>{
   G.HF[0]=[0,.004,.009][vf]*(.35+st.fog*2.2+st.over*.6);G.HF[1]=.032;G.HF[2]=2+Math.sin(tAcc*.05)*3;
   G.WX.over.value=st.over;G.WX.wet.value=W.wetAmt;G.WX.snow.value=W.snowAmt*.85;G.godRays=(typeof S!=='undefined'&&S.godrays===false?0:1)*(1-st.over*.95);
   const dark=1-.78*st.over,u=G.terrainMat&&G.terrainMat.uniforms;
-  G.sunL.intensity=G.SUN_INT*dark*G.dayK;G.hemi.intensity*=(1-.28*st.over);if(u){u.uSunCol.value.copy(G.COL.sun).multiplyScalar(G.SUN_INT*dark*G.dayK);u.uSky.value.copy(G.COL.sky).multiplyScalar(G.AMB_INT*(1-.3*st.over)*G.ambK);u.uGround.value.copy(G.COL.ground).multiplyScalar(G.AMB_INT*G.ambK);u.uFill.value.copy(G.fill.color).multiplyScalar(G.fill.intensity);u.uRim.value.copy(G.COL.rim).multiplyScalar(.1+.9*G.dayK)}
+  G.sunL.intensity=G.SUN_INT*dark*G.dayK;G.hemi.intensity=G.AMB_INT*(1-.28*st.over)*G.ambK;if(u){u.uSunCol.value.copy(G.COL.sun).multiplyScalar(G.SUN_INT*dark*G.dayK);u.uSky.value.copy(G.COL.sky).multiplyScalar(G.AMB_INT*(1-.3*st.over)*G.ambK);u.uGround.value.copy(G.COL.ground).multiplyScalar(G.AMB_INT*G.ambK);u.uFill.value.copy(G.fill.color).multiplyScalar(G.fill.intensity);u.uRim.value.copy(G.COL.rim).multiplyScalar(.1+.9*G.dayK)}
   Props.wind.value=.8+st.wind*2.2+st.storm*1.2;
   // lightning: flash envelope + sky bolt + thunder (scheduled by distance in Sfx)
   if(st.storm>.5){strikeT-=dt;if(strikeT<=0){strike();strikeT=5+Math.random()*(16/Math.max(.5,Mod.d.wx*.6))}}

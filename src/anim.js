@@ -14,7 +14,7 @@ const Anim=(()=>{
  A.attach=(H,root)=>{const N=root.userData.nodes;root.updateMatrixWorld(true);const inv=new THREE.Matrix4().copy(root.matrixWorld).invert();H.root=root;H.bind={};H.dir={};H.len={};
   for(const n in N){const b=N[n];H.bind[n]={q:relQ(b,root,new Q()),p:b.getWorldPosition(new V3()).applyMatrix4(inv)}}
   for(const a in CHILD){const c=CHILD[a];if(!H.bind[a]||!H.bind[c])continue;const d=H.bind[c].p.clone().sub(H.bind[a].p);H.len[a]=d.length();H.dir[a]=d.normalize()}
-  H.aw={};H.ad={};H.add={spine:new V3(),chest:new V3(),hips:new V3(),head:new V3(),neck:new V3()};H.hy=0;H.hz=0;H.t=Math.random()*9;H.plant={L:null,R:null};H.stepCd=0;H.landT=0;H.fingers=[.2,.2];H.mode='idle';H.sp=0;H.air=0;H.slip=0;H.lastY=0;H.emoteT=0;H.lastHang=false;H.cos=null;
+  H.aw={};H.ad={};H.fingerBase={};for(const n in N)if(/^(index|middle|ring|pinky|thumb)_0[1-3]_[LR]$/.test(n))H.fingerBase[n]=N[n].quaternion.clone();H.add={spine:new V3(),chest:new V3(),hips:new V3(),head:new V3(),neck:new V3()};H.hy=0;H.hz=0;H.t=Math.random()*9;H.plant={L:null,R:null};H.stepCd={L:0,R:0};H.landT=0;H.fingers=[.2,.2];H.mode='idle';H.sp=0;H.air=0;H.slip=0;H.lastY=0;H.emoteT=0;H.lastHang=false;H.cos=null;
   H.baseHip=N.hips?N.hips.position.clone():new V3();return H};
  // aim a bone so that its child direction points along dirModel (absolute orientation), blended by w
  function aim(H,name,dir,w){const b=H.root.userData.nodes[name];if(!b||!H.dir[name]||w<.002)return;tv3.copy(dir).normalize();tq.setFromUnitVectors(H.dir[name],tv3).multiply(H.bind[name].q);
@@ -73,9 +73,14 @@ const Anim=(()=>{
   const lean=(s.run&&mode==='idle'?.14:0)+Math.min(.22,(s.load||0)*.008);
   const addT={spine:new V3(0,0,0),chest:new V3(-br*1.1,0,0),hips:new V3(0,0,0),head:new V3(br*.6,0,0),neck:new V3()};
   if(P.sp){addT.spine.x+=P.sp[0];addT.chest.x+=P.sp[0]*.5}if(P.hp){addT.hips.x+=P.hp[0];addT.hips.y+=P.hp[1];addT.hips.z+=P.hp[2]}addT.spine.x+=lean;
-  if(mode==='hang2'||mode==='hang1'){addT.spine.x+=.12;addT.head.x-=.2}
+  if(mode==='hang2'||mode==='hang1'){
+    const climb=clamp((s.speed||0)/2.4,0,1),strain=clamp((s.exert||0)*.8+(s.load||0)*.012,0,1);
+    addT.spine.x+=.12+climb*.08;addT.spine.z+=Math.sin(t*3.1)*(.025+strain*.035);
+    addT.chest.z+=Math.sin(t*3.1+1.2)*(.035+strain*.045);addT.hips.z-=Math.sin(t*3.1+1.2)*(.025+strain*.03);
+    addT.head.x-=.2;addT.head.z+=Math.sin(t*2.2)*.025;
+   }
   if((s.exert||0)>.6&&!hang){addT.head.x+=.18+Math.sin(t*breathRate)*.05}   // head hangs when exhausted
-  const ka=Math.min(1,dt*10);for(const n in addT){const c=H.add[n];c.lerp(addT[n],ka);addRot(H,n,c)}
+  const ka=Math.min(1,dt*12);for(const n in addT){const c=H.add[n];c.lerp(addT[n],ka);addRot(H,n,c)}
   H.hy+=((P.hy||0)-H.hy)*ka;if(N.hips)N.hips.position.y+=H.hy;
   pivot.updateMatrixWorld(true);H._inv=new THREE.Matrix4().copy(H.root.matrixWorld).invert();
   // limb layer
@@ -97,15 +102,17 @@ const Anim=(()=>{
  // finger bones curl about local X (verified against the rig); right hand mirrors the sign
  const FING=['index','middle','ring','pinky'];
  function curlBones(H,i,c){const N=H.root.userData.nodes,sd=i?'R':'L',sg=H.curlSign?H.curlSign[i]:-1;const a=sg*(.25+c*1.0);
-  for(const f of FING)for(let j=1;j<=3;j++){const b=N[f+'_0'+j+'_'+sd];if(!b)continue;tq.setFromAxisAngle(new V3(1,0,0),a*(j===1?.8:1));b.quaternion.multiply(tq)}
-  for(let j=1;j<=3;j++){const b=N['thumb_0'+j+'_'+sd];if(b){tq.setFromAxisAngle(new V3(1,0,0),sg*c*.35);b.quaternion.multiply(tq)}}}
- function legs(H,s,pivot,dt,P){const N=H.root.userData.nodes;H.stepCd-=dt;const hipsW=N.hips.getWorldPosition(tv).clone(),inv=H._inv;
+  // Always rebuild the curl from the bind pose. Multiplying onto last frame's result
+  // accumulates rotation indefinitely and makes fingers spin/flicker.
+  for(const f of FING)for(let j=1;j<=3;j++){const b=N[f+'_0'+j+'_'+sd];if(!b)continue;const base=H.fingerBase[b.name];if(base)b.quaternion.copy(base);tq.setFromAxisAngle(new V3(1,0,0),a*(j===1?.8:1));b.quaternion.multiply(tq)}
+  for(let j=1;j<=3;j++){const b=N['thumb_0'+j+'_'+sd];if(b){const base=H.fingerBase[b.name];if(base)b.quaternion.copy(base);tq.setFromAxisAngle(new V3(1,0,0),sg*c*.35);b.quaternion.multiply(tq)}}}
+ function legs(H,s,pivot,dt,P){const N=H.root.userData.nodes;const hipsW=N.hips.getWorldPosition(tv).clone(),inv=H._inv;
   if(P.legs==='dangle'||(!s.wall)){const sw=P.sw||0;
    for(const [b,d] of [['thigh_L',[.1,-1,.14+sw*.12]],['calf_L',[.1,-.95,-.25]],['thigh_R',[-.1,-1,.14-sw*.12]],['calf_R',[-.1,-.95,-.25]]])aim(H,b,V(d),1);return}
   const W=s.wall.clone().setY(0).normalize(),side=new V3(W.z,0,-W.x);
-  for(const sd of ['L','R']){const sg=sd==='L'?1:-1;let pl=H.plant[sd];const ideal=hipsW.clone().addScaledVector(side,-sg*.2).addScaledVector(W,.15).add(new V3(0,-.85,0));
-   if(!pl||pl.distanceTo(hipsW)>1.05||pl.distanceTo(ideal)>.7){if(H.stepCd<=0||!pl){const o=hipsW.clone().addScaledVector(side,-sg*.2).add(new V3(0,-.7,0)),hit=Ctx.march(o,W,1.6);if(hit){H.plant[sd]=pl=hit.pt.clone().addScaledVector(hit.n,.1);H.stepCd=.28;pl.fresh=1}else if(!pl)pl=H.plant[sd]=ideal.clone()}}
-   const foot=N['foot_'+sd],cur=pl.clone();if(H['f'+sd])H['f'+sd].lerp(cur,Math.min(1,dt*12));else H['f'+sd]=cur.clone();const T=tv2.copy(H['f'+sd]).applyMatrix4(inv).clone();
+  for(const sd of ['L','R']){const sg=sd==='L'?1:-1;H.stepCd[sd]=Math.max(0,H.stepCd[sd]-dt);let pl=H.plant[sd];const ideal=hipsW.clone().addScaledVector(side,-sg*.2).addScaledVector(W,.15).add(new V3(0,-.85,0));
+   if(!pl||pl.distanceTo(hipsW)>1.05||pl.distanceTo(ideal)>.7){if(H.stepCd[sd]<=0||!pl){const o=hipsW.clone().addScaledVector(side,-sg*.2).add(new V3(0,-.7,0)),hit=Ctx.march(o,W,1.6);if(hit){H.plant[sd]=pl=hit.pt.clone().addScaledVector(hit.n,.1);H.stepCd[sd]=.2;pl.fresh=1}else if(!pl)pl=H.plant[sd]=ideal.clone()}}
+   const foot=N['foot_'+sd],cur=pl.clone();if(H['f'+sd])H['f'+sd].lerp(cur,1-Math.exp(-dt*14));else H['f'+sd]=cur.clone();const T=tv2.copy(H['f'+sd]).applyMatrix4(inv).clone();
    ik(H,'thigh_'+sd,T,new V3(sg*.15,.1,1),1);aim(H,'foot_'+sd,new V3(0,.1,1),1)}}
  // ---------- cosmetics ----------
  A.HATS=['None','Scout cap','Beanie','Wide brim','Climbing helmet','Headlamp band'];A.PACKS=['Classic','Daypack','Expedition pack','Frame pack','Mini sack'];A.ACCS=['None','Scarf','Goggles','Scarf + goggles'];
@@ -157,8 +164,10 @@ const Anim=(()=>{
   const dx=P.p.x-lx,dz=P.p.z-lz;lx=P.p.x;lz=P.p.z;const sp=Math.hypot(dx,dz)/Math.max(dt,1e-3);
   if(P.groundT>0&&!hang&&!P.mantle&&sp>.5&&sp<14){stride+=Math.hypot(dx,dz);const a=sp>7?.06:.035;oy+=Math.sin(stride*3.3)*a*bobK;ox+=Math.cos(stride*1.65)*a*.45*bobK;oz+=Math.cos(stride*1.65)*.006*bobK}
   // climbing: sway, tremble when tired, extra when hanging by one hand or from an overhang
-  if(hang){const tr=Math.max(0,1-P.st/35,P.fat||(typeof Gear!=='undefined'?Math.max(0,Math.max(Gear.pump[0],Gear.pump[1])-.55)*2.2:0)),ov=Math.max(0,-P.wn.y);oz+=Math.sin(tt*1.7)*(one?.05:.014);ox+=Math.sin(tt*1.1)*(one?.05:.012);oy+=Math.sin(tt*2)*.015;
-   const j=tr*(.004+ov*.004);ox+=Math.sin(tt*31)*j;oy+=Math.sin(tt*37+1)*j;oz+=Math.sin(tt*29)*j*3}
+  if(hang){const tr=Math.max(0,1-P.st/35,P.fat||(typeof Gear!=='undefined'?Math.max(0,Math.max(Gear.pump[0],Gear.pump[1])-.55)*2.2:0)),ov=Math.max(0,-P.wn.y);oz+=Math.sin(tt*1.7)*(one?.075:.022);ox+=Math.sin(tt*1.1)*(one?.065:.018);oy+=Math.sin(tt*2)*.022;
+    // Each pull gives the camera a small body-weight shift; one-handed hangs swing wider.
+    const pull=Math.sin(tt*3.2)*(one?.035:.018);oy+=Math.max(0,pull);oz+=pull*.7;
+   const j=tr*(.006+ov*.006);ox+=Math.sin(tt*31)*j;oy+=Math.sin(tt*37+1)*j;oz+=Math.sin(tt*29)*j*3}
   // strafe lean (roll into the move) and hard-landing / hurt / slip shake
   const side=(typeof keys!=='undefined')?((keys[c.K.right]?1:0)-(keys[c.K.left]?1:0)):0;sideRoll+=((hang?side*-.025:side*-.012)-sideRoll)*Math.min(1,dt*6);
   shake=Math.max(0,shake-dt*2.6);pitchK*=Math.exp(-dt*5);roll*=Math.exp(-dt*5);mantleBump=Math.max(0,mantleBump-dt*2.5);A.slipT=Math.max(0,A.slipT-dt);
@@ -173,7 +182,7 @@ const Anim=(()=>{
   if(gripping&&!u.hold)u.gt=0;u.hold=gripping;u.gt+=dt;const P=Ctx.P,tr=gripping?Math.max(0,1-P.st/40):0,t=performance.now()/1000;
   const fingers=[gl.children[2],gl.children[3],gl.children[4],gl.children[5]],th=gl.children[6];if(!fingers[0]||!th)return;
   for(let k=0;k<5;k++){let tg=gripping?1:reaching?0:.2+.1*Math.sin(t*2+i+k);const delay=k===4?.0:(k*.035+.03),on=gripping&&u.gt>delay;if(A.slipT>0)tg=.05;else if(gripping&&!on)tg=.35;
-   tg+=tr*Math.sin(t*(28+k*3)+i)*.05;const sp=tg>u.fc[k]?16:9;u.fc[k]+=(tg-u.fc[k])*Math.min(1,dt*sp)}
+   tg+=tr*Math.sin(t*(7+k*.45)+i)*.012;const sp=tg>u.fc[k]?16:9;u.fc[k]+=(tg-u.fc[k])*Math.min(1,dt*sp)}
   for(let k=0;k<4;k++){const c=u.fc[k];fingers[k].rotation.x=-(.25+c*1.2);if(fingers[k].children[1])fingers[k].children[1].rotation.x=-(.3+c*1.15)}
   const c=u.fc[4];th.rotation.z=-.7+c*.45;th.rotation.x=-.2-c*.5};
  return A})();

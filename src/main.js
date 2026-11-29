@@ -155,13 +155,13 @@ async function setLevel(id,variant,say,keep){
  }catch(e){console.error(e);Game.error=String(e&&e.message||e);banner('Level failed to build: '+Game.error);LV.busy=false;ld.classList.add('hide');return false}
  loadPg(.98,'Ready');LV.busy=false;ld.classList.add('hide');return true}
 // ================= AUDIO: see audio.js (Sfx). main.js only emits game events (Evt) and keeps these two names for old call sites =================
-function audio(){Sfx.init()}
+function audio(){if(typeof Sfx!=='undefined'&&Sfx.init)Sfx.init()}
 
-function thump(f=90,t=.12,v=.3){Sfx.thump(f,t,v)}
+function thump(f=90,t=.12,v=.3){if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump(f,t,v)}
 // ================= PLAYER & CLIMBING =================
-const EYE=1.55,ARM=1.75,REACH=2.3,BODY=[[-1.55,.18],[-.85,.42],[-.15,.36]];
+const EYE=1.55,ARM=1.75,REACH=2.05,BODY=[[-1.55,.18],[-.85,.42],[-.15,.36]];
 const P={
-p:SPAWN.clone(),v:V(),yaw:0,pitch:0,hp:100,st:100,hu:100,te:100,on:false,inv:[],hand:[null,null],bag:new Array(7).fill(null),W:0,dig:null,rag:null,binos:false,stMax:100,grip:false,regrab:0,hangT:0,wn:V(0,0,1),tumble:0,groundT:0,mantle:null,summit:false,slipT:0,time:0,badges:0,cp:null,compass:0,rope:0};
+p:SPAWN.clone(),v:V(),yaw:0,pitch:0,hp:100,st:100,hu:100,te:100,on:false,paused:false,inv:[],hand:[null,null],handLost:[0,0],bag:new Array(7).fill(null),W:0,dig:null,rag:null,binos:false,stMax:100,grip:false,regrab:0,hangT:0,wn:V(0,0,1),tumble:0,groundT:0,mantle:null,summit:false,slipT:0,time:0,badges:0,cp:null,compass:0,rope:0};
 const keys={},gripH={},K=S.keys;
 const msgEl=$('msg');let msgT=0;function msg(t,s=2){msgEl.textContent=t;msgT=s}
 const look=(yaw,pitch)=>V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
@@ -180,19 +180,21 @@ function findGrab(i){const o=V(P.p.x,P.p.y-.1,P.p.z);let best=null,bs=1e9;
  return best}
 const okHold=h=>(h.n.y<.7||h.pt.y>P.p.y-.5)&&!(typeof Gear!=='undefined'&&Gear.isBroken(h.pt)); // no clinging to the floor under your feet
 function tryGrip(){const a=findGrab(0),b=findGrab(1),h0=a||b,h1=b||a;if(!h0||!(okHold(h0)||okHold(h1)))return false;
- P.hand[0]={pt:h0.pt.clone(),n:h0.n};P.hand[1]={pt:h1.pt.clone(),n:h1.n};
+ P.hand[0]={pt:h0.pt.clone(),n:h0.n.clone()};P.hand[1]={pt:h1.pt.clone(),n:h1.n.clone()};P.handLost=[0,0];
  const t=V().crossVectors(UP,h0.n);if(h0===h1&&t.lengthSq()>.01){t.normalize();P.hand[0].pt.addScaledVector(t,-.22);P.hand[1].pt.addScaledVector(t,.22)}
  P.wn.copy(h0.n).add(h1.n).normalize();
-P.v.multiplyScalar(.3);Evt.emit('grab',{pt:h0.pt,n:h0.n,surf:Sfx.surfaceAt(h0.pt.y,h0.n.y)});
+P.v.multiplyScalar(.3);Evt.emit('grab',{pt:h0.pt,n:h0.n,surf:typeof Sfx!=='undefined'&&Sfx.surfaceAt?Sfx.surfaceAt(h0.pt.y,h0.n.y):'rock'});
 return true}
 function wallBasis(){const n=P.wn;let u=V(0,1,0).addScaledVector(n,-n.y);if(u.lengthSq()<.12){const f=look(P.yaw,P.pitch);u=f.addScaledVector(n,-f.dot(n))}
  u.normalize();return[u,V().crossVectors(u,n).normalize()]}
 // hands slide along the wall with you: re-find a hold in front of each shoulder every frame
-function refreshHands(){const[u,r]=wallBasis(),n0=V();let cnt=0;
- for(let i=0;i<2;i++){const o=P.p.clone().addScaledVector(r,i?.3:-.3).addScaledVector(u,.45).addScaledVector(P.wn,.25),h=march(o,P.wn.clone().negate(),1.5);
-  if(h&&okHold(h)&&!(P.hl&&P.hl[i]>0)){const old=P.hand[i];P.hand[i]={pt:old?old.pt.lerp(h.pt,.4):h.pt,n:h.n};n0.add(h.n);cnt++}else P.hand[i]=null}
- if(cnt)P.wn.lerp(n0.normalize(),.35).normalize()}
-function dyno(){const dir=look(P.yaw,P.pitch);P.hand=[null,null];P.regrab=.45;P.st-=14*FX.D*(1+P.W*.02);P.v.set(dir.x*6.5,5.5+Math.max(0,dir.y)*4,dir.z*6.5);Evt.emit('dyno')}
+function refreshHands(dt){const[u,r]=wallBasis(),n0=V();let cnt=0;
+ for(let i=0;i<2;i++){const old=P.hand[i],blocked=P.hl&&P.hl[i]>0,o=P.p.clone().addScaledVector(r,i?.3:-.3).addScaledVector(u,.45).addScaledVector(P.wn,.25),h=march(o,P.wn.clone().negate(),1.5);
+  if(h&&okHold(h)&&!blocked){const a=1-Math.exp(-dt*9),pt=old?old.pt.clone().lerp(h.pt,a):h.pt.clone(),normal=old?old.n.clone().lerp(h.n,a).normalize():h.n.clone();P.hand[i]={pt,n:normal};P.handLost[i]=0;n0.add(normal);cnt++}
+  else if(old&&!blocked){P.handLost[i]=(P.handLost[i]||0)+dt;if(P.handLost[i]<.24){n0.add(old.n);cnt++}else{P.hand[i]=null;P.handLost[i]=0}}
+  else{P.hand[i]=null;P.handLost[i]=0}}
+ if(cnt&&n0.lengthSq()>.001)P.wn.lerp(n0.normalize(),1-Math.exp(-dt*13)).normalize()}
+function dyno(){const dir=look(P.yaw,P.pitch);P.hand=[null,null];P.handLost=[0,0];P.regrab=.45;P.st-=19*FX.D*(1+P.W*.03);P.v.set(dir.x*6.5,5.5+Math.max(0,dir.y)*4,dir.z*6.5);Evt.emit('dyno')}
 function respawn(){P.down=null;endRag(true);P.dig=null;Object.assign(P,{hp:100,st:100,hu:Math.max(P.hu,60),te:100,tumble:0,hand:[null,null],mantle:null});
 P.p.copy(Mod.d.id==='expert'?SPAWN:(P.cp||SPAWN));P.v.set(0,0,0);Evt.emit('respawn')}   // back to the last campfire you rested at
 // ================= MULTIPLAYER (state sync; transport in net.js) =================
@@ -225,7 +227,7 @@ const arms=[0,1].map(i=>{const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045
 // arms reach from the shoulders to the holds; gloves face the rock and curl closed while you grip
 function updateArms(hang,moving){camera.updateMatrixWorld(true);const inv=camera.matrixWorldInverse,u=hang?wallBasis()[0]:null;
  for(let i=0;i<2;i++){const{sl,gl}=arms[i],a=P.hand[i],sx=i?.25:-.25,sh=_a.set(sx,-.38,-.1);let tgt;
-  if(a)tgt=_b.copy(a.pt).applyMatrix4(inv);else tgt=_b.set(sx*1.05,-.33+Math.sin(Props.time.value*(moving&&P.groundT>0?9:2)+i*2.1)*.014,-.6);
+  if(a)tgt=_b.copy(a.pt).applyMatrix4(inv);else{const at=Props.time.value,reach=P.grip&&!hang?1:0,phase=at*3.4+i*Math.PI; tgt=_b.set(sx*1.05+Math.sin(phase)*(.018+reach*.09),-.33+Math.sin(phase+1.1)*(.014+reach*.12),-.6-Math.max(0,Math.sin(phase))*(reach?.24:.015));}
   const dir=_c.copy(tgt).sub(sh),len=Math.max(.05,dir.length());sl.position.copy(sh).addScaledVector(dir,.5);sl.scale.set(1,len,1);sl.quaternion.setFromUnitVectors(UPV,dir.multiplyScalar(1/len));
   gl.position.copy(tgt);
   if(a&&u){_Y.copy(u).transformDirection(inv);_Z.copy(a.n).transformDirection(inv);_X.crossVectors(_Y,_Z).normalize();_Z.crossVectors(_X,_Y)}else{_Y.set(i?-.12:.12,.3,-1).normalize();_X.set(1,0,0);_Z.crossVectors(_X,_Y).normalize();_X.crossVectors(_Y,_Z)}
@@ -259,22 +261,22 @@ function update(dt){tAcc+=dt;frame++;
  if(P.regrab>0)P.regrab-=dt;
  P.W=carried();P.binos=P.bag.some(k=>k!=null&&KINDS[k].m==='binoculars');if(invDirty)renderSlots();
  if(P.dig){P.dig.t-=dt;if(P.dig.t<=0){const i=P.dig.slot;P.dig=null;useSlot(i)}}
- if(P.grip&&!P.mantle&&!P.rag&&P.regrab<=0&&P.st>=3){if(P.hand[0]||P.hand[1])refreshHands();else if(frame%2==0)tryGrip()}
+ if(P.grip&&!P.mantle&&!P.rag&&P.regrab<=0&&P.st>=3){if(P.hand[0]||P.hand[1])refreshHands(dt);else if(frame%2==0)tryGrip()}
  if(!P.grip&&(P.hand[0]||P.hand[1]))P.hand=[null,null];
  if(P.hand[0]||P.hand[1])P.hangT=.3;else P.hangT-=dt;
  // mantle: climbing up with a flat ledge just ahead & below eye level -> pull yourself over it
- if(P.grip&&P.hangT>0&&!P.mantle&&!P.rag&&keys[K.fwd]&&P.st>=14&&P.wn.y>-.3){let dx=-P.wn.x,dz=-P.wn.z;const L=Math.hypot(dx,dz);if(L<.25){dx=-Math.sin(P.yaw);dz=-Math.cos(P.yaw)}else{dx/=L;dz/=L}
+ if(P.grip&&P.hangT>0&&!P.mantle&&!P.rag&&keys[K.fwd]&&P.st>=24&&P.wn.y>-.3){let dx=-P.wn.x,dz=-P.wn.z;const L=Math.hypot(dx,dz);if(L<.25){dx=-Math.sin(P.yaw);dz=-Math.cos(P.yaw)}else{dx/=L;dz/=L}
   for(let dd=.5;dd<=2;dd+=.2){const ax=P.p.x+dx*dd,az=P.p.z+dz*dd,feet=P.p.y-EYE,lh=floorAt(ax,az,P.p.y+.4,feet-.3);
    if(lh!==null&&lh>feet+.3&&lh<feet+1.15&&sdf(ax,lh+.9,az)>.5&&sdf(ax,lh+1.7,az)>.5&&grad(ax,lh-.05,az)[1]>.85){const l2=floorAt(ax+dx*.5,az+dz*.5,lh+.6,lh-.6);
-    if(l2!==null){P.mantle={t:0,f:P.p.clone(),t2:V(ax,lh+EYE+.15,az)};P.hand=[null,null];P.regrab=1.1;P.st-=14*(1+P.W*.03);P.v.set(0,0,0);msg('Pull up!',.8);Evt.emit('mantle');break}}}}
+    if(l2!==null){P.mantle={t:0,f:P.p.clone(),t2:V(ax,lh+EYE+.15,az)};P.hand=[null,null];P.handLost=[0,0];P.regrab=1.1;P.st-=18*(1+P.W*.04);P.v.set(0,0,0);msg('Pull up!',.8);Evt.emit('mantle');break}}}}
  const hang=!!(P.hand[0]||P.hand[1]),two=!!(P.hand[0]&&P.hand[1]),moving=!!(keys[K.fwd]||keys[K.back]||keys[K.left]||keys[K.right]);
- const sub=3,sdt=dt/sub;let impact=0,lv=0;
+ const sub=4,sdt=dt/sub;let impact=0,lv=0;
  if(P.rag)stepRag(dt);
  for(let s=0;s<(P.rag?0:sub);s++){
   if(P.mantle){const m=P.mantle;m.t+=sdt/.8;const k=Math.min(1,m.t),up=1-Math.pow(1-Math.min(1,k*1.5),2),fw=ss(.25,1,k);
    P.p.y=m.f.y+(m.t2.y-m.f.y)*up;P.p.x=m.f.x+(m.t2.x-m.f.x)*fw;P.p.z=m.f.z+(m.t2.z-m.f.z)*fw;if(k>=1){P.mantle=null;P.v.set(0,0,0);P.groundT=.2;Evt.emit('mantleEnd')}continue}
   if(hang){ // surface climbing: slide over the wall in the plane of the rock, hugging it
-   const[u,r]=wallBasis(),up=(keys[K.fwd]?1:0)-(keys[K.back]?1:0),sd=(keys[K.right]?1:0)-(keys[K.left]?1:0),k=two?1:.6,af=Math.min(1.25,Math.max(.35,1+P.wn.y*.6)),tgt=V().addScaledVector(u,up*(up>0?2.05*af:2.2)*k).addScaledVector(r,sd*1.7*Math.sqrt(af)*k);
+   const[u,r]=wallBasis();let up=(keys[K.fwd]?1:0)-(keys[K.back]?1:0),sd=(keys[K.right]?1:0)-(keys[K.left]?1:0);const il=Math.hypot(up,sd)||1;up/=il;sd/=il;const k=two?1:.48,af=Math.min(1.25,Math.max(.35,1+P.wn.y*.6)),tgt=V().addScaledVector(u,up*(up>0?1.62*af:1.85)*k).addScaledVector(r,sd*1.35*Math.sqrt(af)*k);
    P.v.lerp(tgt,Math.min(1,10*sdt));P.p.addScaledVector(P.v,sdt);
    const cy=P.p.y-.3,d=sdf(P.p.x,cy,P.p.z);if(d<1.5){const n=nrm(P.p.x,cy,P.p.z);P.p.addScaledVector(n,(.58-d)*Math.min(1,14*sdt))}
    resolve(P.p,P.v);
@@ -298,8 +300,8 @@ function update(dt){tAcc+=dt;frame++;
   if(nf){if(!P.cp||P.cp.distanceToSquared(P.p)>9)P.cp=P.p.clone();P.te+=(100-P.te)*dt*.6;if(!hang&&P.groundT>0&&!P.rag)P.st=Math.min(P.stMax,P.st+dt*9);if(!msgT)msg('Resting by the fire',.1)}}
  // stamina: hanging drains, resting on solid ground recovers
  if(hang){const held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!moving;
-if(!held)P.st-=dt*(two?3.8:7)*(moving?1.4:1)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.regrab=1.5;msg('Out of stamina!',2)}
-  if(P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.regrab=.7;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
+if(!held)P.st-=dt*(two?5.2:9.2)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1.5;msg('Out of stamina!',2)}
+  if(P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.7;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
  else if(P.groundT>0&&!P.mantle&&!P.rag){P.st=Math.min(P.stMax,P.st+dt*11*FX.R*(1-Math.min(.45,P.W*.012)));if(moving&&P.W>8)P.st-=dt*(P.W-8)*.35}P.st=Math.max(0,P.st);
 
  // survival
@@ -331,10 +333,10 @@ const res=Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=LV.id<LEVE
  net(dt);updatePeers(dt)}
 let it_near=null,last=performance.now();
 let frameDt=.016;const gripX=()=>(typeof Gear!=='undefined'?Gear.gripMul():1)*(typeof Weather!=='undefined'?Weather.gripMul():1)*(typeof Social!=='undefined'?Social.gripMul():1)*Mod.d.stam;
-function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>Sfx.update(dt));Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt))}
+function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt))}
 let pRy=0,pRx=0,fpsN=0,fpsT=0,fpsEl=null;
 function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;Gfx.time.value=now/1000;Props.time.value=now/1000;
- if(P.on){update(dt);Sys.run('expcam',()=>{if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(!Intro.camera(camera,dt))Exped.menuCam(camera,dt)})}
+ if(P.on){update(dt);Sys.run('expcam',()=>{if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro==='undefined'||!Intro.camera||!Intro.camera(camera,dt))Exped.menuCam(camera,dt)})}
  updateWorld(dt);modules(dt);Gfx.sky.position.copy(camera.position);Props.cull(camera);
 
  // subtle motion blur from camera turn rate (post-processed quality only)
@@ -395,7 +397,7 @@ const RAG_TS=.78,RAG_G=17;
 function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos(P.yaw),sn=Math.sin(P.yaw),fy=P.p.y-EYE,dt0=RAG_TS/240;
  for(let i=0;i<RN;i++){const jz=(Math.random()-.5)*.1,x=TPL[i][0],y=TPL[i][1];rp[i].set(P.p.x+c*x+sn*jz,fy+y,P.p.z-sn*x+c*jz);
   const k=1+(y-.85)*.6;rq[i].set(rp[i].x-vel.x*k*dt0+(Math.random()-.5)*.02,rp[i].y-vel.y*dt0,rp[i].z-vel.z*k*dt0+(Math.random()-.5)*.02)}
- P.rag={t:0,min:minT,cd:.2};P.hand=[null,null];P.mantle=null;P.dig=null;P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
+ P.rag={t:0,min:minT,cd:.2};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
  RM.hat.color.set(S.hat);RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
 function getUp(){if(P.down)return;const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();msg('Back on your feet',1.5)}
@@ -412,11 +414,11 @@ function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/su
  if((R.t>R.min&&spd<1.5)||R.t>7)getUp();
  else if(keys[K.limp]&&R.t>R.min)getUp()}
 // ================= INPUT =================
-function onInput(code,rep){keys[code]=1;if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();if(code=='Escape'){P.on=false;show()}
+function onInput(code,rep){keys[code]=1;if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();
  const si=[1,2,3,4,5,6,7].findIndex(n=>code===K['s'+n]);if(si>=0&&!rep){const i=si;if(keys[K.drop])dropSlot(i);else if(keys[K.swap])moveSlot(i);else beginUse(i)}
  if(code==K.limp&&!rep){if(!P.rag&&!P.mantle)startRag(P.v.clone(),1.2)}
- if(code==K.jump&&!rep){if(P.rag){if(P.rag.t>.8&&P.rag.spd<4){keys[K.jump]=0;getUp()}}else if((P.hand[0]||P.hand[1])&&P.st>14)dyno()}}
-function onRelease(code){keys[code]=0;if(code==K.grab||code==K.grab2){gripH[code]=0;if(!gripH[K.grab]&&!gripH[K.grab2]){P.grip=false;P.hand=[null,null]}}}
+ if(code==K.jump&&!rep){if(P.rag){if(P.rag.t>.8&&P.rag.spd<4){keys[K.jump]=0;getUp()}}else if((P.hand[0]||P.hand[1])&&P.st>22)dyno()}}
+function onRelease(code){keys[code]=0;if(code==K.grab||code==K.grab2){gripH[code]=0;if(!gripH[K.grab]&&!gripH[K.grab2]){P.grip=false;P.hand=[null,null];P.handLost=[0,0]}}}
 addEventListener('keydown',e=>onInput(e.code,e.repeat));
 addEventListener('keyup',e=>onRelease(e.code));
 addEventListener('mousemove',e=>{if(!P.on)return;P.yaw-=e.movementX*.0022*S.sens;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*.0022*S.sens))});
@@ -426,11 +428,12 @@ addEventListener('mouseup',e=>onRelease('Mouse'+e.button));
 addEventListener('auxclick',e=>e.preventDefault());
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockerror',()=>msg('Click the game view to capture the mouse',3));
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&P.on){P.on=false}show()});
-function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){P.hand=[null,null];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu();return}show()});
+function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){P.hand=[null,null];P.handLost=[0,0];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
 function start(){
-$('resume').classList.remove('hide');Sfx.init();Sfx.resume();Sys.run('exp-begin',()=>Exped.begin());
-P.on=true;show();renderer.domElement.requestPointerLock();sleeveM.color.set(S.col).lerp(new THREE.Color(0x203040),.4);arms.forEach(a=>a.gl.children[1].material.color.set(S.hat))}
+$('resume').classList.remove('hide');if(typeof Sfx!=='undefined'){try{Sfx.init&&Sfx.init();Sfx.resume&&Sfx.resume()}catch(e){console.warn('Audio unavailable; continuing without sound.',e)}}Sys.run('exp-begin',()=>Exped.begin());
+P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}sleeveM.color.set(S.col).lerp(new THREE.Color(0x203040),.4);arms.forEach(a=>a.gl.children[1].material.color.set(S.hat))}
+function resume(){P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}}
 applyGfx();
 const Ctx={THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,pickKind,startRag,respawn,dirty:()=>{invDirty=true},world:worldGroup,
  get SURF(){return SURF},get PEAK(){return PEAK},get PX(){return PX},get PZ(){return PZ},get SPAWN_R(){return SPAWN_R},get post(){return post},
@@ -449,7 +452,7 @@ const id=LV.id+1;if(!LEVELS[id-1]||LV.busy||swapping)return;const v=Math.floor(M
  if(Net.role==='host'){Net.level=id;Net.variant=v;Net.setLevel(id,v)}
  await fogSwap(async()=>{const ok=await setLevel(id,v,null,true);if(ok&&Net.role==='host')Net.startGame({lvl:id,var:v,hash:WORLD_HASH});return ok});S.lvl=id;save()}
 Game.fogSwap=fogSwap;
-Game.inGame=()=>P.on;Game.start=start;
+Game.inGame=()=>P.on;Game.start=start;Game.resume=resume;Game.leavePause=()=>{P.paused=false};
 Game.applyGfx=applyGfx;Game.msg=msg;
 Game.booted=()=>{Sys.run('init-mods',initMods);Game.loaded&&Game.loaded()};
 Game.setLevel=setLevel;Game.busy=()=>LV.busy;
