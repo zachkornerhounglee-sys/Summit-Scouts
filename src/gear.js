@@ -1,5 +1,5 @@
 // Gear: the "risk and teamwork" layer. Global `Gear`. Hooks into main.js through Ctx and a handful of one-line calls.
-//  pitons     : hammer one into rock you are looking at (<= 3.2 m). The nearest piton below you catches a fall (rope goes taut, you swing up
+//  pitons     : hammer one into rock you are looking at (<= 3.2 m). Hang from one mid-wall to rest (no stamina drain, stamina recovers). The nearest piton below you catches a fall (rope goes taut, you swing up
 //               short). Each piton holds 3 catches and can rip out under a big shock. Pitons are shared with your teammates.
 //  ice axe    : carry it in a hand slot. Icy rock (steep alpine/caldera rock in snow, fog, storm or high up) drains grip faster and slips
 //               more, unless you hold the axe.
@@ -22,8 +22,12 @@ const Gear=(()=>{
   else if(kind==='lamp'){const t=new THREE.Mesh(new THREE.TorusGeometry(.4,.07,6,14),MS(0x333a44,{metalness:0}));t.rotation.x=Math.PI/2;t.position.y=.25;g.add(t);b(.3,.22,.2,MS(0x2a2f38),0,.3,.4);b(.16,.12,.05,MS(0xfff2b0,{emissive:0xffe080,emissiveIntensity:1,metalness:0}),0,.3,.52)}
   return g};
  // ---------- pitons ----------
- const pitonMesh=(p,n)=>{const m=D.proc('piton');m.scale.setScalar(.18);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),n.clone());Ctx.world.add(m);return m};
+ const pitonMesh=(p,n)=>{const m=D.proc('piton');m.scale.setScalar(.3);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),n.clone());Ctx.world.add(m);return m};
  function addAnchor(pos,n,mine){if(D.anchors.length>=8){const o=D.anchors.shift();rm(o.mesh)}D.anchors.push({pos:pos.clone(),mesh:pitonMesh(pos,n),holds:0,mine})}
+ // Hang from a piton: while you are gripping the wall within reach of one (yours or a teammate's) you clip in and rest: no stamina drain, stamina and forearm pump recover.
+ D.rest=null;
+ D.pitonRest=()=>{const P=Ctx.P;if(!P.on||P.rag||!(P.hand[0]||P.hand[1]))return null;for(const a of D.anchors){if(P.p.distanceTo(a.pos)<1.3)return a;for(let i=0;i<2;i++){const h=P.hand[i];if(h&&h.pt.distanceTo(a.pos)<1.25)return a}}return null};
+ D.canPiton=()=>{const c=Ctx.camera,d=V(0,0,-1).transformDirection(c.matrixWorld);return !!Ctx.march(c.position,d,3.2)};
  D.usePiton=()=>{const c=Ctx.camera,d=V(0,0,-1).transformDirection(c.matrixWorld),h=Ctx.march(c.position,d,3.2);if(!h){Ctx.msg('Aim at solid rock within reach',1.6);return false}
   addAnchor(h.pt.clone().addScaledVector(h.n,.03),h.n,true);Net.open&&Net.send({t:'x',k:'piton',p:h.pt.toArray().map(v=>+v.toFixed(2)),n:h.n.toArray().map(v=>+v.toFixed(2))});if(typeof Sfx!=='undefined'){Sfx.rope('click');Sfx.thump(900,.05,.2)}Evt.emit('piton',{})};
  const _t=V();
@@ -52,7 +56,7 @@ const Gear=(()=>{
  // ---------- forearm pump ----------
  function pump(dt,hang){const P=Ctx.P,f=D.pump,g=P.groundT>0;
   for(let i=0;i<2;i++){const held=!!P.hand[i],other=!!P.hand[1-i];if(P.hl[i]>0)P.hl[i]-=dt;
-   if(held&&hang){f[i]+=dt*(other?.014:.036)*gripX()*(typeof Mod!=='undefined'?Mod.d.stam:1)}else f[i]=Math.max(0,f[i]-dt*(g?.35:.13));
+   if(held&&hang&&!D.rest){f[i]+=dt*(other?.014:.036)*gripX()*(typeof Mod!=='undefined'?Mod.d.stam:1)}else f[i]=Math.max(0,f[i]-dt*(D.rest?.3:g?.35:.13));
    if(f[i]>=1&&held){P.hl[i]=4;P.hand[i]=null;f[i]=.8;Ctx.msg((i?'Right':'Left')+' forearm is pumped!',1.8);if(!P.hand[0]&&!P.hand[1])P.regrab=.6}}}
  // ---------- fire: cooking and team rest ----------
  D.nearFire=()=>{let b=null,bd=25;for(const f of Ctx.FIRES){const d=f.pos.distanceToSquared(Ctx.P.p);if(d<bd){bd=d;b=f}}return b};
@@ -60,8 +64,8 @@ const Gear=(()=>{
   if(n>0){P.st=Math.min(P.stMax,P.st+dt*4.5*n);P.te=Math.min(100,P.te+dt*5*n);if(!D._warned.team){D._warned.team=1;Ctx.msg('Team rest: you recover faster together',2.2)}}}
  // ---------- gifts ----------
  D.give=()=>{const P=Ctx.P;let best=null,bd=4.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);if(d<bd&&!p.dn){bd=d;best=id}}if(best===null){Ctx.msg('No teammate within reach',1.5);return}
-  let s=[0,1,2,3,4,5,6].find(i=>P.bag[i]!=null);if(s===undefined){Ctx.msg('You have nothing to give',1.5);return}const ki=P.bag[s];P.bag[s]=null;Ctx.dirty();Net.send({t:'x',k:'gift',to:best,ki,n:S.name});Ctx.msg('You gave '+Ctx.KINDS[ki].n,1.8);if(typeof Sfx!=='undefined')Sfx.rustle(null,.5)};
- const addItem=ki=>{const P=Ctx.P;const s=P.bag.indexOf(null);if(s<0)return false;P.bag[s]=ki;Ctx.dirty();return true};
+  let s=[0,1,2,3,4,5,6].find(i=>P.bag[i]!=null);if(s===undefined){Ctx.msg('You have nothing to give',1.5);return}const ki=P.bag[s],u=P.uses[s];P.bag[s]=null;P.uses[s]=null;Ctx.dirty();Net.send({t:'x',k:'gift',to:best,ki,u,n:S.name});Ctx.msg('You gave '+Ctx.KINDS[ki].n,1.8);if(typeof Sfx!=='undefined')Sfx.rustle(null,.5)};
+ const addItem=(ki,u)=>{const P=Ctx.P;const s=P.bag.indexOf(null);if(s<0)return false;P.bag[s]=ki;P.uses[s]=u==null?null:u;Ctx.dirty();return true};
  // ---------- downed / revive ----------
  const alivePeers=()=>[...Ctx.peers.values()].filter(p=>!p.dn);
  D.dead=()=>{const P=Ctx.P;if(P.p.y<-40||!isFinite(P.p.y)){P.down=null;return true}
@@ -95,6 +99,7 @@ const Gear=(()=>{
  // ---------- per frame ----------
  D.update=dt=>{if(!hud)ui();const P=Ctx.P;if(!P.hl)P.hl=[0,0];const hang=!!(P.hand[0]||P.hand[1]);D.hanging=hang;
   if(P.on&&!P.rag){D.axe=hasKind('Ice axe');const h=P.hand[0]||P.hand[1];D.icy=!!(hang&&h&&iceNow(h.pt,h.n));if(D.icy&&!D._warned.ice){D._warned.ice=1;Ctx.msg(D.axe?'Icy rock: your ice axe bites':'Icy rock! An ice axe would help',2.4)}
+   D.rest=hang?D.pitonRest():null;if(D.rest&&!D._wasRest)Ctx.msg('Clipped to the piton: you can rest here',2);D._wasRest=!!D.rest;
    tetherUpdate(dt,hang);crumble(dt,hang);pump(dt,hang);fireRest(dt);platesUpdate(dt);
    if(P.hand[0]===null&&P.hand[1]===null&&D.pump[0]<.3&&D.pump[1]<.3){}}
   else if(P.on&&D.line)D.line.visible=false;
@@ -108,7 +113,7 @@ const Gear=(()=>{
  // ---------- messages from teammates ----------
  D.recv=m=>{switch(m.k){
   case 'piton':if(typeof Ctx.scene!=='undefined')addAnchor(V(...m.p),V(...m.n),false);break;
-  case 'gift':if(m.to===Net.myId){const ok=addItem(m.ki);if(ok){Ctx.msg((m.n||'A teammate')+' gave you a '+Ctx.KINDS[m.ki].n,2.4);if(typeof Sfx!=='undefined')Sfx.rustle(null,.5)}else Net.send({t:'x',k:'giftback',to:m.id,ki:m.ki})}break;
+  case 'gift':if(m.to===Net.myId){const ok=addItem(m.ki,m.u);if(ok){Ctx.msg((m.n||'A teammate')+' gave you a '+Ctx.KINDS[m.ki].n,2.4);if(typeof Sfx!=='undefined')Sfx.rustle(null,.5)}else Net.send({t:'x',k:'giftback',to:m.id,ki:m.ki})}break;
   case 'giftback':if(m.to===Net.myId){addItem(m.ki);Ctx.msg('Their pack was full. Item returned',2)}break;
   case 'revive':if(m.to===Net.myId&&Ctx.P.down)D.revived();break}};
  D._cell=cell;D._loose=loose;

@@ -98,6 +98,9 @@ label{display:block;font-size:13px}
 .sl b{font-size:22px;line-height:1.1}
 .sl span{font-size:9px;line-height:1.1;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip}
 .sl.dig{outline:3px solid var(--note);outline-offset:-3px;animation:dg .45s infinite alternate}@keyframes dg{to{background:#f7d95e55}}
+#usebar{position:fixed;left:50%;top:60%;transform:translateX(-50%);width:230px;text-align:center;color:#fff;text-shadow:0 2px 0 #0009;font-size:13px;pointer-events:none;z-index:5}
+#usebar .ub{height:11px;margin-top:5px;border:2px solid var(--cream);border-radius:8px;background:#0008;overflow:hidden}
+#usebar .ub i{display:block;height:100%;width:0;background:var(--note)}
 #hint{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);color:#fff;text-shadow:0 2px 0 #0009;font-size:14px;pointer-events:none;text-align:center;max-width:70vw}
 /* ---------- v2 UI: motion, pages, cards ---------- */
 #menu{z-index:2}
@@ -245,7 +248,7 @@ input,select,textarea{font-size:16px}  /* 16px stops iOS zooming the page when a
  <i id="si" class="seg i"><b class="ic"><svg viewBox="0 0 32 32"><path d="M16 29C5 21 2 15 2 10.5A6.5 6.5 0 0 1 16 8a6.5 6.5 0 0 1 14 2.5C30 15 27 21 16 29z" fill="#f2501e" stroke="#2a1608" stroke-width="3" stroke-linejoin="round"/><path d="M17 7l-4 7 5 3-4 8" fill="none" stroke="#2a1608" stroke-width="2.6" stroke-linejoin="round"/></svg></b></i>
 </div></div>
 <div id="compass" class="hide"><div id="needle">&#9650;</div><div id="ctext"></div></div>
-<div id="alt" class="hide"></div><div id="team" class="hide"></div><div id="msg"></div><div id="cross" class="hide"></div><div id="slots" class="hide"></div><div id="hint" class="hide"></div>
+<div id="alt" class="hide"></div><div id="team" class="hide"></div><div id="msg"></div><div id="cross" class="hide"></div><div id="usebar" class="hide"><b id="usel"></b><div class="ub"><i id="usef"></i></div></div><div id="slots" class="hide"></div><div id="hint" class="hide"></div>
 <script async src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <noscript>Summit Scouts needs JavaScript.</noscript>
 </body></html>

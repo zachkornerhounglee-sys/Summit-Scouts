@@ -93,14 +93,19 @@ Pressing **E** picks an item up into your inventory instead of using it. You hav
 
 | Item | Weight | Effect |
 |---|---|---|
-| Mushroom | 0.5 kg | Hunger and a little stamina |
-| Bandage | 0.3 kg | +20 health |
-| Medkit | 2 kg | +50 health |
-| Lantern | 3 kg | Warmth |
-| Compass | 0.5 kg | Arrow to the summit for 3 min |
-| Rope | 4 kg | Cheaper climbing for 90 s |
+| Mushroom | 0.5 kg | Hunger and a little stamina (single use) |
+| Bandage | 0.3 kg | +20 health (single use) |
+| Medkit | 2 kg | +50 health (single use) |
+| Lantern | 3 kg | Warmth, **reusable** (45 s refuel); also your light |
+| Compass | 0.5 kg | Arrow to the summit for 3 min, **reusable** |
+| Rope | 4 kg | Cheaper climbing for 90 s, **3 uses** |
 | Binoculars | 1.5 kg | Hold **Z** to zoom while carried (not used up) |
-| Supply pack | 5 kg | Food and stamina, no healing |
+| Supply pack | 5 kg | Food and stamina, no healing, **2 uses** |
+| Piton | 0.4 kg | Hammer into rock you look at (<= 3.2 m). It stays in the wall: **hang from it mid-wall to rest**. No stamina drain, stamina and forearm pump recover. It also catches falls |
+
+**Using an item takes a moment.** Pressing a slot starts a windup animation with a progress bar under the crosshair (mushroom: eat 1.1 s, bandage 1.6 s, medkit 2.6 s, lantern 1.2 s, compass 0.8 s, rope 1.8 s, supply pack 2.2 s, piton 1.6 s with a hammer, binoculars/ice axe/headlamp about 0.7 s). You walk slower while using something. Press the slot again (or another slot) to cancel, and you cannot use something that would do nothing (full health, compass already on, no rock to aim at).
+
+Items with several uses show a count next to their name (for example `Medkit x3`) and keep it when dropped or gifted.
 
 **Health does not regenerate.** Only bandages and medkits heal you (resting at a fire still warms you and restores stamina).
 

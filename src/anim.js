@@ -43,6 +43,7 @@ const Anim=(()=>{
    case 'slip':{const f=Math.sin(t*17);Object.assign(o,{uL:[.2,1,.3],fL:[.1,1,.2],uR:[-.9,.1+f*.3,.3],fR:[-1,.3,.2],tL:[.2,-1,.4+f*.4],cL:[.1,-.6,-.7],tR:[-.2,-1,.1-f*.4],cR:[-.2,-1,-.3],hp:[.1,0,.15*f]});break}
    case 'land':Object.assign(o,{hy:-.3*s.k,uL:[.3,-.6,.7],fL:[.2,-.5,.9],uR:[-.3,-.6,.7],fR:[-.2,-.5,.9],tL:[.12,-.55,.85],cL:[.1,-1,-.45],tR:[-.12,-.55,.85],cR:[-.1,-1,-.45],sp:[.25*s.k,0,0]});break;
    case 'hang1':{const s2=Math.sin(t*1.3);Object.assign(o,{legs:'dangle',sw:s2});if(s.hand===0)Object.assign(o,{uR:[-.22,-.92,.12+s2*.1],fR:[-.12,-.9,.25]});else Object.assign(o,{uL:[.22,-.92,.12-s2*.1],fL:[.12,-.9,.25]});break}
+   case 'rag':{const f=Math.sin(t*7),g=Math.sin(t*5+1);Object.assign(o,{uL:[.9,.4+f*.5,.3],fL:[.7,.3,.5],uR:[-.9,.4-f*.5,.3],fR:[-.7,.3,.5],tL:[.3,-.8,.5+g*.4],cL:[.2,-.9,-.5],tR:[-.3,-.8,.5-g*.4],cR:[-.2,-.9,-.5],soft:.8});break}
    case 'carry':Object.assign(o,{uL:[.38,-.85,.12],fL:[.05,-.3,.95],uR:[-.38,-.85,.12],fR:[-.05,-.3,.95],sp:[.16,0,0],soft:.6});break;
   }return o}
  const NAME={uL:'upperarm_L',fL:'forearm_L',uR:'upperarm_R',fR:'forearm_R',tL:'thigh_L',cL:'calf_L',tR:'thigh_R',cR:'calf_R'};
@@ -126,8 +127,8 @@ const Anim=(()=>{
    case 3:{const o=new THREE.Group(),b=g(new THREE.CylinderGeometry(.27,.27,.012,16),hm),d=g(new THREE.CylinderGeometry(.11,.13,.1,12),hm);d.position.y=.05;o.add(b,d);mount(H,'head',o,[0,.14,0]);break}
    case 4:{const o=new THREE.Group(),d=g(new THREE.SphereGeometry(.145,12,8,0,6.283,0,1.7),mat(hc,{roughness:.3,metalness:.2})),st=g(new THREE.BoxGeometry(.03,.012,.29),mat(0xffffff));st.position.y=.14;o.add(d,st);mount(H,'head',o,[0,.1,0]);break}
    case 5:{const o=new THREE.Group(),b=g(new THREE.TorusGeometry(.125,.012,6,16),mat(0x222222));b.rotation.x=Math.PI/2;const l=g(new THREE.BoxGeometry(.05,.035,.03),mat(0x222222,{emissive:0xfff2b0,emissiveIntensity:.9}));l.position.set(0,0,.13);o.add(b,l);mount(H,'head',o,[0,.12,0]);break}}
-  const acc=c.acc|0;if(acc&1){const sc=g(new THREE.TorusGeometry(.085,.03,6,12),mat(new THREE.Color(c.accCol||'#c8402a')));sc.rotation.x=Math.PI/2;const tail=g(new THREE.BoxGeometry(.05,.2,.015),mat(new THREE.Color(c.accCol||'#c8402a')));tail.position.set(.05,-.12,.085);sc.add(tail);tail.rotation.x=Math.PI/2;mount(H,'neck',sc,[0,.02,.01])}
-  if(acc&2){const o=new THREE.Group();for(const x of [-.045,.045]){const l=g(new THREE.TorusGeometry(.032,.008,6,10),mat(0x222222));l.position.x=x;const gl=g(new THREE.CircleGeometry(.03,10),mat(0x8ad8ff,{emissive:0x4aa0d0,emissiveIntensity:.4,roughness:.2}));gl.position.set(x,0,.003);o.add(l,gl)}mount(H,'head',o,[0,.15,.115])}
+  const acc=c.acc|0;if(acc&1){const sc=g(new THREE.TorusGeometry(.085,.03,6,12),mat(new THREE.Color(c.accCol||'#c8402a')));sc.rotation.x=Math.PI/2;const tail=g(new THREE.BoxGeometry(.05,.2,.015),mat(new THREE.Color(c.accCol||'#c8402a')));tail.position.set(.05,-.12,.085);sc.add(tail);tail.rotation.x=Math.PI/2;mount(H,'neck',sc,[0,0,.02])}
+  if(acc&2){const o=new THREE.Group();for(const x of [-.045,.045]){const l=g(new THREE.TorusGeometry(.032,.008,6,10),mat(0x222222));l.position.x=x;const gl=g(new THREE.CircleGeometry(.03,10),mat(0x8ad8ff,{emissive:0x4aa0d0,emissiveIntensity:.4,roughness:.2}));gl.position.set(x,0,.003);o.add(l,gl)}mount(H,'head',o,[0,-.04,.19])}
   // backpacks (index 0 = the original model, added by makeHiker)
   const pk=c.pack|0;if(pk>0){const o=new THREE.Group(),pm=mat(pc),dk=mat(pc.clone().multiplyScalar(.6)),dm=mat(0x333333);const B=(w,h,d,m,x,y,z)=>{const q=g(new THREE.BoxGeometry(w,h,d),m);q.position.set(x,y,z);o.add(q);return q};
    if(pk===1){B(.3,.38,.16,pm,0,-.05,0);B(.2,.16,.06,dk,0,-.1,-.1)}
@@ -135,7 +136,7 @@ const Anim=(()=>{
     const axe=B(.015,.5,.015,mat(0x888888),.2,-.1,-.14);const hd=B(.1,.025,.02,mat(0xaaaaaa),.2,.15,-.14);const rope=g(new THREE.TorusGeometry(.08,.025,6,10),mat(0xe0d0a0));rope.position.set(-.2,-.05,-.1);rope.rotation.y=Math.PI/2;o.add(rope)}
    else if(pk===3){B(.36,.7,.12,dm,0,-.05,.0);B(.3,.5,.2,pm,0,-.02,-.12);const lan=g(new THREE.SphereGeometry(.035,8,6),mat(0xffc060,{emissive:0xffa030,emissiveIntensity:1}));lan.position.set(.22,-.25,-.15);o.add(lan)}
    else B(.2,.24,.12,pm,0,-.05,0);
-   o.userData.pack=1;mount(H,'chest',o,[0,-.02,-.2])}
+   o.userData.pack=1;mount(H,'chest',o,[0,-.05,-.41])}
   H.cosKey=JSON.stringify(c)};
  // ---------- peers / local avatars ----------
  const _a=new V3();

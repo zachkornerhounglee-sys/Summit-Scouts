@@ -56,33 +56,68 @@ function prop(name,size,x,z,yRef,yaw=0,tol=1.4){const o=GLB.make(name);if(!o)ret
 Gfx.mark(o);worldGroup.add(o);
 return o}
 // ---- hiker rig (other players): skinned model, tinted per player, backpack on the chest bone
-function makeHiker(col,hat){const root=GLB.make('hiker');if(!root)return null;const tint=new THREE.Color(col).lerp(new THREE.Color(0xffffff),.45);
- root.traverse(o=>{if(o.isSkinnedMesh){o.material=o.material.clone();o.material.color.copy(tint);o.frustumCulled=false}});
- const pack=GLB.make('backpack');if(pack){fitTo(pack,'backpack',.62);pack.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.copy(new THREE.Color(hat).lerp(new THREE.Color(0xffffff),.3))}});pack.position.set(0,-.1,-.24);pack.rotation.y=Math.PI;root.userData.nodes.chest.add(pack)}
- const pivot=new THREE.Group();root.rotation.y=Math.PI;pivot.add(root);const mixer=GLB.mixer(root),acts={};for(const k of Object.keys(root.userData.clips)){acts[k]=mixer.clipAction(root.userData.clips[k])}
- Gfx.mark(pivot);acts.idle.play();const H={g:pivot,mixer,acts,cur:'idle',nodes:root.userData.nodes,armT:0,root,glbPack:pack||null};Anim.attach(H,root);return H}
+function makeHiker(col,hat){
+ // BEAN rig: procedural jelly-bean body using the same bone names the old GLB hiker had, so Anim.drive / Anim.dress / IK keep working.
+ // Model space: +Z forward, +X = the character's left, +Y up. Bind pose is all-identity rotations; limbs hang straight down.
+ const C=new THREE.Color(col),W3=new THREE.Color(0xffffff),mk=(c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0});
+ const mBody=mk(C.clone()),mLimb=mk(C.clone().multiplyScalar(.82)),mHand=mk(C.clone().lerp(W3,.18)),mShoe=mk(0x3a2a20,.8),mWhite=mk(0xffffff,.3),mBlack=mk(0x101010,.4);
+ const root=new THREE.Group(),N={};
+ const bone=(n,par,x,y,z)=>{const b=new THREE.Bone();b.name=n;b.position.set(x,y,z);par.add(b);N[n]=b;return b};
+ const hips=bone('hips',root,0,.5,0),spine=bone('spine',hips,0,.25,0),chest=bone('chest',spine,0,.3,0),neck=bone('neck',chest,0,.25,0),head=bone('head',neck,0,.06,0);
+ head.scale.setScalar(1.7);   // hats/goggles/scarf were authored for a small human head: scale them up for the bean
+ const UP=new THREE.Vector3(0,1,0),meshAt=(par,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);par.add(o);return o};
+ const limb=(par,off,r,m)=>{const v=new THREE.Vector3(off[0],off[1],off[2]),l=v.length(),o=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.01,l-.02),4,8),m);o.position.copy(v).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,v.clone().normalize());par.add(o);return o};
+ meshAt(spine,new THREE.CapsuleGeometry(.36,.5,6,16),mBody,0,.2,0);
+ for(const sx of [-1,1]){const e=meshAt(spine,new THREE.SphereGeometry(.085,12,10),mWhite,sx*.13,.57,.3);e.scale.set(1,1.15,.55);meshAt(spine,new THREE.SphereGeometry(.045,10,8),mBlack,sx*.125,.565,.335)}
+ for(const [sd,sx] of [['L',1],['R',-1]]){
+  const ua=bone('upperarm_'+sd,chest,sx*.34,0,0),fa=bone('forearm_'+sd,ua,sx*.05,-.34,0),ha=bone('hand_'+sd,fa,sx*.03,-.32,.02);
+  limb(ua,[sx*.05,-.34,0],.075,mLimb);limb(fa,[sx*.03,-.32,.02],.07,mLimb);meshAt(ha,new THREE.SphereGeometry(.1,10,8),mHand,0,-.02,0);
+  const th=bone('thigh_'+sd,hips,sx*.17,-.02,0),ca=bone('calf_'+sd,th,0,-.2,0),ft=bone('foot_'+sd,ca,0,-.18,0);bone('toe_'+sd,ft,0,-.02,.17);
+  limb(th,[0,-.2,0],.1,mLimb);limb(ca,[0,-.18,0],.09,mLimb);const sh=meshAt(ft,new THREE.SphereGeometry(.1,10,8),mShoe,0,-.01,.09);sh.scale.set(1.1,.8,1.9)}
+ const pc=new THREE.Color(hat).lerp(W3,.3),pk=new THREE.Group(),pm=mk(pc,.7),pd=mk(pc.clone().multiplyScalar(.6),.7);
+ meshAt(pk,new THREE.BoxGeometry(.36,.46,.2),pm,0,0,0);meshAt(pk,new THREE.BoxGeometry(.28,.14,.22),pd,0,.18,0);meshAt(pk,new THREE.BoxGeometry(.2,.16,.06),pd,0,-.08,-.12);pk.position.set(0,-.05,-.43);chest.add(pk);
+ const BN=['spine','chest','neck','head','upperarm_L','upperarm_R','forearm_L','forearm_R','thigh_L','thigh_R','calf_L','calf_R'],E=new THREE.Euler(),Q=new THREE.Quaternion();
+ const clip=(name,dur,steps,f)=>{const ts=[],vs={},hy=[];BN.forEach(n=>vs[n]=[]);
+  for(let i=0;i<=steps;i++){const w=i/steps*Math.PI*2,s=f(w)||{};ts.push(i/steps*dur);hy.push(0,.5+(s.hy||0),0);for(const n of BN){const e=s[n]||[0,0,0];Q.setFromEuler(E.set(e[0],e[1],e[2]));vs[n].push(Q.x,Q.y,Q.z,Q.w)}}
+  const tr=BN.map(n=>new THREE.QuaternionKeyframeTrack(n+'.quaternion',ts,vs[n]));tr.push(new THREE.VectorKeyframeTrack('hips.position',ts,hy));return new THREE.AnimationClip(name,dur,tr)};
+ const clips={
+  idle:clip('idle',2.4,12,w=>({hy:Math.sin(w)*.006,chest:[Math.sin(w)*.02,0,0],head:[-Math.sin(w)*.01,0,0],upperarm_L:[0,0,.12],upperarm_R:[0,0,-.12]})),
+  walk:clip('walk',.8,16,w=>{const s=Math.sin(w),c=Math.cos(w);return{hy:-Math.abs(s)*.04+.02,spine:[0,s*.12,0],chest:[0,-s*.1,0],thigh_L:[-.6*s,0,0],thigh_R:[.6*s,0,0],calf_L:[.8*Math.max(0,c),0,0],calf_R:[.8*Math.max(0,-c),0,0],upperarm_L:[.6*s,0,.12],upperarm_R:[-.6*s,0,-.12],forearm_L:[-.4,0,0],forearm_R:[-.4,0,0]}}),
+  wave:clip('wave',1.2,16,w=>({chest:[0,Math.sin(w)*.05,0],upperarm_L:[0,0,.12],upperarm_R:[0,0,-2.5],forearm_R:[0,0,Math.sin(w*3)*.6-.3]})),
+  look_around:clip('look_around',4,16,w=>({head:[0,Math.sin(w)*.6,0],chest:[0,Math.sin(w)*.2,0],upperarm_L:[0,0,.12],upperarm_R:[0,0,-.12]}))};
+ root.userData.nodes=N;root.userData.clips=clips;
+ const pivot=new THREE.Group();root.rotation.y=Math.PI;pivot.add(root);const mixer=new THREE.AnimationMixer(root),acts={};for(const k of Object.keys(clips))acts[k]=mixer.clipAction(clips[k]);
+ Gfx.mark(pivot);acts.idle.play();const H={g:pivot,mixer,acts,cur:'idle',nodes:N,armT:0,root,glbPack:pk};Anim.attach(H,root);return H}
 function playAnim(h,name,fade=.3){if(h.cur===name)return;const a=h.acts[name],b=h.acts[h.cur];a.reset().fadeIn(fade).play();if(b)b.fadeOut(fade);h.cur=name}
 const qUp=[new THREE.Quaternion().setFromEuler(new THREE.Euler(.2,0,1.42)),new THREE.Quaternion().setFromEuler(new THREE.Euler(.2,0,-1.42))];
 function raiseArms(h,t){if(t<=.001)return;const L=h.nodes.upperarm_L,R=h.nodes.upperarm_R;if(L)L.quaternion.slerp(qUp[0],t);if(R)R.quaternion.slerp(qUp[1],t)}
 // ---- items (GLB models) and what they do
 const KINDS=[
  {n:'Mushroom',m:'mushroom',e:'\u{1F344}',kg:.5,s:.85,c:0xffa060,w:5,msg:'Tasty! Hunger and stamina restored',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?55:30));P.st=Math.min(P.stMax,P.st+(f?32:15));if(f)P.te=Math.min(100,P.te+12);KINDS[0].msg=f?'Roasted over the fire: a big hunger, stamina and warmth boost!':'Tasty! Hunger and stamina restored'}},
- {n:'Bandage',m:'medkit',e:'\u{1FA79}',kg:.3,s:.5,tint:0xd8ffd8,c:0xb0ffb0,w:6,msg:'Bandage applied (+20 health)',use:()=>{P.hp=Math.min(100,P.hp+20)}},
- {n:'Medkit',m:'medkit',e:'\u{1F9F0}',kg:2,s:.8,c:0x7dffb0,w:2,msg:'Patched up (+50 health)',use:()=>{P.hp=Math.min(100,P.hp+50)}},
- {n:'Lantern',m:'lantern',e:'\u{1F3EE}',kg:3,s:.9,c:0xffc060,w:2,msg:'Warm glow: you feel warmer',use:()=>{P.te=Math.min(100,P.te+45);P.hu=Math.min(100,P.hu+5)}},
- {n:'Compass',m:'compass',e:'\u{1F9ED}',kg:.5,s:.6,c:0xffe070,w:1,msg:'Compass: the arrow points to the summit',use:()=>{P.compass=180}},
- {n:'Rope',m:'rope',e:'\u{1FAA2}',kg:4,s:.85,c:0xf0e0b0,w:2,msg:'Rope: climbing costs less stamina for 90 s',use:()=>{P.rope=90}},
+ {n:'Bandage',m:'medkit',e:'\u{1FA79}',kg:.3,s:.5,tint:0xd8ffd8,c:0xb0ffb0,w:6,msg:'Bandage applied (+20 health)',use:()=>{if(P.hp>=100){msg('Already at full health',1.2);return false}P.hp=Math.min(100,P.hp+20)}},
+ {n:'Medkit',m:'medkit',e:'\u{1F9F0}',kg:2,s:.8,c:0x7dffb0,w:2,msg:'Patched up (+50 health)',use:()=>{if(P.hp>=100){msg('Already at full health',1.2);return false}P.hp=Math.min(100,P.hp+50)}},
+ {n:'Lantern',m:'lantern',e:'\u{1F3EE}',kg:3,s:.9,c:0xffc060,w:2,reuse:true,cd:45,msg:'Warm glow: you feel warmer (reusable, 45 s to refuel)',use:()=>{P.te=Math.min(100,P.te+45);P.hu=Math.min(100,P.hu+5)}},
+ {n:'Compass',m:'compass',e:'\u{1F9ED}',kg:.5,s:.6,c:0xffe070,w:1,reuse:true,msg:'Compass: the arrow points to the summit (reusable)',use:()=>{if(P.compass>20){msg('Compass is already pointing the way ('+Math.ceil(P.compass)+' s)',1.4);return false}P.compass=180}},
+ {n:'Rope',m:'rope',e:'\u{1FAA2}',kg:4,s:.85,c:0xf0e0b0,w:2,uses:3,msg:'Rope: climbing costs less stamina for 90 s',use:()=>{if(P.rope>20){msg('Already roped up',1.2);return false}P.rope=90}},
  {n:'Binoculars',m:'binoculars',e:'\u{1F52D}',kg:1.5,s:.6,c:0x90c0ff,w:1,msg:'Binoculars: hold Z to zoom (works from any slot)',use:'pass'},
- {n:'Supply pack',m:'backpack',e:'\u{1F392}',kg:5,s:1,c:0xff8060,w:1,msg:'Supply pack: food and rest (no healing)',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?40:20));P.st=Math.min(P.stMax,P.st+(f?50:30));if(f)P.te=Math.min(100,P.te+20);KINDS[7].msg=f?'A hot meal by the fire: big recovery!':'Supply pack: food and rest (no healing)'}},
+ {n:'Supply pack',m:'backpack',e:'\u{1F392}',kg:5,s:1,c:0xff8060,w:1,uses:2,msg:'Supply pack: food and rest (no healing)',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?22:11));P.st=Math.min(P.stMax,P.st+(f?28:17));if(f)P.te=Math.min(100,P.te+11);KINDS[7].msg=f?'A hot meal by the fire: big recovery!':'Supply pack: food and rest (no healing)'}},
  {n:'Crate',m:'crate',e:'\u{1F4E6}',kg:0,s:1.1,c:0xffd090,w:2,msg:'Crate cracked open!',use:'crate'},
- {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton set. A fall will catch on it',use:()=>Gear.usePiton()},
+ {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton set. Hang from it mid-wall to rest and regain stamina. It also catches falls',use:()=>Gear.usePiton()},
  {n:'Ice axe',m:'iceaxe',proc:'axe',e:'\u26CF\uFE0F',kg:1.4,s:.95,c:0x9fd8ff,w:2,msg:'Ice axe: keep it in a hand slot for icy rock',use:'pass'},
  {n:'Headlamp',m:'headlamp',proc:'lamp',e:'\u{1F526}',kg:.4,s:.45,c:0xfff0b0,w:3,msg:'Headlamp: press L to switch it on or off (battery)',use:'pass'}];
+// Using an item takes time: a windup animation with a progress bar. [animation, seconds, label]. ok() returns a reason if the item can't be used right now (checked BEFORE the windup).
+const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026']};
+for(const k of KINDS){const f=USEFX[k.n];if(f){k.anim=f[0];k.t=f[1];k.lbl=f[2]}}
+{const kf=n=>KINDS.find(k=>k.n===n);
+ kf('Bandage').ok=kf('Medkit').ok=()=>P.hp>=100?'Already at full health':null;
+ kf('Compass').ok=()=>P.compass>20?'Compass is already pointing the way':null;
+ kf('Rope').ok=()=>P.rope>20?'Already roped up':null;
+ kf('Piton').ok=()=>Gear.canPiton()?null:'Aim at solid rock within reach'}
 const KW=KINDS.reduce((a,k)=>a+k.w,0);
 function pickKind(r=rnd){let x=r()*KW;for(let i=0;i<KINDS.length;i++){x-=KINDS[i].w;if(x<=0)return i}return 0}
-function mkItem(ki,p){const k=KINDS[ki],m=GLB.make(k.m)||(k.proc&&Gear.proc(k.proc));if(!m)return null;fitTo(m,k.m,k.s);m.position.y=m.userData.lift;if(k.tint)m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set(k.tint)}});
+function mkItem(ki,p,uses){const k=KINDS[ki],m=GLB.make(k.m)||(k.proc&&Gear.proc(k.proc));if(!m)return null;fitTo(m,k.m,k.s);m.position.y=m.userData.lift;if(k.tint)m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set(k.tint)}});
  const g=new THREE.Group();g.add(m);const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:k.c,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));glow.scale.set(2.2,2.2,1);glow.position.y=k.s*.5;g.add(glow);
- g.position.set(p.x,p.y+.55,p.z);g.userData={k,ki,base:p.y+.55,ph:p.x*.7+p.z};worldGroup.add(g);items.push(g);return g}
+ g.position.set(p.x,p.y+.55,p.z);g.userData={k,ki,uses:uses==null?null:uses,base:p.y+.55,ph:p.x*.7+p.z};worldGroup.add(g);items.push(g);return g}
 
 // ---- everything that needs the GLB models (async: textures decode first), per level
 let glbReady=false;
@@ -150,7 +185,7 @@ async function setLevel(id,variant,say,keep){
   FX.t=0;FX.v=0;LV.id=id;LV.variant=variant;LV.hash=WORLD_HASH;Game.level=id;Game.variant=variant;Game.hash=WORLD_HASH;
   Evt.emit('levelReady',{id,variant});
   if(keep)Object.assign(P,{hp:Math.max(P.hp,75),st:100,te:100,tumble:0,mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0});   // one continuous run: you keep your pack, hunger and most of your health
-  else Object.assign(P,{inv:[],hp:100,st:100,hu:100,te:100,tumble:0,hand:[null,null],mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0,bag:new Array(7).fill(null)});P.dig=null;P.p.copy(SPAWN);P.v.set(0,0,0);invDirty=true;
+  else Object.assign(P,{inv:[],hp:100,st:100,hu:100,te:100,tumble:0,hand:[null,null],mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0,bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{}});P.dig=null;P.p.copy(SPAWN);P.v.set(0,0,0);invDirty=true;
   menuCam();
  }catch(e){console.error(e);Game.error=String(e&&e.message||e);banner('Level failed to build: '+Game.error);LV.busy=false;ld.classList.add('hide');return false}
  loadPg(.98,'Ready');LV.busy=false;ld.classList.add('hide');return true}
@@ -161,7 +196,7 @@ function thump(f=90,t=.12,v=.3){if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump
 // ================= PLAYER & CLIMBING =================
 const EYE=1.55,ARM=1.75,REACH=2.05,BODY=[[-1.55,.18],[-.85,.42],[-.15,.36]];
 const P={
-p:SPAWN.clone(),v:V(),yaw:0,pitch:0,hp:100,st:100,hu:100,te:100,on:false,paused:false,inv:[],hand:[null,null],handLost:[0,0],bag:new Array(7).fill(null),W:0,dig:null,rag:null,binos:false,stMax:100,grip:false,regrab:0,hangT:0,wn:V(0,0,1),tumble:0,groundT:0,mantle:null,summit:false,slipT:0,time:0,badges:0,cp:null,compass:0,rope:0};
+p:SPAWN.clone(),v:V(),yaw:0,pitch:0,hp:100,st:100,hu:100,te:100,on:false,paused:false,inv:[],hand:[null,null],handLost:[0,0],bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{},W:0,dig:null,rag:null,binos:false,stMax:100,grip:false,regrab:0,hangT:0,wn:V(0,0,1),tumble:0,groundT:0,mantle:null,summit:false,slipT:0,time:0,badges:0,cp:null,compass:0,rope:0};
 const keys={},gripH={},K=S.keys;
 const msgEl=$('msg');let msgT=0;function msg(t,s=2){msgEl.textContent=t;msgT=s}
 const look=(yaw,pitch)=>V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
@@ -182,20 +217,23 @@ const okHold=h=>(h.n.y<.7||h.pt.y>P.p.y-.5)&&!(typeof Gear!=='undefined'&&Gear.i
 function tryGrip(){const a=findGrab(0),b=findGrab(1),h0=a||b,h1=b||a;if(!h0||!(okHold(h0)||okHold(h1)))return false;
  P.hand[0]={pt:h0.pt.clone(),n:h0.n.clone()};P.hand[1]={pt:h1.pt.clone(),n:h1.n.clone()};P.handLost=[0,0];
  const t=V().crossVectors(UP,h0.n);if(h0===h1&&t.lengthSq()>.01){t.normalize();P.hand[0].pt.addScaledVector(t,-.22);P.hand[1].pt.addScaledVector(t,.22)}
- P.wn.copy(h0.n).add(h1.n).normalize();
+ P.wn.copy(h0.n).add(h1.n).normalize();P._wu=null;
 P.v.multiplyScalar(.3);Evt.emit('grab',{pt:h0.pt,n:h0.n,surf:typeof Sfx!=='undefined'&&Sfx.surfaceAt?Sfx.surfaceAt(h0.pt.y,h0.n.y):'rock'});
 return true}
-function wallBasis(){const n=P.wn;let u=V(0,1,0).addScaledVector(n,-n.y);if(u.lengthSq()<.12){const f=look(P.yaw,P.pitch);u=f.addScaledVector(n,-f.dot(n))}
- u.normalize();return[u,V().crossVectors(u,n).normalize()]}
+function wallBasis(){const n=P.wn;let u=V(0,1,0).addScaledVector(n,-n.y);
+ if(u.lengthSq()<.12){ // near-flat surface: 'up the wall' is undefined. Keep the previous direction (re-projected onto the plane) instead of snapping to the camera direction, which made the player lurch sideways.
+  const pv=P._wu;let ok=false;if(pv){u=pv.clone().addScaledVector(n,-pv.dot(n));ok=u.lengthSq()>.05}
+  if(!ok){const f=look(P.yaw,P.pitch);u=f.addScaledVector(n,-f.dot(n))}}
+ u.normalize();P._wu=u.clone();return[u,V().crossVectors(u,n).normalize()]}
 // hands slide along the wall with you: re-find a hold in front of each shoulder every frame
 function refreshHands(dt){const[u,r]=wallBasis(),n0=V();let cnt=0;
- for(let i=0;i<2;i++){const old=P.hand[i],blocked=P.hl&&P.hl[i]>0,o=P.p.clone().addScaledVector(r,i?.3:-.3).addScaledVector(u,.45).addScaledVector(P.wn,.25),h=march(o,P.wn.clone().negate(),1.5);
+ for(let i=0;i<2;i++){const old=P.hand[i],blocked=P.hl&&P.hl[i]>0,o=P.p.clone().addScaledVector(r,i?.3:-.3).addScaledVector(u,.45).addScaledVector(P.wn,.25),h=(sdf(o.x,o.y,o.z)<.15&&o.addScaledVector(P.wn,.4),march(o,P.wn.clone().negate(),1.9));
   if(h&&okHold(h)&&!blocked){const a=1-Math.exp(-dt*9),pt=old?old.pt.clone().lerp(h.pt,a):h.pt.clone(),normal=old?old.n.clone().lerp(h.n,a).normalize():h.n.clone();P.hand[i]={pt,n:normal};P.handLost[i]=0;n0.add(normal);cnt++}
   else if(old&&!blocked){P.handLost[i]=(P.handLost[i]||0)+dt;if(P.handLost[i]<.24){n0.add(old.n);cnt++}else{P.hand[i]=null;P.handLost[i]=0}}
   else{P.hand[i]=null;P.handLost[i]=0}}
  if(cnt&&n0.lengthSq()>.001)P.wn.lerp(n0.normalize(),1-Math.exp(-dt*13)).normalize()}
 function dyno(){const dir=look(P.yaw,P.pitch);P.hand=[null,null];P.handLost=[0,0];P.regrab=.45;P.st-=19*FX.D*(1+P.W*.03);P.v.set(dir.x*6.5,5.5+Math.max(0,dir.y)*4,dir.z*6.5);Evt.emit('dyno')}
-function respawn(){P.down=null;endRag(true);P.dig=null;Object.assign(P,{hp:100,st:100,hu:Math.max(P.hu,60),te:100,tumble:0,hand:[null,null],mantle:null});
+function respawn(){P.down=null;endRag(true);P.dig=null;cancelUse(true);Object.assign(P,{hp:100,st:100,hu:Math.max(P.hu,60),te:100,tumble:0,hand:[null,null],mantle:null});
 P.p.copy(Mod.d.id==='expert'?SPAWN:(P.cp||SPAWN));P.v.set(0,0,0);Evt.emit('respawn')}   // back to the last campfire you rested at
 // ================= MULTIPLAYER (state sync; transport in net.js) =================
 const peers=new Map();
@@ -226,12 +264,56 @@ const sleeveM=new THREE.MeshStandardMaterial({color:new THREE.Color(S.col).lerp(
 const arms=[0,1].map(i=>{const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.062,1,8),sleeveM),gl=Props.glove(0x4a3426,new THREE.Color(S.hat).getHex());gl.scale.setScalar(1.25);camera.add(sl);camera.add(gl);return{sl,gl}});
 // arms reach from the shoulders to the holds; gloves face the rock and curl closed while you grip
 function updateArms(hang,moving){camera.updateMatrixWorld(true);const inv=camera.matrixWorldInverse,u=hang?wallBasis()[0]:null;
- for(let i=0;i<2;i++){const{sl,gl}=arms[i],a=P.hand[i],sx=i?.25:-.25,sh=_a.set(sx,-.38,-.1);let tgt;
-  if(a)tgt=_b.copy(a.pt).applyMatrix4(inv);else{const at=Props.time.value,reach=P.grip&&!hang?1:0,phase=at*3.4+i*Math.PI; tgt=_b.set(sx*1.05+Math.sin(phase)*(.018+reach*.09),-.33+Math.sin(phase+1.1)*(.014+reach*.12),-.6-Math.max(0,Math.sin(phase))*(reach?.24:.015));}
+ const pz=(P.use&&!P.rag)?usePose(P.use):null;
+ for(let i=0;i<2;i++){const{sl,gl}=arms[i],a=P.hand[i],sx=i?.25:-.25,sh=_a.set(sx,-.38,-.1),ov=(pz&&pz.arm[i]&&(!a||i===1))?pz.pos[i]:null;let tgt;
+  if(ov)tgt=_b.set(ov[0],ov[1],ov[2]);else if(a)tgt=_b.copy(a.pt).applyMatrix4(inv);else{const at=Props.time.value,reach=P.grip&&!hang?1:0,phase=at*3.4+i*Math.PI; tgt=_b.set(sx*1.05+Math.sin(phase)*(.018+reach*.09),-.33+Math.sin(phase+1.1)*(.014+reach*.12),-.6-Math.max(0,Math.sin(phase))*(reach?.24:.015));}
   const dir=_c.copy(tgt).sub(sh),len=Math.max(.05,dir.length());sl.position.copy(sh).addScaledVector(dir,.5);sl.scale.set(1,len,1);sl.quaternion.setFromUnitVectors(UPV,dir.multiplyScalar(1/len));
   gl.position.copy(tgt);
-  if(a&&u){_Y.copy(u).transformDirection(inv);_Z.copy(a.n).transformDirection(inv);_X.crossVectors(_Y,_Z).normalize();_Z.crossVectors(_X,_Y)}else{_Y.set(i?-.12:.12,.3,-1).normalize();_X.set(1,0,0);_Z.crossVectors(_X,_Y).normalize();_X.crossVectors(_Y,_Z)}
-  _m.makeBasis(_X,_Y,_Z);gl.quaternion.setFromRotationMatrix(_m);Sys.run('curl',()=>Anim.curl(gl,i,!!a,frameDt,P.grip&&!a))}}
+  if(a&&u&&!ov){_Y.copy(u).transformDirection(inv);_Z.copy(a.n).transformDirection(inv);_X.crossVectors(_Y,_Z).normalize();_Z.crossVectors(_X,_Y)}else{if(ov)_Y.set(pz.dir[i][0],pz.dir[i][1],pz.dir[i][2]).normalize();else _Y.set(i?-.12:.12,.3,-1).normalize();_X.set(1,0,0);_Z.crossVectors(_X,_Y).normalize();_X.crossVectors(_Y,_Z)}
+  _m.makeBasis(_X,_Y,_Z);gl.quaternion.setFromRotationMatrix(_m);Sys.run('curl',()=>Anim.curl(gl,i,ov?!!pz.grip[i]:!!a,frameDt,!ov&&P.grip&&!a))}
+ if(pz)placeHeld(pz)}
+// ================= ITEM USE: windup animation, held model, progress bar =================
+// The arm poses live in camera space (x right, y up, -z forward). Each animation = where the hands go + what they hold.
+const UH0=[-.26,-.33,-.6],UH1=[.26,-.33,-.6];
+function heldModel(ki){const k=KINDS[ki];let m=null;try{m=GLB.make(k.m)||(k.proc&&Gear.proc(k.proc))}catch(e){}if(!m)return null;
+ fitTo(m,k.m,.3+.12*k.s);const c=new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3());m.position.sub(c);
+ const g=new THREE.Group();g.add(m);g.traverse(o=>{o.frustumCulled=false});return g}
+function mkHammer(){const g=new THREE.Group(),wd=new THREE.MeshStandardMaterial({color:0x6b4423,roughness:.8,flatShading:true}),mt=new THREE.MeshStandardMaterial({color:0x9aa4b4,metalness:.7,roughness:.4,flatShading:true});
+ const h=new THREE.Mesh(new THREE.BoxGeometry(.035,.3,.035),wd);h.position.y=.1;g.add(h);const hd=new THREE.Mesh(new THREE.BoxGeometry(.17,.07,.07),mt);hd.position.y=.26;g.add(hd);g.traverse(o=>{o.frustumCulled=false});return g}
+function usePose(U){const T=U.t,p=Math.min(1,T/U.dur),w=sstep(0,.2,p)*(1-sstep(.9,1,p)),act=sstep(.2,.3,p)*(1-sstep(.88,.96,p)),env=sstep(0,.15,p)*(1-sstep(.93,1,p)),S=Math.sin,C=Math.cos;
+ let L=UH0,R=UH1,arm=[0,0],grip=[1,1],dl=[.12,.3,-1],dr=[-.12,.3,-1],hold='r',off=[0,.06,-.03],ir=[0,0,0],is=1,mid=null,tool=null;
+ switch(U.k.anim){
+  case 'eat':R=[.09,-.14+S(T*16)*.012*act,-.36];arm=[0,1];dr=[-.35,.8,-.45];ir=[.4,0,0];is=1-.85*sstep(.35,.9,p);break;                                        // hand to mouth, chewing bob, food shrinks
+  case 'wrap':{const a=T*11;L=[-.08,-.22,-.52];R=[-.08+C(a)*.09*act,-.22+S(a)*.04*act,-.47];arm=[1,1];dl=[.3,.5,-1];ir=[.2,T*6*act,0];is=.9;break}   // wind the bandage round the forearm
+  case 'open':{const lid=sstep(.25,.4,p)*(1-sstep(.5,.62,p));L=[-.11,-.27,-.48];R=[.11-.08*sstep(.55,.7,p)+S(T*9)*.02*sstep(.62,.9,p),-.27+.1*lid,-.48];arm=[1,1];hold='mid';mid=[0,-.32,-.52];ir=[-.55*sstep(.25,.4,p),0,0];break}  // lid lifts, then dab dab
+  case 'raise':R=[.17,-.05+S(T*6)*.012*act,-.5];arm=[0,1];off=[0,.1,0];ir=[0,0,S(T*5)*.2*act];break;                                                              // lift the lantern, gentle swing
+  case 'check':L=[-.12,-.2,-.42];R=[.12,-.32+S(T*10)*.012*act,-.46];arm=[1,1];hold='l';dl=[.2,.9,-.4];ir=[.9,0,0];break;                                          // compass in the left palm, tap the glass
+  case 'coil':{const a=T*10;L=[-.17,-.3+S(a)*.1*act,-.45];R=[.17,-.3+S(a+Math.PI)*.1*act,-.45];arm=[1,1];hold='mid';mid=[0,-.36,-.45];ir=[0,T*5*act,0];break}        // hand over hand rope work
+  case 'hammer':{const q=Math.max(0,(p-.2)/.8),f=.5-.5*C(q*Math.PI*4),ra=[.27,0,-.36],rh=[0,-.06,-.68];L=[-.06,-.08,-.7];R=[ra[0]+(rh[0]-ra[0])*f,ra[1]+(rh[1]-ra[1])*f,ra[2]+(rh[2]-ra[2])*f];arm=[1,1];dl=[0,.1,-1];dr=[0,.3,-1];hold='l';off=[0,.02,-.07];ir=[-1.45,0,0];tool=[.6-1.5*f,0,-.15];break} // left hand holds the piton on the rock, right hand hammers twice
+  case 'inspect':R=[.2,-.12,-.5];arm=[0,1];off=[0,.12,0];ir=[0,T*4*act,-.3+S(T*3)*.1*act];break;
+  case 'binos':L=[-.07,-.04,-.34];R=[.07,-.04,-.34];arm=[1,1];hold='mid';mid=[0,-.03,-.4];dl=[.3,.2,-1];dr=[-.3,.2,-1];break;                                      // up to the eyes
+  case 'lamp':R=[.03,.13+S(T*12)*.008*act,-.28];arm=[0,1];dr=[-.1,.5,-.8];off=[0,-.02,-.05];break;                                                               // adjust the headband
+  default:R=[.15,-.2,-.45];arm=[0,1]}
+ const mx=(a,b)=>[a[0]+(b[0]-a[0])*w,a[1]+(b[1]-a[1])*w,a[2]+(b[2]-a[2])*w],fl=mx(UH0,L),fr=mx(UH1,R);
+ let ip=hold==='mid'?[mid[0]*w,UH0[1]+(mid[1]-UH0[1])*w,UH0[2]+(mid[2]-UH0[2])*w]:(hold==='l'?fl:fr).map((v,i)=>v+off[i]*(i===1&&hold==='l'&&U.k.anim==='check'?-.5:1));
+ const o={arm,grip,pos:[fl,fr],dir:[dl,dr],item:{p:ip,r:ir,s:is*env}};if(tool)o.tool={p:fr,r:tool,s:env};return o}
+function placeHeld(pz){const U=P.use;if(!U)return;if(U.item){U.item.position.set(pz.item.p[0],pz.item.p[1],pz.item.p[2]);U.item.rotation.set(pz.item.r[0],pz.item.r[1],pz.item.r[2]);U.item.scale.setScalar(Math.max(.001,pz.item.s))}
+ if(U.tool&&pz.tool){U.tool.position.set(pz.tool.p[0],pz.tool.p[1],pz.tool.p[2]);U.tool.rotation.set(pz.tool.r[0],pz.tool.r[1],pz.tool.r[2]);U.tool.scale.setScalar(Math.max(.001,pz.tool.s))}}
+function cancelUse(quiet){const U=P.use;if(!U)return;P.use=null;invDirty=true;for(const o of [U.item,U.tool])if(o)camera.remove(o)}
+function startUse(i){const ki=P.bag[i];if(ki==null||P.rag||P.use)return;const k=KINDS[ki];
+ if(!k.anim){useSlot(i);return}
+ const now=performance.now()/1000;if(k.cd&&(P.cd[ki]||0)>now){msg(k.n+' not ready ('+Math.ceil(P.cd[ki]-now)+' s)',1.2);return}
+ const why=k.ok&&k.ok();if(why){msg(why,1.4);return}
+ const item=heldModel(ki),tool=k.anim==='hammer'?mkHammer():null;if(item)camera.add(item);if(tool)camera.add(tool);
+ P.use={slot:i,ki,k,t:0,dur:k.t||1,item,tool};invDirty=true;if(typeof Sfx!=='undefined'&&Sfx.rustle)Sfx.rustle(null,.5)}
+function tickUse(dt){const U=P.use;if(!U)return;if(P.rag||P.bag[U.slot]!==U.ki){cancelUse();return}
+ U.t+=dt;const p=U.t/U.dur;
+ if(U.k.anim==='hammer'){if(!U.a&&p>=.415){U.a=1;thump(800,.05,.22)}if(!U.b&&p>=.805){U.b=1;thump(800,.05,.22)}}
+ if(U.t>=U.dur){const i=U.slot;cancelUse(true);useSlot(i)}}
+const UB={el:$('usebar'),l:$('usel'),f:$('usef')};
+function updateUseBar(){let f=-1,l='';if(P.use){f=P.use.t/P.use.dur;l=P.use.k.lbl||'Using\u2026'}else if(P.dig){f=1-P.dig.t/.9;l='Digging through your backpack\u2026'}
+ if(f<0){if(!UB.el.classList.contains('hide'))UB.el.classList.add('hide');return}
+ UB.el.classList.remove('hide');if(UB.l.textContent!==l)UB.l.textContent=l;UB.f.style.width=Math.min(100,Math.max(0,f*100)).toFixed(1)+'%'}
 function updateCompass(){const el=$('compass'),on=P.on&&P.compass>0;el.classList.toggle('hide',!on);if(!on)return;
  const dx=PX-P.p.x,dz=PZ-P.p.z,rel=Math.atan2(-dx,-dz)-P.yaw;$('needle').style.transform=`rotate(${(-rel*180/Math.PI).toFixed(1)}deg)`;$('ctext').textContent=`Summit ${Math.round(Math.hypot(dx,dz))} m away, ${Math.max(0,Math.round(PEAK-P.p.y))} m up`}
 function updateWorld(dt){const cp=camera.position,T=Props.time.value;if(FX.k==='tremor'&&FX.v>.03&&P.on){cp.x+=(Math.random()-.5)*.11*FX.v;cp.y+=(Math.random()-.5)*.09*FX.v;cp.z+=(Math.random()-.5)*.11*FX.v}
@@ -260,7 +342,8 @@ function update(dt){tAcc+=dt;frame++;
 
  if(P.regrab>0)P.regrab-=dt;
  P.W=carried();P.binos=P.bag.some(k=>k!=null&&KINDS[k].m==='binoculars');if(invDirty)renderSlots();
- if(P.dig){P.dig.t-=dt;if(P.dig.t<=0){const i=P.dig.slot;P.dig=null;useSlot(i)}}
+ if(P.dig){P.dig.t-=dt;if(P.dig.t<=0){const i=P.dig.slot;P.dig=null;startUse(i)}}
+ if(P.use)tickUse(dt);updateUseBar();
  if(P.grip&&!P.mantle&&!P.rag&&P.regrab<=0&&P.st>=3){if(P.hand[0]||P.hand[1])refreshHands(dt);else if(frame%2==0)tryGrip()}
  if(!P.grip&&(P.hand[0]||P.hand[1]))P.hand=[null,null];
  if(P.hand[0]||P.hand[1])P.hangT=.3;else P.hangT-=dt;
@@ -283,7 +366,7 @@ function update(dt){tAcc+=dt;frame++;
   }else{
    const g=P.groundT>0;let mx=(keys[K.right]?1:0)-(keys[K.left]?1:0),mz=(keys[K.fwd]?1:0)-(keys[K.back]?1:0);if(P.tumble>0)mx=mz=0;
    let sl=1;if(g&&P.gn&&(mx||mz)){const hn=Math.hypot(P.gn.x,P.gn.z);if(hn>.02){const l0=Math.hypot(mx,mz)||1,wxn=(fwd.x*mz+right.x*mx)/l0,wzn=(fwd.z*mz+right.z*mx)/l0,upv=-(wxn*P.gn.x+wzn*P.gn.z)/hn,tn=hn/Math.max(.25,P.gn.y);sl=Math.min(1.25,Math.max(.3,1-upv*Math.min(.7,tn*.75)))}}
-   const run=keys[K.run]&&P.st>5&&(mx||mz),sp=(run?9:5.5)*(1-Math.min(.25,P.W*.01))*sl,acc=g?28:4,len=Math.hypot(mx,mz)||1;
+   const run=keys[K.run]&&P.st>5&&(mx||mz),sp=(run?9:5.5)*(1-Math.min(.25,P.W*.01))*sl*(P.use?.6:1),acc=g?28:4,len=Math.hypot(mx,mz)||1;
    const wx=(fwd.x*mz+right.x*mx)/len*sp*(mx||mz?1:0),wz=(fwd.z*mz+right.z*mx)/len*sp*(mx||mz?1:0);
    P.v.x+=(wx-P.v.x)*Math.min(1,acc*sdt);P.v.z+=(wz-P.v.z)*Math.min(1,acc*sdt);
    if(g&&keys[K.jump]&&P.st>8&&P.tumble<=0){P.v.y=7.8;P.st-=8*(1+P.W*.03)*Mod.d.stam;P.groundT=0;Evt.emit('jump')}
@@ -299,9 +382,9 @@ function update(dt){tAcc+=dt;frame++;
  {let nf=false;for(const f of FIRES)if(f.pos.distanceToSquared(P.p)<40){nf=true;break}
   if(nf){if(!P.cp||P.cp.distanceToSquared(P.p)>9)P.cp=P.p.clone();P.te+=(100-P.te)*dt*.6;if(!hang&&P.groundT>0&&!P.rag)P.st=Math.min(P.stMax,P.st+dt*9);if(!msgT)msg('Resting by the fire',.1)}}
  // stamina: hanging drains, resting on solid ground recovers
- if(hang){const held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!moving;
-if(!held)P.st-=dt*(two?5.2:9.2)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1.5;msg('Out of stamina!',2)}
-  if(P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.7;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
+ if(hang){const rest=!!Gear.rest,held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!moving;
+if(rest)P.st=Math.min(P.stMax,P.st+dt*12*FX.R*(1-Math.min(.45,P.W*.012)));else if(!held)P.st-=dt*(two?5.2:9.2)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1.5;msg('Out of stamina!',2)}
+  if(!rest&&P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.7;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
  else if(P.groundT>0&&!P.mantle&&!P.rag){P.st=Math.min(P.stMax,P.st+dt*11*FX.R*(1-Math.min(.45,P.W*.012)));if(moving&&P.W>8)P.st-=dt*(P.W-8)*.35}P.st=Math.max(0,P.st);
 
  // survival
@@ -317,18 +400,18 @@ const res=Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=LV.id<LEVE
   if(adv)setTimeout(()=>{if(P.on)advanceCampaign()}
 ,1400)}
  // camera & hands
- if(P.rag){const c=rp[1],d=look(P.yaw,P.pitch);let dist=4.2;const h=march(c,d.clone().negate(),dist);if(h)dist=Math.max(.8,h.d-.4);camera.position.copy(c).addScaledVector(d,-dist);camera.rotation.set(P.pitch,P.yaw,0,'YXZ')}
+ if(P.rag)ragCam(dt);
  else{camera.position.set(P.p.x,P.p.y+(hang?Math.sin(tAcc*2)*.02:0),P.p.z);camera.rotation.set(P.pitch,P.yaw,hang?Math.sin(tAcc*1.7)*.015:0,'YXZ');updateArms(hang,moving)}
  if(!P.rag)Sys.run('animcam',()=>Anim.cam(dt,Ctx));
  let near=null,nd=2.7;for(const it of items){const d=it.position.distanceTo(P.p);if(d<nd){nd=d;near=it}}it_near=near;
  if(near&&!msgT)msg(near.userData.k.use==='crate'?`${keyName(K.pickup)}: open crate`:`${keyName(K.pickup)}: pick up ${near.userData.k.n}`,.1);
  if(frame%3==0){const can=!!(findGrab(0)&&!P.mantle);$('cross').style.background=can?'#7dff7d':'#fff';$('cross').style.transform=can?'scale(1.8)':'none'}
  const kn=keyName,ht=TouchUI.on()?(P.rag?'Ragdoll! Tap JUMP to get up once you stop moving':hang?'Stick: climb · JUMP: lunge · tap GRAB again to let go':'Tap GRAB to hold on · push the stick all the way to run · tap a slot to use an item'):P.rag?`Ragdoll! ${kn(K.jump)} or ${kn(K.limp)} to get up when you stop moving`:hang?`${kn(K.fwd)}/${kn(K.back)}/${kn(K.left)}/${kn(K.right)} climb · ${kn(K.jump)} lunge · let go of ${kn(K.grab)}/${kn(K.grab2)} to drop`:`Hold ${kn(K.grab)} or ${kn(K.grab2)} to grab · ${kn(K.jump)} jump · ${kn(K.run)} run · ${kn(K.pickup)} pick up · ${kn(K.s1)}-${kn(K.s3)} use · ${kn(K.s4)}-${kn(K.s7)} pack (slower) · ${kn(K.drop)}+slot drop · ${kn(K.swap)}+slot swap · ${kn(K.limp)} go limp`;if(ht!==hintTxt){hintTxt=ht;$('hint').textContent=ht}
- updateBar();
+ updateBar();Sys.run('ragui',ragUI);
  const bio=alt>PEAK-9?'Summit':biomeAt(alt).n;$('alt').innerHTML=`${bio}<br>${Math.round(alt)} m<br><small>summit ${Math.round(PEAK)}
  m</small>${BADGES.length?`<br><small>\u2605 ${P.badges}/${BADGES.length}</small>`:''}`;
  if(msgT>0){msgT-=dt;if(msgT<=0)msgEl.textContent=''}
- {const zf=(keys[K.zoom]&&P.binos&&!P.rag)?26:(S.fov||75)+(typeof Anim!=='undefined'?Anim.fovBoost:0);if(Math.abs(camera.fov-zf)>.1){camera.fov+=(zf-camera.fov)*Math.min(1,dt*9);camera.updateProjectionMatrix()}}
+ {const zf=(keys[K.zoom]&&P.binos&&!P.rag)?26:(S.fov||75)+(typeof Anim!=='undefined'?Anim.fovBoost:0)+(P.rag?14:0);if(Math.abs(camera.fov-zf)>.1){camera.fov+=(zf-camera.fov)*Math.min(1,dt*9);camera.updateProjectionMatrix()}}
  updateCompass();
  net(dt);updatePeers(dt)}
 let it_near=null,last=performance.now();
@@ -340,7 +423,7 @@ function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.
  updateWorld(dt);modules(dt);Gfx.sky.position.copy(camera.position);Props.cull(camera);
 
  // subtle motion blur from camera turn rate (post-processed quality only)
- if(post&&post.setMB){let bx=0,by=0;if(P.on&&S.mblur>0&&!(Exped.cine||Exped.photoState)){const dy=Math.atan2(Math.sin(camera.rotation.y-pRy),Math.cos(camera.rotation.y-pRy)),dx=camera.rotation.x-pRx,fv=camera.fov*Math.PI/180,sh=S.mblur>1?.7:.35;
+ if(post&&post.setMB){let bx=0,by=0;if(P.on&&!P.rag&&S.mblur>0&&!(Exped.cine||Exped.photoState)){const dy=Math.atan2(Math.sin(camera.rotation.y-pRy),Math.cos(camera.rotation.y-pRy)),dx=camera.rotation.x-pRx,fv=camera.fov*Math.PI/180,sh=S.mblur>1?.7:.35;
    bx=clamp(-dy/(fv*camera.aspect)*sh,-.03,.03);by=clamp(dx/fv*sh,-.03,.03)}post.setMB(bx,by)}pRy=camera.rotation.y;pRx=camera.rotation.x;
  if(post)post.render(scene,camera,Gfx.exposure*Gfx.expMul());else{renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=Gfx.exposure;renderer.render(scene,camera)}
  Sys.run('shot',()=>Exped.afterRender(renderer.domElement));
@@ -349,58 +432,88 @@ function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.
 let invDirty=true;
 const carried=()=>{let w=0;for(const k of P.bag)if(k!=null)w+=KINDS[k].kg;return w};
 const freeSlot=()=>P.bag.indexOf(null);
-function renderSlots(){invDirty=false;const cell=i=>{const ki=P.bag[i],k=ki==null?null:KINDS[ki];return `<div class="sl${i>=3?' pk':''}${k?'':' em'}${P.dig&&P.dig.slot===i?' dig':''}"><i>${keyName(K['s'+(i+1)])}</i>${k?`<b>${k.e}</b><span>${k.n}</span>`:''}</div>`};
+function renderSlots(){invDirty=false;const cell=i=>{const ki=P.bag[i],k=ki==null?null:KINDS[ki];return `<div class="sl${i>=3?' pk':''}${k?'':' em'}${(P.dig&&P.dig.slot===i)||(P.use&&P.use.slot===i)?' dig':''}"><i>${keyName(K['s'+(i+1)])}</i>${k?`<b>${k.e}</b><span>${k.n}${k.uses?' \u00D7'+(P.uses[i]==null?k.uses:P.uses[i]):''}</span>`:''}</div>`};
  const w=carried(),cls=w>22?'hv':w>14?'md':'';
  $('slots').innerHTML=`<div class="ld ${cls}">Load ${w.toFixed(1)} kg</div><div class="grp"><em class="gl">Backpack</em>${[3,4,5,6].map(cell).join('')}</div><div class="grp"><em class="gl">Hands</em>${[0,1,2].map(cell).join('')}</div>`}
 function useSlot(i){invDirty=true;const ki=P.bag[i];if(ki==null)return;const k=KINDS[ki];
  if(k.use==='pass'){msg(k.msg,2.4);return}
- if(k.use()===false)return;P.bag[i]=null;invDirty=true;msg(k.msg,2.4);Evt.emit('item',{act:'use',name:k.n})}
+ const now=performance.now()/1000;if(k.cd&&(P.cd[ki]||0)>now){msg(k.n+' not ready ('+Math.ceil(P.cd[ki]-now)+' s)',1.2);return}
+ if(k.use()===false)return;if(k.cd)P.cd[ki]=now+k.cd;
+ if(k.reuse){msg(k.msg,2.4);Evt.emit('item',{act:'use',name:k.n});return}                       // reusable tool: stays in your slot
+ if(k.uses){const left=(P.uses[i]==null?k.uses:P.uses[i])-1;if(left>0){P.uses[i]=left;invDirty=true;msg(k.msg+' ('+left+' use'+(left>1?'s':'')+' left)',2.4);Evt.emit('item',{act:'use',name:k.n});return}}  // limited charges
+ P.bag[i]=null;P.uses[i]=null;invDirty=true;msg(k.msg,2.4);Evt.emit('item',{act:'use',name:k.n})}
 function beginUse(i){if(P.rag||P.bag[i]==null){if(!P.rag)msg('Empty slot',.8);return}
- if(i<3){useSlot(i);return}
+ if(P.use){const same=P.use.slot===i;cancelUse();if(same){msg('Cancelled',.8);return}}
+ if(i<3){startUse(i);return}
  if(P.dig)return;P.dig={slot:i,t:.9};invDirty=true;msg('Digging through your backpack…',.9)}
 function dropSlot(i){const ki=P.bag[i];if(ki==null||P.rag)return;if(P.hand[0]||P.hand[1]){msg("Can't drop things while climbing",1.5);return}
  const fx=P.p.x-Math.sin(P.yaw)*1.3,fz=P.p.z-Math.cos(P.yaw)*1.3;let y=floorAt(fx,fz,P.p.y-.2,P.p.y-EYE-3);if(y===null)y=floorAt(P.p.x,P.p.z,P.p.y,P.p.y-EYE-3);
  if(y===null){msg('No room to drop that here',1.5);return}
- P.bag[i]=null;invDirty=true;if(P.dig&&P.dig.slot===i)P.dig=null;mkItem(ki,V(fx,y,fz));msg('Dropped '+KINDS[ki].n,1.5);Evt.emit('item',{act:'drop'})}
+ const du=P.uses[i];P.bag[i]=null;P.uses[i]=null;invDirty=true;if(P.dig&&P.dig.slot===i)P.dig=null;if(P.use&&P.use.slot===i)cancelUse();mkItem(ki,V(fx,y,fz),du);msg('Dropped '+KINDS[ki].n,1.5);Evt.emit('item',{act:'drop'})}
 function moveSlot(i){if(P.rag||P.bag[i]==null)return;const lo=i<3?3:0,hi=i<3?7:3;let j=-1;for(let k=lo;k<hi;k++)if(P.bag[k]==null){j=k;break}
- if(j<0)j=lo;[P.bag[i],P.bag[j]]=[P.bag[j],P.bag[i]];P.dig=null;invDirty=true;msg(i<3?'Moved to backpack':'Moved to hands',1.2)}
+ if(j<0)j=lo;[P.bag[i],P.bag[j]]=[P.bag[j],P.bag[i]];[P.uses[i],P.uses[j]]=[P.uses[j],P.uses[i]];P.dig=null;cancelUse();invDirty=true;msg(i<3?'Moved to backpack':'Moved to hands',1.2)}
 function pickup(){const it=it_near;if(!it)return;const k=it.userData.k;
  if(k.use==='crate'){it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
   for(let i=0;i<2;i++){let ki;do{ki=pickKind(Math.random)}while(KINDS[ki].use==='crate');const a=Math.random()*6.283;mkItem(ki,V(it.position.x+Math.cos(a)*1.2,it.userData.base-.55,it.position.z+Math.sin(a)*1.2))}
   msg(k.msg,2.4);Evt.emit('item',{act:'pickup'});return}
  const slot=freeSlot();if(slot<0){msg(`Inventory full. Drop something: hold ${keyName(K.drop)} and press its slot key`,2.2);return}
- P.bag[slot]=it.userData.ki;invDirty=true;it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
+ P.bag[slot]=it.userData.ki;P.uses[slot]=it.userData.uses==null?null:it.userData.uses;invDirty=true;it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
  msg(`Picked up ${k.n} (${slot<3?'hands':'backpack'} ${slot+1})`,1.8);Evt.emit('item',{act:'pickup'})}
 // ================= RAGDOLL: verlet skeleton that collides with the rock; third-person camera while limp =================
 // 0 head 1 chest 2 pelvis 3 shoulderL 4 shoulderR 5 handL 6 handR 7 hipL 8 hipR 9 footL 10 footR
-const RN=11,RR=[.17,.2,.2,.12,.12,.1,.1,.14,.14,.12,.12];
+const RN=11,RR=[.2,.26,.28,.12,.12,.1,.1,.14,.14,.12,.12];
 const TPL=[[0,1.62],[0,1.35],[0,.85],[-.22,1.38],[.22,1.38],[-.3,.75],[.3,.75],[-.14,.85],[.14,.85],[-.16,.12],[.16,.12]];
 const RPAIR=[[0,1],[1,2],[1,3],[1,4],[3,4],[3,2],[4,2],[0,3],[0,4],[3,5],[4,6],[2,7],[2,8],[7,8],[7,1],[8,1],[7,9],[8,10]];
 const RL=RPAIR.map(([a,b])=>Math.hypot(TPL[a][0]-TPL[b][0],TPL[a][1]-TPL[b][1]));
 const rp=[],rq=[];for(let i=0;i<RN;i++){rp.push(V());rq.push(V())}
 const RM={g:new THREE.Group(),sph:[],bone:[]};RM.g.visible=false;scene.add(RM.g);
-{const mk=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85,flatShading:true}),skin=mk(0xe8b890),pants=mk(0x2a3a4a),boot=mk(0x3a2a20),glove=mk(0x4a3426),sl=sleeveM;RM.hat=mk(0xf0a030);RM.pack=mk(0x8a4b2a);
- const sm=[skin,sl,pants,sl,sl,glove,glove,pants,pants,boot,boot];
- for(let i=0;i<RN;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(RR[i],10,8),sm[i]);RM.g.add(m);RM.sph.push(m)}
- const cg=new THREE.CylinderGeometry(1,1,1,8);
- for(const [a,b,r,mt] of [[0,1,.07,skin],[1,2,.19,sl],[1,3,.1,sl],[1,4,.1,sl],[3,5,.075,sl],[4,6,.075,sl],[2,7,.12,pants],[2,8,.12,pants],[7,9,.1,pants],[8,10,.1,pants]]){const m=new THREE.Mesh(cg,mt);RM.g.add(m);RM.bone.push({m,a,b,r})}
- RM.cap=new THREE.Mesh(new THREE.SphereGeometry(.19,10,6,0,6.28,0,1.2),RM.hat);RM.g.add(RM.cap);
- RM.bp=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.22),RM.pack);RM.g.add(RM.bp)}
+{// bean ragdoll: fat capsule pelvis->head (the camera sits inside it so it never blocks the view), noodle arms/legs, round mitts and shoes
+ const mk=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.6}),BR=.32;
+ RM.body=mk(S.col);RM.limb=mk(0x808080);RM.hand=mk(0xffffff);RM.hat=mk(0xf0a030);RM.pack=mk(0x8a4b2a);const boot=mk(0x3a2a20);
+ const DR=[BR,0,BR,0,0,.11,.11,0,0,.12,.12],sm=[RM.body,null,RM.body,null,null,RM.hand,RM.hand,null,null,boot,boot];
+ for(let i=0;i<RN;i++){const m=new THREE.Mesh(new THREE.SphereGeometry(DR[i]||.01,12,10),sm[i]||RM.body);m.visible=DR[i]>0;RM.g.add(m);RM.sph.push(m);if(i===9||i===10)m.scale.set(1,.8,1.5)}
+ const cg=new THREE.CylinderGeometry(1,1,1,12);
+ for(const [a,b,r,mt] of [[2,0,BR,RM.body],[3,5,.075,RM.limb],[4,6,.075,RM.limb],[7,9,.1,RM.limb],[8,10,.1,RM.limb]]){const m=new THREE.Mesh(cg,mt);RM.g.add(m);RM.bone.push({m,a,b,r})}
+ RM.bp=new THREE.Mesh(new THREE.BoxGeometry(.4,.5,.2),RM.pack);RM.g.add(RM.bp)}
 const _ra=V(),_rb=V(),_rc=V(),_rm=new THREE.Matrix4();
 function drawRag(){for(let i=0;i<RN;i++)RM.sph[i].position.copy(rp[i]);
  for(const {m,a,b,r} of RM.bone){_ra.copy(rp[b]).sub(rp[a]);const l=Math.max(.01,_ra.length());m.position.copy(rp[a]).addScaledVector(_ra,.5);m.scale.set(r,l,r);m.quaternion.setFromUnitVectors(UPV,_ra.multiplyScalar(1/l))}
- _ra.copy(rp[0]).sub(rp[1]).normalize();RM.cap.position.copy(rp[0]).addScaledVector(_ra,.05);RM.cap.quaternion.setFromUnitVectors(UPV,_ra);
  _ra.copy(rp[4]).sub(rp[3]).normalize();_rb.copy(rp[1]).sub(rp[2]).normalize();_ra.addScaledVector(_rb,-_ra.dot(_rb)).normalize();_rc.crossVectors(_ra,_rb);
- _rm.makeBasis(_ra,_rb,_rc);RM.bp.quaternion.setFromRotationMatrix(_rm);RM.bp.position.copy(rp[1]).add(rp[2]).multiplyScalar(.5).addScaledVector(_rc,.3).addScaledVector(_rb,.05)}
+ _rm.makeBasis(_ra,_rb,_rc);RM.bp.quaternion.setFromRotationMatrix(_rm);RM.bp.position.copy(rp[1]).add(rp[2]).multiplyScalar(.5).addScaledVector(_rc,.42).addScaledVector(_rb,.1)}
 // ragdoll feel: RAG_TS slows the whole simulation clock (1 = original), RAG_G is its gravity (player gravity is 22)
 const RAG_TS=.78,RAG_G=17;
 function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos(P.yaw),sn=Math.sin(P.yaw),fy=P.p.y-EYE,dt0=RAG_TS/240;
  for(let i=0;i<RN;i++){const jz=(Math.random()-.5)*.1,x=TPL[i][0],y=TPL[i][1];rp[i].set(P.p.x+c*x+sn*jz,fy+y,P.p.z-sn*x+c*jz);
   const k=1+(y-.85)*.6;rq[i].set(rp[i].x-vel.x*k*dt0+(Math.random()-.5)*.02,rp[i].y-vel.y*dt0,rp[i].z-vel.z*k*dt0+(Math.random()-.5)*.02)}
- P.rag={t:0,min:minT,cd:.2};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
- RM.hat.color.set(S.hat);RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
+ P.rag={t:0,min:minT,cd:.2,y0:P.yaw,q:null};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;cancelUse(true);P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
+ RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));RM.body.color.set(S.col);RM.limb.color.set(S.col).multiplyScalar(.82);RM.hand.color.set(S.col).lerp(new THREE.Color(0xffffff),.18);RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
-function getUp(){if(P.down)return;const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();msg('Back on your feet',1.5)}
+function getUp(){if(P.down)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();msg('Back on your feet',1.5)}
+// first-person ragdoll camera: welded to the bean's head, so it tumbles, rolls and slams with the body. Mouse still looks around (clamped) on top.
+const _cu=V(),_cr=V(),_cf=V(),_cm=new THREE.Matrix4(),_cq=new THREE.Quaternion(),_cl=new THREE.Quaternion(),_ce=new THREE.Euler();
+function ragCam(dt){const R=P.rag;_cu.copy(rp[0]).sub(rp[2]).normalize();_cr.copy(rp[4]).sub(rp[3]);_cr.addScaledVector(_cu,-_cr.dot(_cu));if(_cr.lengthSq()<1e-6)_cr.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));_cr.normalize();_cf.crossVectors(_cu,_cr);
+ _cm.makeBasis(_cr,_cu,_cf.clone().negate());_cq.setFromRotationMatrix(_cm);if(!R.q)R.q=_cq.clone();else R.q.slerp(_cq,1-Math.exp(-dt*(TouchUI.on()?6:10)));
+ const dy=clamp(P.yaw-R.y0,-1.5,1.5);P.yaw=R.y0+dy;_cl.setFromEuler(_ce.set(clamp(P.pitch,-1.3,1.3),dy,0,'YXZ'));camera.quaternion.copy(R.q).multiply(_cl);
+ camera.position.copy(rp[0]).addScaledVector(_cf,.1).addScaledVector(_cu,.04);const d=sdf(camera.position.x,camera.position.y,camera.position.z);if(d<.14){const n=nrm(camera.position.x,camera.position.y,camera.position.z);camera.position.addScaledVector(n,.14-d)}}
+// "you are ragdolled" overlay: pulsing red edge vignette, wobbling banner, and a bar that fills as you settle (green = you can get up now)
+const RUI={el:null,on:false,sub:null,bar:null};
+function ragUI(){if(!RUI.el){const st=document.createElement('style');st.textContent=`
+  #ragfx{position:fixed;inset:0;z-index:7;pointer-events:none;opacity:0;transition:opacity .15s}#ragfx.on{opacity:1}
+  #ragfx .vg{position:absolute;inset:0;background:radial-gradient(ellipse at 50% 50%,transparent 38%,rgba(255,60,30,.28) 72%,rgba(200,20,10,.62) 100%);animation:ragp .9s ease-in-out infinite alternate}
+  #ragfx.ready .vg{background:radial-gradient(ellipse at 50% 50%,transparent 45%,rgba(80,220,90,.18) 78%,rgba(40,170,70,.42) 100%);animation:none}
+  @keyframes ragp{from{opacity:.55}to{opacity:1}}
+  #ragfx .bn{position:absolute;left:50%;top:11%;transform:translateX(-50%);text-align:center;color:#fff;font-family:system-ui,sans-serif;text-shadow:0 3px 0 #000a,0 0 18px #000a;min-width:260px}
+  #ragfx .bn b{display:block;font:900 clamp(26px,5vw,46px)/1 system-ui,sans-serif;letter-spacing:.12em;color:#ff6a4a;animation:ragw .5s steps(2) infinite}
+  #ragfx.ready .bn b{color:#8dff8d;animation:none}
+  @keyframes ragw{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+  #ragfx .bn small{display:block;margin-top:8px;font-size:14px;font-weight:700;letter-spacing:.05em}
+  body.touch #ragfx .bn{top:calc(max(52px,env(safe-area-inset-top) + 44px) + 78px);min-width:0;max-width:60vw}body.touch #ragfx .bn b{font-size:22px}body.touch #ragfx .bn small{font-size:11px;margin-top:4px}body.touch #ragfx .br{width:150px;height:8px;margin-top:6px}
+  #tjump.getup{animation:ragj .55s ease-in-out infinite alternate;outline:4px solid #8dff8d;outline-offset:2px}@keyframes ragj{from{transform:scale(1)}to{transform:scale(1.18)}}
+  #ragfx .br{margin:10px auto 0;width:220px;height:10px;border-radius:6px;background:#0008;overflow:hidden;box-shadow:0 0 0 2px #000a}#ragfx .br i{display:block;height:100%;width:0;background:#ff6a4a}#ragfx.ready .br i{background:#8dff8d}`;
+  document.head.appendChild(st);RUI.el=document.createElement('div');RUI.el.id='ragfx';RUI.el.innerHTML='<div class="vg"></div><div class="bn"><b>\u{1F4AB} RAGDOLLED</b><small></small><div class="br"><i></i></div></div>';document.body.appendChild(RUI.el);RUI.sub=RUI.el.querySelector('small');RUI.bar=RUI.el.querySelector('i')}
+ const on=!!(P.rag&&P.on);if(on!==RUI.on){RUI.on=on;RUI.el.classList.toggle('on',on);if(!on){const j=document.getElementById('tjump');if(j)j.classList.remove('getup')}}
+ if(on){const R=P.rag,spd=R.spd===undefined?99:R.spd,ready=R.t>.8&&spd<4,fill=ready?1:clamp(1-(spd-4)/14,0,.95);RUI.el.classList.toggle('ready',ready);{const j=document.getElementById('tjump');if(j)j.classList.toggle('getup',ready)}RUI.bar.style.width=(fill*100)+'%';
+  const k=TouchUI.on()?'JUMP':keyName(K.jump),t=ready?'Press '+k+' to get up':'Tumbling\u2026 wait until you stop moving';if(RUI.sub.textContent!==t)RUI.sub.textContent=t}}
 function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/sub;let hit=0;
  for(let s=0;s<sub;s++){
   for(let i=0;i<RN;i++){const p=rp[i],q=rq[i],x=p.x,y=p.y,z=p.z;p.x+=(x-q.x)*.9995;p.y+=(y-q.y)*.9995-RAG_G*sdt*sdt;p.z+=(z-q.z)*.9995;q.set(x,y,z)}
@@ -423,13 +536,15 @@ addEventListener('keydown',e=>onInput(e.code,e.repeat));
 addEventListener('keyup',e=>onRelease(e.code));
 addEventListener('mousemove',e=>{if(!P.on)return;P.yaw-=e.movementX*.0022*S.sens;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*.0022*S.sens))});
 function gripDown(code){gripH[code]=1;P.grip=true;if(!P.hand[0]&&!P.hand[1]&&!P.mantle&&!P.rag&&P.st>=3&&P.regrab<=0&&!(P.hl&&P.hl[0]>0&&P.hl[1]>0)&&!tryGrip())msg('Nothing in reach',.7)}   // grab = whichever keys/buttons are bound to 'grab' / 'grab2' (default left + right mouse); holding either keeps both hands on
-addEventListener('mousedown',e=>{if(!P.on)return;if(!document.pointerLockElement)renderer.domElement.requestPointerLock();e.preventDefault();onInput('Mouse'+e.button,false)});
-addEventListener('mouseup',e=>onRelease('Mouse'+e.button));
+// Mouse buttons are dispatched as ordinary key events (code 'Mouse0'...), so EVERY module's keydown/keyup listener (emote, ping, rope, map, lamp, voice, pickup, help...) honours mouse-bound actions, not just main.js.
+function fireMouseKey(type,code){try{window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true}))}catch(err){type==='keydown'?onInput(code,false):onRelease(code)}}
+addEventListener('mousedown',e=>{if(!P.on)return;if(!document.pointerLockElement)renderer.domElement.requestPointerLock();e.preventDefault();fireMouseKey('keydown','Mouse'+e.button)});
+addEventListener('mouseup',e=>fireMouseKey('keyup','Mouse'+e.button));
 addEventListener('auxclick',e=>e.preventDefault());
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockerror',()=>msg('Click the game view to capture the mouse',3));
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu();return}show()});
-function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){P.hand=[null,null];P.handLost=[0,0];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
+function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){$('usebar').classList.add('hide');P.hand=[null,null];P.handLost=[0,0];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
 function start(){
 $('resume').classList.remove('hide');if(typeof Sfx!=='undefined'){try{Sfx.init&&Sfx.init();Sfx.resume&&Sfx.resume()}catch(e){console.warn('Audio unavailable; continuing without sound.',e)}}Sys.run('exp-begin',()=>Exped.begin());
 P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}sleeveM.color.set(S.col).lerp(new THREE.Color(0x203040),.4);arms.forEach(a=>a.gl.children[1].material.color.set(S.hat))}
