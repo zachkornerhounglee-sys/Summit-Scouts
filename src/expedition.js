@@ -55,7 +55,7 @@ const Exped=(()=>{
   el.hud=mk('div','xhud','hide');el.mini=mk('canvas','mini','hide');el.mini.width=el.mini.height=150;el.head=mk('div','head','hide');el.alt=mk('div','altbar','hide');el.toasts=mk('div','toasts');el.flash=mk('div','flash');el.prompt=mk('div','prompt');
   el.ov=mk('div','xov','ov hide');el.ov.addEventListener('mousedown',e=>e.stopPropagation())}
  const toast=(icon,t,s)=>{if(!el.toasts)return;const d=document.createElement('div');d.className='toast';d.innerHTML='<em>'+icon+'</em><div><b>'+t+'</b><small>'+(s||'')+'</small></div>';el.toasts.appendChild(d);setTimeout(()=>d.remove(),5200)};X.toast=toast;
- const award=id=>{if(X.badges[id])return false;X.badges[id]=Date.now();saveAll();const b=BADGES.find(b=>b[0]===id);if(b){toast(b[3],'Badge: '+b[1],b[2]);Evt.emit('badge',{id})}return true};X.award=award;
+ const award=id=>{if(Game.antiCheatInvalid||X.badges[id])return false;X.badges[id]=Date.now();saveAll();const b=BADGES.find(b=>b[0]===id);if(b){toast(b[3],'Badge: '+b[1],b[2]);Evt.emit('badge',{id})}return true};X.award=award;
  // ---------- run ----------
  const fresh=()=>({t:0,falls:0,slips:0,used:0,maxLoad:0,camps:0,maxAlt:0,ascent:0,hurt:0,badWx:0,stormT:0,lowHp:false,cp:null,visited:new Set(),falls_seen:new Set(),found:0,highfives:0,helps:0,done:false,peers:{},lastY:null});
  X.begin=()=>{if(X.started)return;X.started=true;X.run=fresh();X.run.start=Date.now();Store.set('lastDiff',Mod.d.id);X.stats.climbs++;saveAll()};
@@ -123,7 +123,7 @@ const Exped=(()=>{
  // ---------- summit event ----------
  const _v=V(),ease=t=>t*t*(3-2*t);
  Evt.on('summit',e=>{if(e&&e.res)X.mapRes=e.res;const r=R();if(!r||r.done)return;r.done=true;r.t=Date.now()-r.start;X.finish(!!(e&&e.camp));});
-X.finish=(quick)=>{const r=R(),P=Ctx.P,d=Mod.d,ch=X.selChall.map(id=>CHALL.find(c=>c.id===id)).filter(Boolean),wk=X.weekly(),weeklyOn=Store.get('weeklyOn',false);
+X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not recorded','Integrity checks detected modified game state');return}const r=R(),P=Ctx.P,d=Mod.d,ch=X.selChall.map(id=>CHALL.find(c=>c.id===id)).filter(Boolean),wk=X.weekly(),weeklyOn=Store.get('weeklyOn',false);
   r.maxLoad=Math.max(r.maxLoad,P.W||0);X.stats.summits++;X.stats.time+=r.t;award('summit');if(r.t<20*6e4)award('fast');if(r.falls===0)award('clean');if(r.maxLoad>=15||P.W>=15)award('mule');if(r.slips<=2)award('grip');if(d.stars>=3)award('hard');if(Mode.daily)award('daily');if(r.falls>=3)award('comeback');
   const done=ch.filter(c=>c.chk(r)).map(c=>c.n),wkOK=weeklyOn&&wk.chk(r);if(wkOK)award('weekly_'+Cal.week());
   const key=(Mode.daily?'daily'+Cal.day():'classic')+':'+d.id+':L'+Zone.level,arr=(X.best[key]||[]).concat(r.t).sort((a,b)=>a-b).slice(0,5),rank=arr.indexOf(r.t)+1;X.best[key]=arr;

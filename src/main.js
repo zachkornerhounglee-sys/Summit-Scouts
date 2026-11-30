@@ -185,7 +185,7 @@ async function setLevel(id,variant,say,keep){
   FX.t=0;FX.v=0;LV.id=id;LV.variant=variant;LV.hash=WORLD_HASH;Game.level=id;Game.variant=variant;Game.hash=WORLD_HASH;
   Evt.emit('levelReady',{id,variant});
   if(keep)Object.assign(P,{hp:Math.max(P.hp,75),st:100,te:100,tumble:0,mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0});   // one continuous run: you keep your pack, hunger and most of your health
-  else Object.assign(P,{inv:[],hp:100,st:100,hu:100,te:100,tumble:0,hand:[null,null],mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0,bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{}});P.dig=null;P.p.copy(SPAWN);P.v.set(0,0,0);invDirty=true;
+  else Object.assign(P,{inv:[],hp:100,st:100,hu:100,te:100,tumble:0,hand:[null,null],mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0,bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{}});P.dig=null;P.p.copy(SPAWN);P.v.set(0,0,0);invDirty=true;if(typeof ScoutShield!=='undefined')ScoutShield.reset();
   menuCam();
  }catch(e){console.error(e);Game.error=String(e&&e.message||e);banner('Level failed to build: '+Game.error);LV.busy=false;ld.classList.add('hide');return false}
  loadPg(.98,'Ready');LV.busy=false;ld.classList.add('hide');return true}
@@ -197,6 +197,90 @@ function thump(f=90,t=.12,v=.3){if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump
 const EYE=1.55,ARM=1.75,REACH=2.05,BODY=[[-1.55,.18],[-.85,.42],[-.15,.36]];
 const P={
 p:SPAWN.clone(),v:V(),yaw:0,pitch:0,hp:100,st:100,hu:100,te:100,on:false,paused:false,inv:[],hand:[null,null],handLost:[0,0],bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{},W:0,dig:null,rag:null,binos:false,stMax:100,grip:false,regrab:0,hangT:0,wn:V(0,0,1),tumble:0,groundT:0,mantle:null,summit:false,slipT:0,time:0,badges:0,cp:null,compass:0,rope:0};
+const ScoutShield=(()=>{
+ const coreFns={update,tick,pickup,useSlot,respawn,onInput};
+ const state={last:null,flags:0,invalid:false,allow:{hp:false,st:false,hu:false,te:false,rope:false,compass:false},inventoryEvent:false,lastApiCheck:0,seenScripts:new WeakSet()};
+ const pack=()=>({
+  p:[P.p.x,P.p.y,P.p.z],v:[P.v.x,P.v.y,P.v.z],
+  hp:P.hp,st:P.st,hu:P.hu,te:P.te,time:P.time,rope:P.rope,compass:P.compass,
+  bag:Array.isArray(P.bag)?P.bag.slice():[],uses:Array.isArray(P.uses)?P.uses.slice():[]
+ });
+ const invKey=(s)=>s.bag.map((id,i)=>id==null?null:String(id)+':'+String(s.uses[i]==null?'':s.uses[i])).filter(Boolean).sort().join('|');
+ const notify=()=>{if(state.invalid)return;state.invalid=true;Game.antiCheatInvalid=true;try{msg('Integrity warning: this expedition will not count. Restore the original game files and reload.',5)}catch(e){} };
+ const flag=(why,weight=1)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify()};
+ const reset=()=>{state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false};
+ Evt.on('item',e=>{if(e&&['pickup','drop','use'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true}}});
+ const apiCheck=()=>{
+  try{if(typeof window.__ssNativeCheck==='function'&&!window.__ssNativeCheck())flag('a native browser API was replaced',1)}catch(e){flag('browser API integrity check failed',1)}
+ };
+ const verify=()=>{
+  if(Net.open)return;
+  if(update!==coreFns.update||tick!==coreFns.tick||pickup!==coreFns.pickup||useSlot!==coreFns.useSlot||respawn!==coreFns.respawn||onInput!==coreFns.onInput)flag('a core game function was replaced',2);
+  if((++state.lastApiCheck%90)===0)apiCheck();
+ };
+ // Detect injected script elements. CSP blocks inline scripts and unapproved script origins as a second layer.
+ try{
+  const allowed=new Set([location.origin,'https://cdn.jsdelivr.net']);
+  const mo=new MutationObserver(records=>{for(const r of records)for(const n of r.addedNodes){
+   if(!n||n.nodeType!==1)continue;
+   const scripts=[];if(n.tagName==='SCRIPT')scripts.push(n);if(n.querySelectorAll)scripts.push(...n.querySelectorAll('script'));
+   for(const el of scripts){if(state.seenScripts.has(el))continue;state.seenScripts.add(el);const src=el.getAttribute('src');
+    if(!src){flag('an inline script was injected after boot',3);continue}
+    try{const u=new URL(src,location.href);if(!allowed.has(u.origin))flag('an unapproved script origin was injected',1)}catch(e){flag('a malformed script was injected',2)}
+   }
+  }});
+  mo.observe(document.documentElement,{childList:true,subtree:true});
+  document.querySelectorAll('script').forEach(el=>state.seenScripts.add(el));
+ }catch(e){}
+ function audit(dt){
+  if(Net.open){reset();return} // This build's protections are intentionally for offline/single-player runs.
+  if(!state.last)reset();
+  const last=state.last,now=pack();
+  if(!P.p||!P.v||!now.p.every(Number.isFinite)||!now.v.every(Number.isFinite)){
+   flag('non-finite player physics state',3);P.p.set(...last.p);P.v.set(0,0,0);reset();return;
+  }
+  if(Math.abs(P.p.x-PX)>Math.max(600,PEAK*5)||Math.abs(P.p.z-PZ)>Math.max(600,PEAK*5)||P.p.y<-60||P.p.y>PEAK+110){
+   flag('player moved outside the expedition bounds',3);P.p.set(...last.p);P.v.set(0,0,0);reset();return;
+  }
+  {
+   const dx=P.p.x-last.p[0],dy=P.p.y-last.p[1],dz=P.p.z-last.p[2];
+   const horizontal=Math.hypot(dx,dz);
+   const hLimit=P.rag?Math.max(3.6,24*dt+2.4):Math.max(1.2,14*dt+.55);
+   const vLimit=P.rag?Math.max(4.5,Math.abs(last.v[1])*dt+2.5+40*dt):Math.abs(last.v[1])*dt+1.25;
+   if(horizontal>hLimit||Math.abs(dy)>vLimit){
+    flag('impossible player displacement',3);P.p.set(...last.p);P.v.set(0,0,0);P.hand=[null,null];P.handLost=[0,0];P.grip=false;P.mantle=null;reset();return;
+   }
+   if(P.rag&&typeof rp!=='undefined'&&rp[0]&&P.p.distanceTo(rp[0])>.12){flag('player position did not match ragdoll physics',2);P.p.copy(rp[0])}
+  }
+  if(!P.rag){const hs=Math.hypot(P.v.x,P.v.z);if(hs>18){flag('impossible horizontal velocity',2);P.v.x*=12/hs;P.v.z*=12/hs}}
+  // Clamp corrupted values immediately; large unearned refills also invalidate the run.
+  for(const [key,max] of [['hp',100],['st',100],['hu',100],['te',100]]){
+   const value=P[key];if(!Number.isFinite(value)){flag('invalid '+key+' value',3);P[key]=last[key];continue}
+   if(value<0||value>max){flag('out-of-range '+key+' value',2);P[key]=clamp(value,0,max)}
+  }
+  if(P.hp-last.hp>.15&&!state.allow.hp){flag('health increased without a used healing item',2);P.hp=last.hp}
+  if(P.hu-last.hu>.15&&!state.allow.hu){flag('hunger increased without a used food item',2);P.hu=last.hu}
+  const stGainLimit=dt*28+.65;if(P.st-last.st>stGainLimit&&!state.allow.st){flag('stamina refill exceeded normal recovery',2);P.st=last.st+stGainLimit}
+  if(P.te-last.te>3.6&&!state.allow.te){flag('warmth increased faster than normal recovery',2);P.te=last.te+3.6}
+  if(!Number.isFinite(P.rope)||P.rope<-.08||P.rope>90.2){flag('invalid rope boost timer',2);P.rope=clamp(Number.isFinite(P.rope)?P.rope:0,0,90)}else if(P.rope<0)P.rope=0
+  else if(P.rope-last.rope>dt+.2&&!state.allow.rope){flag('rope boost timer was extended without using a rope',2);P.rope=last.rope-dt}
+  else if(last.rope>dt+.2&&P.rope>last.rope-.001){flag('rope boost timer was frozen',2);P.rope=Math.max(0,last.rope-dt)}
+  if(!Number.isFinite(P.compass)||P.compass<-.08||P.compass>180.2){flag('invalid compass timer',2);P.compass=clamp(Number.isFinite(P.compass)?P.compass:0,0,180)}else if(P.compass<0)P.compass=0
+  else if(P.compass-last.compass>dt+.2&&!state.allow.compass){flag('compass timer was extended without using a compass',2);P.compass=last.compass-dt}
+  else if(last.compass>dt+.2&&P.compass>last.compass-.001){flag('compass timer was frozen',2);P.compass=Math.max(0,last.compass-dt)}
+  if(dt>.001&&last.hu>.05&&P.hu>.01&&!state.allow.hu){const expected=dt*.13*Mod.d.hunger;if(last.hu-P.hu<expected*.45){flag('hunger drain was bypassed',2);P.hu=Math.max(0,last.hu-expected)}}
+  if(dt>.001&&(P.hand[0]||P.hand[1])&&!Gear.rest&&last.st>1&&P.st>0&&!state.allow.st){const movingHang=!!(keys[K.fwd]||keys[K.back]||keys[K.left]||keys[K.right]),held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!movingHang;if(!held){const minDrain=dt*.12;if(last.st-P.st<minDrain){flag('stamina drain was bypassed while climbing',2);P.st=Math.max(0,last.st-minDrain)}}}
+  if(!Number.isFinite(P.time)||P.time<last.time-.01||P.time-last.time>dt+.12||P.time-last.time<dt*.5){flag('expedition timer was modified or paused',2);P.time=last.time+dt}
+  const badUses=Array.isArray(P.bag)&&Array.isArray(P.uses)&&P.bag.length===7&&P.uses.length===7&&P.uses.some((u,i)=>{if(P.bag[i]==null)return u!=null;if(u==null)return false;const max=KINDS[P.bag[i]]&&KINDS[P.bag[i]].uses;return !Number.isInteger(u)||!max||u<1||u>max});
+  if(!Array.isArray(P.bag)||P.bag.length!==7||!Array.isArray(P.uses)||P.uses.length!==7||P.bag.some(k=>k!=null&&(!Number.isInteger(k)||k<0||k>=KINDS.length))||badUses){
+   flag('invalid inventory structure',3);P.bag=last.bag.slice(0,7);while(P.bag.length<7)P.bag.push(null);P.uses=last.uses.slice(0,7);while(P.uses.length<7)P.uses.push(null);
+  }else if(invKey(now)!==invKey(last)&&!state.inventoryEvent){
+   flag('inventory changed without a real pickup, drop or use',3);P.bag=last.bag.slice();P.uses=last.uses.slice();invDirty=true;
+  }
+  state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false;
+ }
+ reset();return Object.freeze({audit,reset,verify,get invalid(){return state.invalid}});
+})();
 const keys={},gripH={},K=S.keys;
 const msgEl=$('msg');let msgT=0;function msg(t,s=2){msgEl.textContent=t;msgT=s}
 const look=(yaw,pitch)=>V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
@@ -234,7 +318,7 @@ function refreshHands(dt){const[u,r]=wallBasis(),n0=V();let cnt=0;
  if(cnt&&n0.lengthSq()>.001)P.wn.lerp(n0.normalize(),1-Math.exp(-dt*13)).normalize()}
 function dyno(){const dir=look(P.yaw,P.pitch);P.hand=[null,null];P.handLost=[0,0];P.regrab=.45;P.st-=19*FX.D*(1+P.W*.03);P.v.set(dir.x*6.5,5.5+Math.max(0,dir.y)*4,dir.z*6.5);Evt.emit('dyno')}
 function respawn(){P.down=null;endRag(true);P.dig=null;cancelUse(true);Object.assign(P,{hp:100,st:100,hu:Math.max(P.hu,60),te:100,tumble:0,hand:[null,null],mantle:null});
-P.p.copy(Mod.d.id==='expert'?SPAWN:(P.cp||SPAWN));P.v.set(0,0,0);Evt.emit('respawn')}   // back to the last campfire you rested at
+P.p.copy(Mod.d.id==='expert'?SPAWN:(P.cp||SPAWN));P.v.set(0,0,0);if(typeof ScoutShield!=='undefined')ScoutShield.reset();Evt.emit('respawn')}   // back to the last campfire you rested at
 // ================= MULTIPLAYER (state sync; transport in net.js) =================
 const peers=new Map();
 function mkAvatarBasic(col,hat){const g=new THREE.Group(),mat=c=>new THREE.MeshLambertMaterial({color:c,flatShading:true});
@@ -394,9 +478,10 @@ if(tte<60&&P.shel)tte+=26;if(FX.k==='blizzard')tte=Math.max(0,tte-30*FX.v);P.te+
 const feet=P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(P.p.x-f.x,P.p.z-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(P.p.x,P.p.z,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*55;msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
  const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.5:1);
 
+ ScoutShield.audit(dt);
  if(Gear.dead()){msg('You fell… back to camp.',4);respawn()}
  if(!P.summit&&((SUMFIRE&&P.p.distanceToSquared(SUMFIRE.pos)<22)||alt>PEAK-4)){P.summit=true;
-const res=Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=LV.id<LEVELS.length&&(!Net.role||Net.role==='host');Evt.emit('summit',{camp:adv,res});
+const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=!ScoutShield.invalid&&LV.id<LEVELS.length&&(!Net.role||Net.role==='host');Evt.emit('summit',{camp:adv,res});
   if(adv)setTimeout(()=>{if(P.on)advanceCampaign()}
 ,1400)}
  // camera & hands
@@ -419,6 +504,7 @@ let frameDt=.016;const gripX=()=>(typeof Gear!=='undefined'?Gear.gripMul():1)*(t
 function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt))}
 let pRy=0,pRx=0,fpsN=0,fpsT=0,fpsEl=null;
 function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;Gfx.time.value=now/1000;Props.time.value=now/1000;
+ ScoutShield.verify();
  if(P.on){update(dt);Sys.run('expcam',()=>{if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro==='undefined'||!Intro.camera||!Intro.camera(camera,dt))Exped.menuCam(camera,dt)})}
  updateWorld(dt);modules(dt);Gfx.sky.position.copy(camera.position);Props.cull(camera);
 
@@ -488,7 +574,7 @@ function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos
  P.rag={t:0,min:minT,cd:.2,y0:P.yaw,q:null};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;cancelUse(true);P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
  RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));RM.body.color.set(S.col);RM.limb.color.set(S.col).multiplyScalar(.82);RM.hand.color.set(S.col).lerp(new THREE.Color(0xffffff),.18);RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
-function getUp(){if(P.down)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();msg('Back on your feet',1.5)}
+function getUp(){if(P.down)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
 // first-person ragdoll camera: welded to the bean's head, so it tumbles, rolls and slams with the body. Mouse still looks around (clamped) on top.
 const _cu=V(),_cr=V(),_cf=V(),_cm=new THREE.Matrix4(),_cq=new THREE.Quaternion(),_cl=new THREE.Quaternion(),_ce=new THREE.Euler();
 function ragCam(dt){const R=P.rag;_cu.copy(rp[0]).sub(rp[2]).normalize();_cr.copy(rp[4]).sub(rp[3]);_cr.addScaledVector(_cu,-_cr.dot(_cu));if(_cr.lengthSq()<1e-6)_cr.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));_cr.normalize();_cf.crossVectors(_cu,_cr);

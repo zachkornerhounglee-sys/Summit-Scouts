@@ -1,0 +1,36 @@
+// Early browser API baseline for the runtime integrity monitor. This is a tamper signal, not a secret.
+(function(){
+  var refs={random:Math.random,dateNow:Date.now,perfNow:performance.now,raf:window.requestAnimationFrame};
+  var check=function(){return Math.random===refs.random&&Date.now===refs.dateNow&&performance.now===refs.perfNow&&window.requestAnimationFrame===refs.raf};
+  try{Object.defineProperty(window,'__ssNativeCheck',{value:check,writable:false,configurable:false,enumerable:false})}catch(e){}
+})();
+// ---- inline loader: starts downloading every game file at once (in parallel) the moment the page opens, drives the loading bar,
+// then runs the scripts in order. Works from file:// too (no preloading there; the bar then follows each script as it runs).
+(function(){
+ var cur=0,els={},t0=Date.now();window.__bootCap=0;
+ function $(i){return els[i]||(els[i]=document.getElementById(i))}
+ function draw(){var w=Math.round(cur*100)+'%',a=$('lbar'),b=document.querySelector('#loading .bar i'),p=$('lpct');
+  if(a&&a.firstElementChild)a.firstElementChild.style.width=w;if(b)b.style.width=w;if(p)p.textContent=w}
+ window.__bootSet=function(p,t,reset){p=Math.max(0,Math.min(1,p));if(reset||p>cur)cur=p;draw();if(t){var s=$('lstage');if(s)s.textContent=t}};
+ // between real events the bar creeps toward the next milestone so a long download never looks frozen
+ var iv=setInterval(function(){if(!document.getElementById('boot')&&document.readyState!=='loading'){clearInterval(iv);return}
+  if(window.__bootCap>cur+.01){cur+=(window.__bootCap-cur)*.04}draw();
+  if(Date.now()-t0>25000){var s=$('lslow');if(s)s.style.opacity=1}},300);
+ document.addEventListener('DOMContentLoaded',draw);
+ var CDN='https://cdn.jsdelivr.net/npm/';
+ var L=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/intro.js',2],['src/main.js',3],['src/mobile.js',1]];
+ var total=0,got=0,settled=0,started=false,failed=[],wd,i;for(i=0;i<L.length;i++)total+=L[i][1];
+ var canPre=location.protocol!=='file:'&&(function(){try{return document.createElement('link').relList.supports('preload')}catch(e){return false}})();
+ function arm(){clearTimeout(wd);wd=setTimeout(go,12000)}
+ function go(){if(started)return;started=true;clearTimeout(wd);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run()}
+ function run(){var k=0,gx=0;window.__bootCap=.45;window.__bootSet(canPre?.34:.04,'Starting the engine…');
+  L.forEach(function(x){var s=document.createElement('script');s.src=x[0];s.async=false;
+   s.onload=s.onerror=function(ev){if(ev&&ev.type==='error')failed.push(x[0]);k++;gx+=x[1];window.__bootSet(canPre?.34+.11*k/L.length:.04+.41*gx/total);if(k===L.length)done()};
+   document.body.appendChild(s)})}
+ function done(){if(!failed.length)return;var m='Could not load: '+failed.join(', ')+'. Check that these files exist in the src folder and reload.';
+  if(typeof banner==='function')banner(m);else{var d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;background:#b3261e;color:#fff;padding:12px 16px;font:600 14px sans-serif';d.textContent=m;document.body.appendChild(d)}}
+ window.__bootSet(.02,'Downloading game files…');
+ if(canPre){window.__bootCap=.33;L.forEach(function(x){var l=document.createElement('link');l.rel='preload';l.as='script';l.href=x[0];
+   l.onload=l.onerror=function(){got+=x[1];settled++;arm();window.__bootSet(.02+.32*got/total,'Downloading game files…');if(settled===L.length)go()};document.head.appendChild(l)});arm()}
+ else{window.__bootCap=.04;go()}
+})();

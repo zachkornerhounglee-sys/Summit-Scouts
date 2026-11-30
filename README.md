@@ -4,7 +4,7 @@ Co-op climbing game (Three.js) with **six different mountain expeditions**. No b
 
 ## Put it on GitHub Pages (free hosting)
 1. On github.com click **New repository**, name it (e.g. `summit-scouts`), set it **Public**, and create it.
-2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (21 files including the new `mobile.js`; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
+2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (22 files, including `boot.js` and `mobile.js`; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
 3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and **Save**.
 4. After about a minute your game is live at `https://YOUR-USERNAME.github.io/summit-scouts/`. Share that link; friends can use it for multiplayer.
 
@@ -13,6 +13,11 @@ Notes: building a mountain takes a few seconds (a loading screen shows). `src/mo
 ## Play
 - Double-click `index.html` (works from a folder), or use the GitHub Pages link above.
 - Needs internet to load three.js from the jsDelivr CDN. If something breaks, a red bar at the top shows the error; click the **✕** on its right to hide it (while playing with the mouse captured, press Esc first). The same message won't pop back up once hidden, but a different error will.
+
+## Single-player anti-cheat
+The offline game now includes layered client-side integrity checks: a Content Security Policy that restricts page scripts to the game files and jsDelivr, detection of injected script elements and replaced browser/game functions, movement and world-bound checks, resource-rate checks, and inventory/timer validation. Impossible changes are corrected where possible; repeated or high-confidence tampering marks the current expedition as unrecorded, so it cannot award summit progression or badges. These checks are intentionally disabled while a multiplayer room is open.
+
+**Limit:** this is a deterrent, not unbreakable DRM. In an offline browser game the player controls the browser and downloaded JavaScript. A determined person using DevTools, a modified browser, or an extension that runs directly in the page's main JavaScript world can still bypass client-side checks. A server-authoritative design would be required to verify results against a hostile player.
 
 ## Mobile (phones and tablets)
 Touch controls switch on automatically on touch devices (Settings > Game > Touch controls: Auto / Always on / Off). First launch on a phone starts on light graphics (Low quality, fewer particles); raise it under Settings > Graphics if your phone copes. Landscape is best; the game asks for fullscreen and landscape when you press Play. On iPhone, use Share > Add to Home Screen for a true fullscreen app.
