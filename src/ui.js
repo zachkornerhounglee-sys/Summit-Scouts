@@ -1,11 +1,11 @@
 // Menu + settings + multiplayer pairing UI. Loaded BEFORE main.js so menus work even if the 3D world fails.
 const $=id=>document.getElementById(id);
-const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:1,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a'};
+const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:1,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a'};
 // ---- rebindable keys (stored as KeyboardEvent.code). main.js reads S.keys live, so rebinding takes effect immediately.
 const ACTIONS=[['grab','Grab, both hands (hold)','Mouse0'],['grab2','Grab, alt (hold)','Mouse2'],['fwd','Forward / climb up','KeyW'],['back','Back / climb down','KeyS'],['left','Left','KeyA'],['right','Right','KeyD'],['run','Run','ShiftLeft'],['jump','Jump / lunge / get up','Space'],
  ['pickup','Pick up item','KeyE'],['limp','Go limp (ragdoll)','KeyC'],['zoom','Binocular zoom (hold)','KeyZ'],['drop','Drop: hold + slot key','KeyQ'],['swap','Swap hands/pack: hold + slot key','KeyR'],
  ...[1,2,3,4,5,6,7].map(n=>['s'+n,n<4?'Hand slot '+n:'Backpack slot '+(n-3),'Digit'+n]),
- ['emote','Emote wheel (hold)','KeyG'],['ping','Ping / mark a route','KeyX'],['rope','Tie in / untie rope','KeyF'],['help','Give a teammate a hand','KeyT'],['map','Expedition map','KeyM'],['photo','Group photo (near summit)','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY']];
+ ['emote','Emote wheel (hold)','KeyG'],['ping','Ping / mark a route','KeyX'],['rope','Tie in / untie rope','KeyF'],['help','Give a teammate a hand','KeyT'],['map','Expedition map','KeyM'],['photo','Group photo (near summit)','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY'],['claw','Fire rescue claw (needs the item)','KeyH']];
 const DEFAULT_KEYS=Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]]));
 const keyName=c=>/^Mouse\d/.test(c)?({Mouse0:'Left Click',Mouse1:'Middle Click',Mouse2:'Right Click',Mouse3:'Back Button',Mouse4:'Forward Button'}[c]||'Mouse '+(+c.slice(5)+1)):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',Tab:'Tab',Backquote:'`',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Enter',CapsLock:'Caps'}[c])||(/^Key/.test(c)?c.slice(3):/^Digit/.test(c)?c.slice(5):/^Numpad/.test(c)?'Num '+c.slice(6):c);
 // ---- touch devices: detected once; S.touchUI (auto | on | off) can override it. First launch on a phone starts on light graphics.
@@ -100,19 +100,28 @@ Net.onstatus=t=>{if(Net.role==='host'){$('hst').textContent=t}else{$('jst').text
 $('name').value=S.name;$('col').value=S.col;$('hat').value=S.hat;
 // ---- key rebinding page
 let listening=null;
+// Controls are shown in labelled groups (two columns on wide screens). Anything not listed here lands in "Other".
+const KEY_GROUPS=[['Movement',['fwd','back','left','right','run','jump']],['Grabbing & climbing',['grab','grab2','limp','pickup','zoom']],
+ ['Items',['s1','s2','s3','s4','s5','s6','s7','drop','swap','give','lamp','claw']],['Team',['emote','ping','rope','help','voice','map','photo']]];
 function buildKeys(){
  const box=$('kbl');box.innerHTML='';
- for(const [id,label] of ACTIONS){
-  const r=document.createElement('div');r.className='kr';
-  const t=document.createElement('span');t.textContent=label;
-  const b=document.createElement('button');b.className='kb';b.type='button';b.textContent=keyName(S.keys[id]);
-  b.setAttribute('aria-label','Rebind '+label);b.onclick=()=>listen(id);
-  r.append(t,b);box.appendChild(r);
+ const byId=Object.fromEntries(ACTIONS.map(a=>[a[0],a])),used=new Set(),groups=KEY_GROUPS.map(g=>[g[0],g[1].filter(i=>byId[i])]);
+ groups.forEach(g=>g[1].forEach(i=>used.add(i)));
+ const rest=ACTIONS.map(a=>a[0]).filter(i=>!used.has(i));if(rest.length)groups.push(['Other',rest]);
+ for(const [gname,ids] of groups){
+  const h=document.createElement('div');h.className='kg';h.textContent=gname;box.appendChild(h);
+  for(const id of ids){
+   const label=byId[id][1],r=document.createElement('div');r.className='kr';
+   const t=document.createElement('span');t.textContent=label;
+   const b=document.createElement('button');b.className='kb';b.type='button';b.dataset.id=id;b.textContent=keyName(S.keys[id]);
+   b.setAttribute('aria-label','Rebind '+label);b.onclick=()=>listen(id);
+   r.append(t,b);box.appendChild(r);
+  }
  }
 }
 function listen(id){
  listening={id};buildKeys();
- const i=ACTIONS.findIndex(a=>a[0]===id),b=$('kbl').querySelectorAll('button')[i];
+ const b=$('kbl').querySelector('button[data-id="'+id+'"]');
  if(b){b.textContent='Press a key…';b.classList.add('wait')}
 }
 function bindCode(code){
@@ -248,3 +257,8 @@ Game.loaded=()=>{if(Game.bootDone)return;Game.bootDone=true;const l=$('boot');Ga
 Game.failBoot=t=>{const l=$('boot');if(!l||Game.bootDone||l._failing)return;l._failing=1;const st=$('lstage');if(st)st.textContent='Something went wrong. The menu will open in a moment.';setTimeout(()=>{if(!Game.bootDone){Game.bootDone=true;l.classList.add('done');setTimeout(()=>l.remove(),900)}},2500)};
 {const TP=TouchUI.on()?TIPS_T:TIPS;let i=Math.floor(Math.random()*TP.length);$('ltip').textContent='Tip: '+TP[i];const iv=setInterval(()=>{if(!$('boot')||$('boot').classList.contains('done'))return clearInterval(iv);i=(i+1)%TP.length;$('ltip').textContent='Tip: '+TP[i]},3500)}
 $('introb').onclick=async()=>{if(!Game.ready){banner('The world is still loading');return}await playIntroWithoutMenu()};
+
+// ---- 3D menu: tilt the whole menu scene toward the mouse (CSS reads --mx/--my on #menu; see "3D MENU" in index.html)
+{const m=$('menu');if(m&&!TouchUI.on()&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let raf=0,tx=0,ty=0;
+ addEventListener('pointermove',e=>{if(e.pointerType==='touch'||m.classList.contains('hide'))return;tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;
+  if(!raf)raf=requestAnimationFrame(()=>{raf=0;m.style.setProperty('--mx',tx.toFixed(3));m.style.setProperty('--my',ty.toFixed(3))})},{passive:true})}}

@@ -19,8 +19,8 @@ const Mode={kind:Store.get('mode','classic'),get daily(){return this.kind==='dai
 const DIFF=[
  {id:'easy',n:'Day Hike',stars:1,hunger:.6,stam:.8,dmg:.6,cold:.5,wx:.4,desc:'Gentle weather, slow hunger, forgiving falls.'},
  {id:'normal',n:'Expedition',stars:2,hunger:1,stam:1,dmg:1,cold:1,wx:1,desc:'The intended experience.'},
- {id:'hard',n:'Storm Season',stars:3,hunger:1.2,stam:1.2,dmg:1.3,cold:1.4,wx:1.8,desc:'Frequent storms, thinner stamina, harder landings.'},
- {id:'expert',n:'No Mercy',stars:4,hunger:1.5,stam:1.45,dmg:1.7,cold:1.8,wx:2.6,desc:'Near-constant bad weather and brutal falls.'}];
+ {id:'hard',n:'Storm Season',stars:3,hunger:1.2,stam:1.2,dmg:1.3,cold:1.4,wx:1.8,dive:true,desc:'Frequent storms, thinner stamina, harder landings. Starts with a skydive.'},
+ {id:'expert',n:'No Mercy',stars:4,hunger:1.5,stam:1.45,dmg:1.7,cold:1.8,wx:2.6,dive:true,desc:'Near-constant bad weather and brutal falls. Starts with a faster skydive.'}];
 const dailyVariant=id=>hash32('v'+Cal.day()+'|'+id)%9000+1;
 const Mod={d:DIFF[Store.get('diff',1)]||DIFF[1],set(i){this.d=DIFF[i];Store.set('diff',i)}};
 // Zone: which ambience family (shore | jungle | desert | alpine | caldera) is at height y on the CURRENT level. Levels change biomes, so audio, wildlife,

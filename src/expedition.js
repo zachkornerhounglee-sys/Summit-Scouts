@@ -187,6 +187,7 @@ X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not rec
  // ---------- per frame ----------
  let tH=0,tMap=0;
  X.update=dt=>{const P=Ctx.P,r=R();if(!el.hud&&document.body)ui();if(!el.hud)return;const on=P.on&&!!r;for(const k of ['hud','mini','head','alt'])el[k].classList.toggle('hide',!on||!!X.cine||!!X.photoState);if(!r){return}
+  if(typeof Skydive!=='undefined'&&Skydive.active){r.start+=dt*1000;return}   // the skydive is a prologue: no clock, no altitude records
   if(P.on&&!r.done&&!X.cine){r.t=Date.now()-r.start;{const y=P.p.y;if(r.lastY!==null&&y>r.lastY&&(P.hand[0]||P.hand[1])){const up=y-r.lastY;r.ascent+=up;X.stats.ascent+=up}r.lastY=y}
    r.maxAlt=Math.max(r.maxAlt,P.p.y);r.maxLoad=Math.max(r.maxLoad,P.W||0);if(P.hp<10)r.lowHp=true;else if(r.lowHp&&P.hp>=10){r.lowHp=false;award('survivor')}
    if(typeof Weather!=='undefined'){if(Weather.state==='storm'&&P.p.y>60){r.stormT+=dt;if(r.stormT>120)award('storm')}if(['snow','fog'].includes(Weather.state))r.badWx+=dt}

@@ -280,6 +280,13 @@ function buildWorld(L,variant=0){
  MESH=buildMesh(L);
  return{level:L,variant:VARIANT,hash:WORLD_HASH,peak:PEAK};
 }
+// WALK_NY: surfaces whose upward normal is at least this are standable (main.js grounding uses the same number), so the paint matches the gameplay:
+// green/grassy colours only survive on standable ground, anything steeper is repainted rock-brown.
+const WALK_NY=.5;
+function unstandable(c,ny){const r=c[0],g=c[1],b=c[2],grn=g-Math.max(r,b*.9);if(grn<=.012)return c;
+ const t=Math.min(1,Math.max(0,(ny-(WALK_NY-.04))/.08)),w=(1-t*t*(3-2*t))*Math.min(1,grn*40);if(w<=0)return c;
+ const lum=.3*r+.59*g+.11*b,k=Math.min(1.25,Math.max(.7,lum/.42)),br=[.47*k,.35*k,.23*k];
+ return[r+(br[0]-r)*w,g+(br[1]-g)*w,b+(br[2]-b)*w]}
 const DEFPAL={rock:[.5,.48,.46],top:[.5,.6,.35]};
 function buildMesh(L){const CX=NX-1,CZ=NZ-1,CY=NY-1,cell=new Int32Array(CX*CZ*CY).fill(-1),pos=[],idx=[],v=new Float32Array(8),
  co=[0,1,2,3,4,5,6,7].map(k=>[k&1,(k>>2)&1,(k>>1)&1]),ed=[[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]];
@@ -295,7 +302,7 @@ function buildMesh(L){const CX=NX-1,CZ=NZ-1,CY=NY-1,cell=new Int32Array(CX*CZ*CY
   if(iz<CZ&&ix>0&&ix<CX&&iy>0&&iy<CY&&s0!==(F[i+NX]<0))quad(cid(ix-1,iy-1,iz),cid(ix,iy-1,iz),cid(ix,iy,iz),cid(ix-1,iy,iz),s0)}
  const P=new Float32Array(pos),C=new Float32Array(pos.length),G=new Float32Array(pos.length/3),out={g:0};
  for(let k=0;k<P.length;k+=3){const x=P[k],y=P[k+1],z=P[k+2],g=grad(x,y,z),ny=g[1],nz=vn(x*.13,y*.13,z*.13);out.g=0;
-  const c=L.paint(x,y,z,ny,nz,biomeIdx(y),out,g),j=(nz-.5)*.14+(vn(x*.8,y*.8,z*.8)-.5)*.06;
+  const c=unstandable(L.paint(x,y,z,ny,nz,biomeIdx(y),out,g),ny),j=(nz-.5)*.14+(vn(x*.8,y*.8,z*.8)-.5)*.06;
   C[k]=Math.min(1,Math.max(0,c[0]+j));C[k+1]=Math.min(1,Math.max(0,c[1]+j));C[k+2]=Math.min(1,Math.max(0,c[2]+j));G[k/3]=out.g}
  return{pos:P,col:C,glow:G,idx:new Uint32Array(idx)}}
 // WORLDGEN>>

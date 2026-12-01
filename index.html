@@ -38,9 +38,10 @@ input,select,textarea{font:inherit;font-weight:700;width:100%;padding:8px 10px;b
 input[type=color]{padding:2px;height:40px}
 .big{display:block;width:100%;text-align:center;font-size:56px;letter-spacing:.25em;font-weight:900;padding:4px 4px 4px .25em;margin:4px 0 10px;background:#fffaf0;border:3px solid var(--edge);border-radius:12px;user-select:all}input.big{font-size:48px}input[type=range]{padding:0;border:0;background:none}
 label{display:block;font-size:13px}
-.kr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:1px 0}.kr span{font-size:13px}
-.card button.kb{width:112px;margin:3px 0;padding:6px 8px;font-size:14px;flex:none}.card button.kb.wait{filter:brightness(1.3)}
-#kbl{max-height:44vh;overflow:auto;padding-right:6px;margin-bottom:8px}textarea{resize:none;font:11px monospace;word-break:break-all}
+.kg{grid-column:1/-1;margin:16px 0 4px;padding:0 0 5px;border-bottom:3px solid var(--edge);font-size:13px;font-weight:900;letter-spacing:.16em;text-transform:uppercase}.kg:first-child{margin-top:2px}
+.kr{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0;padding:6px 4px;min-height:44px;border-bottom:1px dashed #0003}.kr:hover{background:#0000000a}.kr span{font-size:15px;font-weight:700;line-height:1.25;min-width:0}
+.card button.kb{width:auto;min-width:104px;max-width:150px;margin:0;padding:7px 12px;font-size:14px;letter-spacing:.02em;white-space:nowrap;border-radius:8px;flex:none;text-align:center}.card button.kb.wait{filter:brightness(1.3);animation:kbp .8s ease-in-out infinite alternate}@keyframes kbp{to{filter:brightness(.9)}}
+#kbl{max-height:58vh;overflow:auto;padding:0 10px 0 0;margin:8px 0 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));column-gap:30px;align-content:start}textarea{resize:none;font:11px monospace;word-break:break-all}
 
 /* yellow sticky note (bottom right of the menu) */
 #note{position:fixed;right:4vw;bottom:5vh;width:min(300px,40vw);padding:14px 16px;background:var(--note);border:4px solid #8a6a14;border-radius:14px;box-shadow:4px 4px 0 #0004;font-size:14px;line-height:1.35;transform:rotate(1.2deg)}
@@ -155,6 +156,50 @@ input,select,textarea{font-size:16px}  /* 16px stops iOS zooming the page when a
 @media(max-width:900px),(max-height:520px){#note{display:none}}
 @media(max-width:560px){#menu{padding:0 4vw}.wrap{width:100%}.card{padding:16px 14px}.card h1{font-size:26px}.xgrid{grid-template-columns:1fr}.big{font-size:44px}input.big{font-size:40px}.photos img{width:44%}#home button{font-size:18px}.row label{font-size:12px}}
 @media(max-height:520px){.logo{font-size:clamp(34px,13vh,60px)}.tag{margin:6px 0 10px}.wrap{padding:10px 0}button{margin:6px 0;padding:10px 18px 10px 16px;font-size:17px}#home button.alt{font-size:15px}.card{padding:12px 16px}.card h1{font-size:24px;margin:0}.card p{margin:4px 0 8px}#kbl{max-height:30vh}.lvgrid{grid-template-columns:1fr}#lvlist{max-height:24vh}#lvdet canvas{display:none}.xc{padding:8px 10px}}
+
+/* ================= 3D MENU =================
+   The whole menu sits in a perspective scene that tilts toward the mouse (--mx/--my are set in ui.js).
+   Signpost buttons are thick wooden planks (face + extruded side), cards are chunky slabs, controls press down like real buttons. */
+.wrap{transform-style:preserve-3d;transform-origin:30% 50%;transform:perspective(1500px) rotateY(calc(var(--mx,0)*6deg)) rotateX(calc(var(--my,0)*-4deg));transition:transform .4s cubic-bezier(.2,.8,.2,1)}
+#menu.pause-mode .wrap{transform-origin:50% 50%}
+#home{transform-style:preserve-3d}
+#home::before{transform:translateZ(-14px);background:linear-gradient(90deg,#3d2713,#7a5230 35%,#8c6038 50%,#4d321b);box-shadow:4px 0 0 #2e1a0a,10px 12px 18px #0007,inset 0 3px 0 #ffffff30}
+.logo{color:#fff4d4;transform-origin:left;transform:translateZ(70px) rotate(-2deg) rotateY(-10deg);
+ text-shadow:0 1px 0 #e0c27a,0 2px 0 #c9a04c,0 3px 0 #ad7d30,0 4px 0 #8f6023,0 5px 0 #744a18,0 6px 0 #5b3b20,0 7px 0 #47300f,0 8px 0 #36230b,0 20px 26px #000b,0 0 40px #ffb85a33;
+ animation:logoin 1s cubic-bezier(.2,1.4,.4,1) both,logofloat 6s ease-in-out 1s infinite}
+@keyframes logofloat{0%,100%{transform:translateZ(70px) translateY(0) rotate(-2deg) rotateY(-10deg)}50%{transform:translateZ(86px) translateY(-7px) rotate(-1.4deg) rotateY(-6deg)}}
+.tag{transform:translateZ(30px)}
+
+/* signpost planks: no clip-path on the button itself, so the dark "thickness" layer can show below the face */
+#home button{clip-path:none;background:transparent;border-radius:0;filter:drop-shadow(0 12px 8px #0006);transform-origin:0 50%;transform:rotateY(11deg);
+ transition:transform .22s cubic-bezier(.2,.9,.3,1.3)}
+#home button::before{inset:0;border-radius:0;clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%);
+ background:linear-gradient(#ffffff45,#ffffff00 45%,#00000026),repeating-linear-gradient(100deg,#0000 0 38px,#0000000f 38px 40px),linear-gradient(var(--wood),var(--wood2));
+ box-shadow:inset 0 0 0 3px var(--edge),inset 0 5px 0 #ffffff55,inset 0 -6px 0 #0000002b}
+#home button::after{content:"";position:absolute;inset:0;z-index:-2;transform:translateY(9px);clip-path:polygon(0 0,calc(100% - 26px) 0,100% 50%,calc(100% - 26px) 100%,0 100%);background:linear-gradient(#6b4423,#33200d);transition:transform .12s}
+@media(hover:hover){#home button:hover{transform:translateX(12px) translateZ(34px) rotateY(-3deg)}#home button:hover::before{filter:brightness(1.14)}}
+#home button:active{transform:translateX(12px) translateZ(16px) translateY(6px) rotateY(0)}#home button:active::after{transform:translateY(3px)}
+
+/* sub-menu cards: thick slabs */
+.card{border-top-color:#8f6338;box-shadow:0 2px 0 #7a5230,0 4px 0 #6b4423,0 6px 0 #5b3b20,0 8px 0 #4a2f14,0 10px 0 #3a230e,0 26px 38px #000a,inset 0 3px 0 #ffffffb0,inset 0 -4px 0 #0000001a}
+input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input[type=range],input[type=checkbox]{box-shadow:none}
+.big{box-shadow:inset 0 4px 0 #00000026,0 2px 0 #ffffffb0}
+
+/* pushable buttons inside cards */
+.card button{filter:none;box-shadow:0 5px 0 #3a230e,0 10px 12px #0005;transition:transform .1s,box-shadow .1s}
+.card button::before{box-shadow:inset 0 3px 0 #ffffff55,inset 0 -4px 0 #0000002b}
+@media(hover:hover){.card button:hover:not(:disabled){transform:translateY(-2px);box-shadow:0 7px 0 #3a230e,0 15px 16px #0005}}
+.card button:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 #3a230e,0 3px 5px #0005}
+.card button.kb{box-shadow:0 3px 0 #3a230e,0 6px 8px #0004}.card button.kb:active:not(:disabled){box-shadow:0 0 0 #3a230e}
+.tabs button{box-shadow:0 3px 0 #3a230e}.tabs button.on{transform:translateY(2px);box-shadow:0 1px 0 #3a230e}
+
+/* raised tiles */
+.lvc,.xc{box-shadow:0 4px 0 #0000003d,0 8px 10px #0002}
+.lvc:hover,.xc:hover{transform:translateY(-3px);box-shadow:0 7px 0 #0000003d,0 14px 14px #0003}
+.lvc.on{box-shadow:0 1px 0 #b8741a,0 3px 0 #8a5a1a,0 6px 0 #0004}.xc.sel{box-shadow:0 0 0 3px #f7d95e,0 5px 0 #b8741a}
+#note{transform:rotate(1.2deg) perspective(700px) rotateX(5deg);box-shadow:0 2px 0 #c9a82a,0 4px 0 #8a6a14,0 16px 22px #0007}
+@media(hover:none),(max-width:560px){.wrap{transform:none}}
+@media(prefers-reduced-motion:reduce){.wrap{transform:none!important}.logo{animation:logoin 1s both}}
 </style>
 <script src="src/boot.js"></script>
 </head><body>
@@ -189,7 +234,7 @@ input,select,textarea{font-size:16px}  /* 16px stops iOS zooming the page when a
    <div class="row touchrow"><label>Touch button size</label><input data-s="tsize" type="range" min="0.8" max="1.4" step="0.05"></div>
    <div class="row touchrow"><label>Left-handed layout</label><input data-s="lefty" type="checkbox"></div>
    <div class="row"><label>Head bob &amp; breathing</label><input data-s="bob" type="range" min="0" max="1.5" step="0.1"></div><div class="row"><label>Camera shake</label><input data-s="shake" type="range" min="0" max="1.5" step="0.1"></div>
-   <div class="row"><label>Speed field-of-view effect</label><input data-s="fovfx" type="checkbox"></div><div class="row"><label>Play the lore intro on a new run</label><input data-s="intro" type="checkbox"></div><div class="row"><label>Intro cinematic</label><button id="introb" class="alt" style="width:auto;margin:0">Watch it</button></div><div class="row"><label>Summit celebration (results, photo, badge)</label><input data-s="summitEvent" type="checkbox"></div><div class="row"><label>Summit cinematic (when celebrating)</label><input data-s="cine" type="checkbox"></div><div class="row"><label>Show FPS</label><input data-s="fps" type="checkbox"></div>
+   <div class="row"><label>Speed field-of-view effect</label><input data-s="fovfx" type="checkbox"></div><div class="row"><label>Play the lore intro on a new run</label><input data-s="intro" type="checkbox"></div><div class="row"><label>Intro cinematic</label><button id="introb" class="alt" style="width:auto;margin:0">Watch it</button></div><div class="row"><label>Summit celebration (results, photo, badge)</label><input data-s="summitEvent" type="checkbox"></div><div class="row"><label>Summit cinematic (when celebrating)</label><input data-s="cine" type="checkbox"></div><div class="row"><label>Show FPS</label><input data-s="fps" type="checkbox"></div><div class="row"><label>Sprint: press to toggle (instead of hold)</label><input data-s="runToggle" type="checkbox"></div><div class="row"><label>Warnings (fall vignette, low health / stamina)</label><input data-s="warn" type="checkbox"></div>
    <div class="row"><label>Voice chat</label><select data-s="voiceMode"><option value="off">Off</option><option value="ptt">Push to talk</option><option value="open">Open mic</option></select></div></div>
   <div class="tabp" id="tv"><div class="row"><label>Quality preset</label><select data-s="gfx"><option>low</option><option>medium</option><option>high</option></select></div>
    <div class="row"><label>Particles (rain, snow, leaves, dust)</label><select data-s="fx" data-n="1"><option value="0">Off</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select></div>

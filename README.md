@@ -4,7 +4,7 @@ Co-op climbing game (Three.js) with **six different mountain expeditions**. No b
 
 ## Put it on GitHub Pages (free hosting)
 1. On github.com click **New repository**, name it (e.g. `summit-scouts`), set it **Public**, and create it.
-2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (22 files, including `boot.js` and `mobile.js`; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
+2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (23 files, including `boot.js`, `mobile.js` and `skydive.js`; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
 3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and **Save**.
 4. After about a minute your game is live at `https://YOUR-USERNAME.github.io/summit-scouts/`. Share that link; friends can use it for multiplayer.
 
@@ -13,6 +13,12 @@ Notes: building a mountain takes a few seconds (a loading screen shows). `src/mo
 ## Play
 - Double-click `index.html` (works from a folder), or use the GitHub Pages link above.
 - Needs internet to load three.js from the jsDelivr CDN. If something breaks, a red bar at the top shows the error; click the **✕** on its right to hide it (while playing with the mouse captured, press Esc first). The same message won't pop back up once hidden, but a different error will.
+
+## Suitcases (the only loot)
+Items no longer lie around the island. All supplies come from **suitcases**: walk up and press the pick-up key to pop one open, and its contents spill out beside it. Suitcases are scattered on every tier, in caves, at camps and at abandoned camps. A few are always waiting near the landing zone with bandages, a medkit and food for a rough arrival. The old crate model and Crate item were removed.
+
+## Skydive (Storm Season and No Mercy)
+On the two hardest difficulties a new expedition starts with a skydive (single player only). You begin inside the cargo plane; when the light turns green, jump (or wait for the automatic jump). Free-fall toward the island, steer with WASD toward the blue landing-zone beacon, and dodge **debris, bird flocks and storm cells**. Hold the run key to dive faster and the jump key to flare. A chute opens near the ground. Each hit costs health (shown as hearts: 5 hearts = 100 health, bigger hits on No Mercy) but the dive itself can never kill you. Heal afterwards with bandages and medkits from suitcases. The expedition clock and altitude records are paused during the dive. To turn the skydive off, run `localStorage.ss_dive='false'` in the browser console (or play on an easier difficulty).
 
 ## Single-player anti-cheat
 The offline game now includes layered client-side integrity checks: a Content Security Policy that restricts page scripts to the game files and jsDelivr, detection of injected script elements and replaced browser/game functions, movement and world-bound checks, resource-rate checks, and inventory/timer validation. Impossible changes are corrected where possible; repeated or high-confidence tampering marks the current expedition as unrecorded, so it cannot award summit progression or badges. These checks are intentionally disabled while a multiplayer room is open.
@@ -145,3 +151,13 @@ These live in their own files and only use the terrain's public API (`sdf`, `gra
 
 ## Status bar
 One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show as striped segments that eat into your maximum stamina from the right. Eat food and cocoa, use medkits, and avoid being cold or hurt to keep the bar long.
+
+## Latest changes
+- **Skydive:** you always splash down at sea (a leash keeps you over the water), then a swim cutscene takes you to the landing zone (Space/Enter skips). If the splash looks above or below the water, set `Skydive.WATER_Y` in `src/skydive.js`.
+- **Intro cutscene:** burning plane fly-over and crash, curved camera paths, thunder shake, typewriter captions, embers, grain, progress line.
+- **Terrain colour:** green only where you can stand (`WALK_NY` in `src/terrain.js`, shared with `src/main.js`); steeper ground is brown.
+- **Climbing:** easier mantle (12 stamina, ledges up to 1.6 m), step-up assist for small lips, unstick from rock, faster one-handed climbing, shorter regrab lockouts, keys reset on alt-tab.
+- **Falls hurt more:** damage starts at 10 m/s and scales x6.5; red vignette and hints while falling fast; low health / stamina hints (settings: Warnings). New setting: sprint toggle.
+- **Rescue claw** (new item, found in suitcases): aim and press **H**. Rock: reel to it (land standing on flat ground, latch on steep rock). Teammate: reel to them, or haul them in if they are stuck (ragdolled, hanging, down). 5 s recharge, 8 stamina. Touch menu has a Claw button.
+- **Menus:** grouped, two-column controls list; 3D menu (mouse tilt, wooden plank buttons, slab cards).
+- Missing from this zip because they were never uploaded: `src/audio.js`, `src/anim.js` (keep your originals). The duplicate `scenery_1.js` / `social_1.js` uploads were left out.

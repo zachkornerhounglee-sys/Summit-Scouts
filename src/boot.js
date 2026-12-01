@@ -18,7 +18,7 @@
   if(Date.now()-t0>25000){var s=$('lslow');if(s)s.style.opacity=1}},300);
  document.addEventListener('DOMContentLoaded',draw);
  var CDN='https://cdn.jsdelivr.net/npm/';
- var L=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/intro.js',2],['src/main.js',3],['src/mobile.js',1]];
+ var L=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/intro.js',2],['src/main.js',3],['src/skydive.js',1],['src/mobile.js',1]];
  var total=0,got=0,settled=0,started=false,failed=[],wd,i;for(i=0;i<L.length;i++)total+=L[i][1];
  var canPre=location.protocol!=='file:'&&(function(){try{return document.createElement('link').relList.supports('preload')}catch(e){return false}})();
  function arm(){clearTimeout(wd);wd=setTimeout(go,12000)}

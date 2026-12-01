@@ -90,6 +90,7 @@ const Social=(()=>{
    case 'roster':V2.roster=m.list;if(X.voiceOn)callAll();break;
    case 'summit':Evt.emit('peerSummit',m);break;
    case 'photo':Evt.emit('photo',m);break;
+   case 'claw':if(typeof Claw!=='undefined')Claw.recv(m);break;
    default:if(typeof Gear!=='undefined')Gear.recv(m)
   }};
  // ---------- per frame ----------

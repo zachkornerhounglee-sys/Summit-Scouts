@@ -57,28 +57,38 @@ Gfx.mark(o);worldGroup.add(o);
 return o}
 // ---- hiker rig (other players): skinned model, tinted per player, backpack on the chest bone
 function makeHiker(col,hat){
- // BEAN rig: procedural jelly-bean body using the same bone names the old GLB hiker had, so Anim.drive / Anim.dress / IK keep working.
- // Model space: +Z forward, +X = the character's left, +Y up. Bind pose is all-identity rotations; limbs hang straight down.
- const C=new THREE.Color(col),W3=new THREE.Color(0xffffff),mk=(c,r=.55)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0});
- const mBody=mk(C.clone()),mLimb=mk(C.clone().multiplyScalar(.82)),mHand=mk(C.clone().lerp(W3,.18)),mShoe=mk(0x3a2a20,.8),mWhite=mk(0xffffff,.3),mBlack=mk(0x101010,.4);
+ // HUMANOID low-poly rig (replaces the old jelly-bean). Same bone names the old GLB hiker had, so Anim.drive / Anim.dress / IK keep working.
+ // Model space: +Z forward, +X = the character's left, +Y up. Bind pose is all-identity rotations: arms and legs hang straight down, palms face the body.
+ // Hands are blocky low-poly, 4 digits each (3 fingers + thumb). Finger bones are named index/middle/ring_01|02_L|R and thumb_01|02_L|R; Anim curls them when gripping.
+ const C=new THREE.Color(col),W3=new THREE.Color(0xffffff),mk=(c,r=.75)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,flatShading:true});
+ const mJacket=mk(C.clone()),mSleeve=mk(C.clone().multiplyScalar(.82)),mPants=mk(0x39414d),mBoot=mk(0x3a2a20,.9),mGlove=mk(0x4a3426,.8),mSkin=mk(0xe8b98f,.85),mBlack=mk(0x101010,.5);
+ const HIPY=.94,FINGERS=[['index',.03,.040,.035],['middle',0,.044,.038],['ring',-.03,.038,.032]];   // [name, z offset on the palm, segment-1 length, segment-2 length]
  const root=new THREE.Group(),N={};
  const bone=(n,par,x,y,z)=>{const b=new THREE.Bone();b.name=n;b.position.set(x,y,z);par.add(b);N[n]=b;return b};
- const hips=bone('hips',root,0,.5,0),spine=bone('spine',hips,0,.25,0),chest=bone('chest',spine,0,.3,0),neck=bone('neck',chest,0,.25,0),head=bone('head',neck,0,.06,0);
- head.scale.setScalar(1.7);   // hats/goggles/scarf were authored for a small human head: scale them up for the bean
- const UP=new THREE.Vector3(0,1,0),meshAt=(par,geo,m,x,y,z)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);par.add(o);return o};
- const limb=(par,off,r,m)=>{const v=new THREE.Vector3(off[0],off[1],off[2]),l=v.length(),o=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(.01,l-.02),4,8),m);o.position.copy(v).multiplyScalar(.5);o.quaternion.setFromUnitVectors(UP,v.clone().normalize());par.add(o);return o};
- meshAt(spine,new THREE.CapsuleGeometry(.36,.5,6,16),mBody,0,.2,0);
- for(const sx of [-1,1]){const e=meshAt(spine,new THREE.SphereGeometry(.085,12,10),mWhite,sx*.13,.57,.3);e.scale.set(1,1.15,.55);meshAt(spine,new THREE.SphereGeometry(.045,10,8),mBlack,sx*.125,.565,.335)}
+ const box=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
+ const hips=bone('hips',root,0,HIPY,0),spine=bone('spine',hips,0,.16,0),chest=bone('chest',spine,0,.24,0),neck=bone('neck',chest,0,.09,0),head=bone('head',neck,0,.05,0);
+ // torso: pelvis + belt, lower jacket, upper jacket, neck
+ box(hips,.36,.2,.22,mPants,0,0,0);box(hips,.375,.045,.235,mBlack,0,.1,0);box(spine,.38,.26,.22,mJacket,0,.04,0);box(chest,.46,.3,.25,mJacket,0,-.05,0);box(neck,.1,.1,.1,mSkin,0,.03,0);
+ // head: low-poly icosphere (hats/goggles/scarf from Anim.dress mount on the head bone at ~.1 up, radius ~.13)
+ const hd=new THREE.Mesh(new THREE.IcosahedronGeometry(.125,1),mSkin);hd.position.set(0,.1,0);hd.scale.set(1,1.06,1);head.add(hd);
+ for(const sx of [-1,1])box(head,.032,.042,.02,mBlack,sx*.048,.115,.118);
+ box(head,.03,.03,.03,mSkin,0,.075,.128);
  for(const [sd,sx] of [['L',1],['R',-1]]){
-  const ua=bone('upperarm_'+sd,chest,sx*.34,0,0),fa=bone('forearm_'+sd,ua,sx*.05,-.34,0),ha=bone('hand_'+sd,fa,sx*.03,-.32,.02);
-  limb(ua,[sx*.05,-.34,0],.075,mLimb);limb(fa,[sx*.03,-.32,.02],.07,mLimb);meshAt(ha,new THREE.SphereGeometry(.1,10,8),mHand,0,-.02,0);
-  const th=bone('thigh_'+sd,hips,sx*.17,-.02,0),ca=bone('calf_'+sd,th,0,-.2,0),ft=bone('foot_'+sd,ca,0,-.18,0);bone('toe_'+sd,ft,0,-.02,.17);
-  limb(th,[0,-.2,0],.1,mLimb);limb(ca,[0,-.18,0],.09,mLimb);const sh=meshAt(ft,new THREE.SphereGeometry(.1,10,8),mShoe,0,-.01,.09);sh.scale.set(1.1,.8,1.9)}
- const pc=new THREE.Color(hat).lerp(W3,.3),pk=new THREE.Group(),pm=mk(pc,.7),pd=mk(pc.clone().multiplyScalar(.6),.7);
- meshAt(pk,new THREE.BoxGeometry(.36,.46,.2),pm,0,0,0);meshAt(pk,new THREE.BoxGeometry(.28,.14,.22),pd,0,.18,0);meshAt(pk,new THREE.BoxGeometry(.2,.16,.06),pd,0,-.08,-.12);pk.position.set(0,-.05,-.43);chest.add(pk);
+  // arm: shoulder, upper arm, forearm, glove
+  const ua=bone('upperarm_'+sd,chest,sx*.29,.06,0),fa=bone('forearm_'+sd,ua,0,-.32,0),ha=bone('hand_'+sd,fa,0,-.29,0);
+  box(ua,.15,.12,.15,mJacket,0,-.01,0);box(ua,.13,.32,.13,mSleeve,0,-.16,0);box(fa,.115,.29,.115,mSleeve,0,-.145,0);box(fa,.125,.06,.125,mGlove,0,-.265,0);
+  // hand: chunky palm (faces inward), 3 two-segment fingers + a two-segment thumb. 4 digits total.
+  box(ha,.05,.09,.1,mGlove,0,-.045,0);
+  for(const [nm,z,l1,l2] of FINGERS){const f1=bone(nm+'_01_'+sd,ha,0,-.09,z),f2=bone(nm+'_02_'+sd,f1,0,-l1,0);box(f1,.034,l1,.03,mGlove,0,-l1/2,0);box(f2,.03,l2,.027,mGlove,0,-l2/2,0)}
+  const t1=bone('thumb_01_'+sd,ha,0,-.03,.058);t1.rotation.x=-.5;const t2=bone('thumb_02_'+sd,t1,0,-.045,0);box(t1,.034,.045,.034,mGlove,0,-.0225,0);box(t2,.03,.04,.03,mGlove,0,-.02,0);
+  // leg: thigh, shin, boot
+  const th=bone('thigh_'+sd,hips,sx*.1,-.04,0),ca=bone('calf_'+sd,th,0,-.42,0),ft=bone('foot_'+sd,ca,0,-.38,0);bone('toe_'+sd,ft,0,-.03,.14);
+  box(th,.15,.42,.15,mPants,0,-.21,0);box(ca,.13,.38,.13,mPants,0,-.19,0);box(ca,.145,.1,.145,mBoot,0,-.31,0);box(ft,.14,.12,.27,mBoot,0,-.03,.05)}
+ const pc=new THREE.Color(hat).lerp(W3,.3),pk=new THREE.Group(),pm=mk(pc,.8),pd=mk(pc.clone().multiplyScalar(.6),.8);
+ box(pk,.36,.46,.2,pm,0,0,0);box(pk,.28,.14,.22,pd,0,.18,0);box(pk,.2,.16,.06,pd,0,-.08,-.12);pk.position.set(0,-.08,-.23);chest.add(pk);
  const BN=['spine','chest','neck','head','upperarm_L','upperarm_R','forearm_L','forearm_R','thigh_L','thigh_R','calf_L','calf_R'],E=new THREE.Euler(),Q=new THREE.Quaternion();
  const clip=(name,dur,steps,f)=>{const ts=[],vs={},hy=[];BN.forEach(n=>vs[n]=[]);
-  for(let i=0;i<=steps;i++){const w=i/steps*Math.PI*2,s=f(w)||{};ts.push(i/steps*dur);hy.push(0,.5+(s.hy||0),0);for(const n of BN){const e=s[n]||[0,0,0];Q.setFromEuler(E.set(e[0],e[1],e[2]));vs[n].push(Q.x,Q.y,Q.z,Q.w)}}
+  for(let i=0;i<=steps;i++){const w=i/steps*Math.PI*2,s=f(w)||{};ts.push(i/steps*dur);hy.push(0,HIPY+(s.hy||0),0);for(const n of BN){const e=s[n]||[0,0,0];Q.setFromEuler(E.set(e[0],e[1],e[2]));vs[n].push(Q.x,Q.y,Q.z,Q.w)}}
   const tr=BN.map(n=>new THREE.QuaternionKeyframeTrack(n+'.quaternion',ts,vs[n]));tr.push(new THREE.VectorKeyframeTrack('hips.position',ts,hy));return new THREE.AnimationClip(name,dur,tr)};
  const clips={
   idle:clip('idle',2.4,12,w=>({hy:Math.sin(w)*.006,chest:[Math.sin(w)*.02,0,0],head:[-Math.sin(w)*.01,0,0],upperarm_L:[0,0,.12],upperarm_R:[0,0,-.12]})),
@@ -87,7 +97,7 @@ function makeHiker(col,hat){
   look_around:clip('look_around',4,16,w=>({head:[0,Math.sin(w)*.6,0],chest:[0,Math.sin(w)*.2,0],upperarm_L:[0,0,.12],upperarm_R:[0,0,-.12]}))};
  root.userData.nodes=N;root.userData.clips=clips;
  const pivot=new THREE.Group();root.rotation.y=Math.PI;pivot.add(root);const mixer=new THREE.AnimationMixer(root),acts={};for(const k of Object.keys(clips))acts[k]=mixer.clipAction(clips[k]);
- Gfx.mark(pivot);acts.idle.play();const H={g:pivot,mixer,acts,cur:'idle',nodes:N,armT:0,root,glbPack:pk};Anim.attach(H,root);return H}
+ Gfx.mark(pivot);acts.idle.play();const H={g:pivot,mixer,acts,cur:'idle',nodes:N,armT:0,root,glbPack:pk,curlAxis:'z'};Anim.attach(H,root);return H}
 function playAnim(h,name,fade=.3){if(h.cur===name)return;const a=h.acts[name],b=h.acts[h.cur];a.reset().fadeIn(fade).play();if(b)b.fadeOut(fade);h.cur=name}
 const qUp=[new THREE.Quaternion().setFromEuler(new THREE.Euler(.2,0,1.42)),new THREE.Quaternion().setFromEuler(new THREE.Euler(.2,0,-1.42))];
 function raiseArms(h,t){if(t<=.001)return;const L=h.nodes.upperarm_L,R=h.nodes.upperarm_R;if(L)L.quaternion.slerp(qUp[0],t);if(R)R.quaternion.slerp(qUp[1],t)}
@@ -101,10 +111,10 @@ const KINDS=[
  {n:'Rope',m:'rope',e:'\u{1FAA2}',kg:4,s:.85,c:0xf0e0b0,w:2,uses:3,msg:'Rope: climbing costs less stamina for 90 s',use:()=>{if(P.rope>20){msg('Already roped up',1.2);return false}P.rope=90}},
  {n:'Binoculars',m:'binoculars',e:'\u{1F52D}',kg:1.5,s:.6,c:0x90c0ff,w:1,msg:'Binoculars: hold Z to zoom (works from any slot)',use:'pass'},
  {n:'Supply pack',m:'backpack',e:'\u{1F392}',kg:5,s:1,c:0xff8060,w:1,uses:2,msg:'Supply pack: food and rest (no healing)',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?22:11));P.st=Math.min(P.stMax,P.st+(f?28:17));if(f)P.te=Math.min(100,P.te+11);KINDS[7].msg=f?'A hot meal by the fire: big recovery!':'Supply pack: food and rest (no healing)'}},
- {n:'Crate',m:'crate',e:'\u{1F4E6}',kg:0,s:1.1,c:0xffd090,w:2,msg:'Crate cracked open!',use:'crate'},
  {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton set. Hang from it mid-wall to rest and regain stamina. It also catches falls',use:()=>Gear.usePiton()},
  {n:'Ice axe',m:'iceaxe',proc:'axe',e:'\u26CF\uFE0F',kg:1.4,s:.95,c:0x9fd8ff,w:2,msg:'Ice axe: keep it in a hand slot for icy rock',use:'pass'},
- {n:'Headlamp',m:'headlamp',proc:'lamp',e:'\u{1F526}',kg:.4,s:.45,c:0xfff0b0,w:3,msg:'Headlamp: press L to switch it on or off (battery)',use:'pass'}];
+ {n:'Headlamp',m:'headlamp',proc:'lamp',e:'\u{1F526}',kg:.4,s:.45,c:0xfff0b0,w:3,msg:'Headlamp: press L to switch it on or off (battery)',use:'pass'},
+ {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,msg:'Rescue claw: aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'}];
 // Using an item takes time: a windup animation with a progress bar. [animation, seconds, label]. ok() returns a reason if the item can't be used right now (checked BEFORE the windup).
 const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026']};
 for(const k of KINDS){const f=USEFX[k.n];if(f){k.anim=f[0];k.t=f[1];k.lbl=f[2]}}
@@ -119,6 +129,30 @@ function mkItem(ki,p,uses){const k=KINDS[ki],m=GLB.make(k.m)||(k.proc&&Gear.proc
  const g=new THREE.Group();g.add(m);const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:k.c,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));glow.scale.set(2.2,2.2,1);glow.position.y=k.s*.5;g.add(glow);
  g.position.set(p.x,p.y+.55,p.z);g.userData={k,ki,uses:uses==null?null:uses,base:p.y+.55,ph:p.x*.7+p.z};worldGroup.add(g);items.push(g);return g}
 
+// ---- suitcases: the ONLY natural source of items. Open one (pick up key) and its contents spill out beside it.
+const CASE_KIND={n:'Suitcase',kg:0,s:1,c:0xffd090,use:'case',msg:'Suitcase popped open!'};
+const CASE_COL=[0xb5483a,0x2f5d8a,0x6b4a2b,0x3f7a4f,0xc79a2b,0x5a3f7a],_caseMats={};
+let _cg=null;
+function caseParts(){if(_cg)return _cg;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);return _cg={base:B(.92,.2,.6),lid:B(.92,.14,.6),band:B(.94,.04,.62),latch:B(.07,.06,.03),cap:B(.09,.09,.09),hA:B(.04,.1,.04),hB:B(.3,.04,.05)}}
+function caseMat(c,r=.7,m=0){const k=c+'_'+r+'_'+m;return _caseMats[k]||(_caseMats[k]=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,flatShading:true}))}
+function mkCaseMesh(col){const G=caseParts(),body=caseMat(col),trim=caseMat(0x2a2320,.8),gold=caseMat(0xd9b24a,.4,.6),g=new THREE.Group();
+ const put=(geo,m,x,y,z,par=g)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);par.add(o);return o};
+ put(G.base,body,0,.1,0);put(G.band,trim,0,.2,0);
+ const lid=new THREE.Group();lid.position.set(0,.2,-.3);g.add(lid);put(G.lid,body,0,.07,.3,lid);
+ put(G.latch,gold,-.22,.2,.31);put(G.latch,gold,.22,.2,.31);
+ for(const sx of [-1,1])for(const sz of [-1,1])put(G.cap,trim,sx*.45,.1,sz*.29);
+ put(G.hA,trim,-.13,.3,.3,lid);put(G.hA,trim,.13,.3,.3,lid);put(G.hB,trim,0,.36,.3,lid);
+ g.userData.lid=lid;return g}
+// contents: optional list of item NAMES; otherwise 2-3 random items
+function mkCase(p,contents){const m=mkCaseMesh(CASE_COL[(Math.random()*CASE_COL.length)|0]),g=new THREE.Group();g.add(m);
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:0xffd090,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));glow.scale.set(2.2,2.2,1);glow.position.y=.3;g.add(glow);
+ g.position.set(p.x,p.y+.01,p.z);g.rotation.y=Math.random()*6.28;g.userData={k:CASE_KIND,ki:-1,uses:null,base:p.y+.01,ph:0,contents:contents||null,mesh:m,glow};worldGroup.add(g);items.push(g);return g}
+function placeCase(x,z,yRef,contents){const f=floorAt(x,z,yRef+3,yRef-4);if(f===null)return null;return mkCase(V(x,f,z),contents)}
+function openCase(it){const d=it.userData,k=KINDS,names=d.contents,list=[];
+ if(names)for(const n of names){const i=k.findIndex(q=>q.n===n);if(i>=0)list.push(i)}else{const n=2+(Math.random()<.35?1:0);for(let i=0;i<n;i++)list.push(pickKind(Math.random))}
+ list.forEach((ki,i)=>{const a=Math.random()*6.283+i*2.1,x=it.position.x+Math.cos(a)*1.15,z=it.position.z+Math.sin(a)*1.15,fy=floorAt(x,z,d.base+1.6,d.base-2.5);mkItem(ki,V(x,fy===null?d.base:fy,z))});
+ if(d.mesh&&d.mesh.userData.lid)d.mesh.userData.lid.rotation.x=-1.9;if(d.glow)d.glow.visible=false;it.rotation.z=0}
+
 // ---- everything that needs the GLB models (async: textures decode first), per level
 let glbReady=false;
 function makeCamp(p,lit){const yaw=rnd()*6.28,grp=new THREE.Group();worldGroup.add(grp);grp.userData.c=p.clone();CAMPS.push(grp);
@@ -128,7 +162,7 @@ function makeCamp(p,lit){const yaw=rnd()*6.28,grp=new THREE.Group();worldGroup.a
  if(fo){const fl=[];fo.traverse(o=>{if(o.isMesh&&/flame/.test(o.name))fl.push(o)});
   if(lit){const sp=Props.sparks(26,0xffa050);sp.position.set(fx,fo.position.y,fz);grp.add(sp);FIRES.push({pos:new THREE.Vector3(fx,fo.position.y+.2,fz),flames:fl,sparks:sp,ph:rnd()*6})}
   else fl.forEach(m=>m.visible=false)}                      // abandoned camp: a cold fire ring
- at('lantern',.9,yaw+.6,3.1,0);at('backpack',.95,yaw-.9,3.0,rnd()*6);at('crate',1.1,yaw+3.1,3.6,rnd()*6);at('rope',.9,yaw-1.8,3.4,rnd()*6);return grp}
+ at('lantern',.9,yaw+.6,3.1,0);at('backpack',.95,yaw-.9,3.0,rnd()*6);{const ca=yaw+3.1;placeCase(p.x+Math.cos(ca)*3.6,p.z+Math.sin(ca)*3.6,p.y)}at('rope',.9,yaw-1.8,3.4,rnd()*6);return grp}
 function mkBadge(f){const m=new THREE.Mesh(new THREE.OctahedronGeometry(.42,0),new THREE.MeshStandardMaterial({color:0xffd24a,emissive:0xffa820,emissiveIntensity:1.3,metalness:.6,roughness:.25,flatShading:true}));m.scale.y=1.4;
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:0xffc040,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));sp.scale.set(3.2,3.2,1);
  const g=new THREE.Group();g.add(m);g.add(sp);g.position.set(f.x,f.y+.2,f.z);worldGroup.add(g);BADGES.push({g,m,got:false,ph:f.x*.3+f.z})}
@@ -151,10 +185,12 @@ async function buildProps(){
  // camps with fires: on the levelled shelves the level reserved for them
  for(const s of SHELVES){if(!s.camp)continue;const y=floorAt(s.x,s.z,s.y+4,s.y-4);if(y===null)continue;makeCamp(V(s.x,y,s.z),true)}
  // abandoned camps: cold fire rings on flat ground at mid altitudes (lootable)
- {const lo=SPAWNP.y;for(const f of [.2,.42,.64]){const a=lo+(PEAK-lo)*(f-.06),b=lo+(PEAK-lo)*(f+.06),p=flat(a,b,30000,true);if(p&&!CAMPS.some(c=>c.userData.c.distanceToSquared(p)<30*30)){makeCamp(p,false);const q=flat(a,b);if(q)mkItem(pickKind(),q)}}}
+ {const lo=SPAWNP.y;for(const f of [.2,.42,.64]){const a=lo+(PEAK-lo)*(f-.06),b=lo+(PEAK-lo)*(f+.06),p=flat(a,b,30000,true);if(p&&!CAMPS.some(c=>c.userData.c.distanceToSquared(p)<30*30)){makeCamp(p,false);const q=flat(a,b);if(q)mkCase(q)}}}
  // items on the flat shelves of every tier + in the caves
- TIERS.forEach(([a,b])=>{for(let i=0;i<12;i++){const p=flat(a,b);if(!p)continue;mkItem(pickKind(),p)}});
- for(const f of FEAT)if(f.k==='cave'){const y=floorAt(f.ex+1.5,f.ez+1.5,f.ey+2,f.ey-4);if(y!==null)mkItem(pickKind(),V(f.ex+1.5,y,f.ez+1.5))}
+ TIERS.forEach(([a,b])=>{for(let i=0;i<5;i++){const p=flat(a,b);if(!p)continue;mkCase(p)}});
+ for(const f of FEAT)if(f.k==='cave'){const y=floorAt(f.ex+1.5,f.ez+1.5,f.ey+2,f.ey-4);if(y!==null)mkCase(V(f.ex+1.5,y,f.ez+1.5))}
+ // luggage scattered around the landing zone: the first supplies (incl. healing) for a rough arrival
+ {const ct=[['Bandage','Bandage','Mushroom'],['Medkit','Mushroom'],null];ct.forEach((c,k)=>{const a=k*2.1+.6,d=7+k*2.6;placeCase(SPAWN.x+Math.cos(a)*d,SPAWN.z+Math.sin(a)*d,SPAWN.y-1.8,c)})}
  for(const f of FEAT)if(f.k==='badge')mkBadge(f);
  // the campfire at the very top
  {const sf=FEAT.find(f=>f.k==='summitfire');SUMFIRE=null;if(sf){const y=floorAt(sf.x,sf.z,sf.y+3,sf.y-4);if(y!==null){const o=prop('campfire',2.1,sf.x,sf.z,y,rnd()*6.28,1.5),fl=[];if(o)o.traverse(c=>{if(c.isMesh&&/flame/.test(c.name))fl.push(c)});const py=o?o.position.y:y,sp=Props.sparks(26,0xffa050);sp.position.set(sf.x,py,sf.z);worldGroup.add(sp);
@@ -313,7 +349,7 @@ function wallBasis(){const n=P.wn;let u=V(0,1,0).addScaledVector(n,-n.y);
 function refreshHands(dt){const[u,r]=wallBasis(),n0=V();let cnt=0;
  for(let i=0;i<2;i++){const old=P.hand[i],blocked=P.hl&&P.hl[i]>0,o=P.p.clone().addScaledVector(r,i?.3:-.3).addScaledVector(u,.45).addScaledVector(P.wn,.25),h=(sdf(o.x,o.y,o.z)<.15&&o.addScaledVector(P.wn,.4),march(o,P.wn.clone().negate(),1.9));
   if(h&&okHold(h)&&!blocked){const a=1-Math.exp(-dt*9),pt=old?old.pt.clone().lerp(h.pt,a):h.pt.clone(),normal=old?old.n.clone().lerp(h.n,a).normalize():h.n.clone();P.hand[i]={pt,n:normal};P.handLost[i]=0;n0.add(normal);cnt++}
-  else if(old&&!blocked){P.handLost[i]=(P.handLost[i]||0)+dt;if(P.handLost[i]<.24){n0.add(old.n);cnt++}else{P.hand[i]=null;P.handLost[i]=0}}
+  else if(old&&!blocked){P.handLost[i]=(P.handLost[i]||0)+dt;if(P.handLost[i]<.4){n0.add(old.n);cnt++}else{P.hand[i]=null;P.handLost[i]=0}}
   else{P.hand[i]=null;P.handLost[i]=0}}
  if(cnt&&n0.lengthSq()>.001)P.wn.lerp(n0.normalize(),1-Math.exp(-dt*13)).normalize()}
 function dyno(){const dir=look(P.yaw,P.pitch);P.hand=[null,null];P.handLost=[0,0];P.regrab=.45;P.st-=19*FX.D*(1+P.W*.03);P.v.set(dir.x*6.5,5.5+Math.max(0,dir.y)*4,dir.z*6.5);Evt.emit('dyno')}
@@ -403,7 +439,7 @@ function updateCompass(){const el=$('compass'),on=P.on&&P.compass>0;el.classList
 function updateWorld(dt){const cp=camera.position,T=Props.time.value;if(FX.k==='tremor'&&FX.v>.03&&P.on){cp.x+=(Math.random()-.5)*.11*FX.v;cp.y+=(Math.random()-.5)*.09*FX.v;cp.z+=(Math.random()-.5)*.11*FX.v}
  Scenery.update(dt,T,camera);if(Gfx.fogBoost!==fogTo){Gfx.fogBoost+=(fogTo-Gfx.fogBoost)*Math.min(1,dt*.8);if(Math.abs(Gfx.fogBoost-fogTo)<.02)Gfx.fogBoost=fogTo}
  for(const b of BADGES){if(b.got)continue;b.g.rotation.y+=dt*1.6;b.g.position.y+=Math.sin(T*2.2+b.ph)*.004;if(P.on&&b.g.position.distanceToSquared(P.p)<2.6*2.6){b.got=true;b.g.visible=false;P.badges++;Prog.badge(LV.id,P.badges,BADGES.length);msg(`Scout badge collected! ${P.badges}/${BADGES.length}`,2.5);thump(520,.18,.25)}}
- for(const it of items){const vis=it.position.distanceToSquared(cp)<150*150;it.visible=vis;if(vis){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
+ for(const it of items){const vis=it.position.distanceToSquared(cp)<150*150;it.visible=vis;if(vis&&it.userData.k.use!=='case'){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
  for(const c of CAMPS)c.visible=c.userData.c.distanceToSquared(cp)<230*230;
  for(const f of FIRES){const near=f.pos.distanceToSquared(cp)<95*95;f.sparks.visible=near;if(near){f.sparks.userData.update(dt);f.flames.forEach((m,i)=>{const s=1+Math.sin(T*14+f.ph+i*2)*.14+Math.sin(T*23+i*1.7)*.08;m.scale.set(1+(s-1)*.45,s,1+(s-1)*.45);m.rotation.y=Math.sin(T*3+i)*.25})}}
  const cand=FIRES.map(f=>({f,d:f.pos.distanceToSquared(cp)})).filter(c=>c.d<85*85).sort((x,y)=>x.d-y.d);
@@ -423,6 +459,7 @@ function updateBar(){const A={w:Math.min(30,P.W*1.2),h:P.hu<70?(70-P.hu)/70*35:0
 let hintTxt='',tAcc=0,frame=0;
 function update(dt){tAcc+=dt;frame++;
  const fwd=V(-Math.sin(P.yaw),0,-Math.cos(P.yaw)),right=V(Math.cos(P.yaw),0,-Math.sin(P.yaw));
+ if(typeof Skydive!=='undefined'&&Skydive.active){Skydive.update(dt,fwd,right);if(msgT>0){msgT-=dt;if(msgT<=0)msgEl.textContent=''}return}   // skydive prologue (hard / no mercy)
 
  if(P.regrab>0)P.regrab-=dt;
  P.W=carried();P.binos=P.bag.some(k=>k!=null&&KINDS[k].m==='binoculars');if(invDirty)renderSlots();
@@ -432,43 +469,47 @@ function update(dt){tAcc+=dt;frame++;
  if(!P.grip&&(P.hand[0]||P.hand[1]))P.hand=[null,null];
  if(P.hand[0]||P.hand[1])P.hangT=.3;else P.hangT-=dt;
  // mantle: climbing up with a flat ledge just ahead & below eye level -> pull yourself over it
- if(P.grip&&P.hangT>0&&!P.mantle&&!P.rag&&keys[K.fwd]&&P.st>=24&&P.wn.y>-.3){let dx=-P.wn.x,dz=-P.wn.z;const L=Math.hypot(dx,dz);if(L<.25){dx=-Math.sin(P.yaw);dz=-Math.cos(P.yaw)}else{dx/=L;dz/=L}
+ if(P.grip&&P.hangT>0&&!P.mantle&&!P.rag&&keys[K.fwd]&&!Claw.st&&P.st>=12&&P.wn.y>-.3){let dx=-P.wn.x,dz=-P.wn.z;const L=Math.hypot(dx,dz);if(L<.25){dx=-Math.sin(P.yaw);dz=-Math.cos(P.yaw)}else{dx/=L;dz/=L}
   for(let dd=.5;dd<=2;dd+=.2){const ax=P.p.x+dx*dd,az=P.p.z+dz*dd,feet=P.p.y-EYE,lh=floorAt(ax,az,P.p.y+.4,feet-.3);
-   if(lh!==null&&lh>feet+.3&&lh<feet+1.15&&sdf(ax,lh+.9,az)>.5&&sdf(ax,lh+1.7,az)>.5&&grad(ax,lh-.05,az)[1]>.85){const l2=floorAt(ax+dx*.5,az+dz*.5,lh+.6,lh-.6);
-    if(l2!==null){P.mantle={t:0,f:P.p.clone(),t2:V(ax,lh+EYE+.15,az)};P.hand=[null,null];P.handLost=[0,0];P.regrab=1.1;P.st-=18*(1+P.W*.04);P.v.set(0,0,0);msg('Pull up!',.8);Evt.emit('mantle');break}}}}
+   if(lh!==null&&lh>feet+.2&&lh<feet+1.6&&sdf(ax,lh+.9,az)>.5&&sdf(ax,lh+1.7,az)>.5&&grad(ax,lh-.05,az)[1]>.85){const l2=floorAt(ax+dx*.5,az+dz*.5,lh+.6,lh-.6);
+    if(l2!==null){P.mantle={t:0,f:P.p.clone(),t2:V(ax,lh+EYE+.15,az)};P.hand=[null,null];P.handLost=[0,0];P.regrab=1.1;P.st-=14*(1+P.W*.04);P.v.set(0,0,0);msg('Pull up!',.8);Evt.emit('mantle');break}}}}
  const hang=!!(P.hand[0]||P.hand[1]),two=!!(P.hand[0]&&P.hand[1]),moving=!!(keys[K.fwd]||keys[K.back]||keys[K.left]||keys[K.right]);
  const sub=4,sdt=dt/sub;let impact=0,lv=0;
  if(P.rag)stepRag(dt);
  for(let s=0;s<(P.rag?0:sub);s++){
+  if(Claw.pull)Claw.pullStep(sdt);if(Claw.reel){Claw.step(sdt);continue}
   if(P.mantle){const m=P.mantle;m.t+=sdt/.8;const k=Math.min(1,m.t),up=1-Math.pow(1-Math.min(1,k*1.5),2),fw=ss(.25,1,k);
    P.p.y=m.f.y+(m.t2.y-m.f.y)*up;P.p.x=m.f.x+(m.t2.x-m.f.x)*fw;P.p.z=m.f.z+(m.t2.z-m.f.z)*fw;if(k>=1){P.mantle=null;P.v.set(0,0,0);P.groundT=.2;Evt.emit('mantleEnd')}continue}
   if(hang){ // surface climbing: slide over the wall in the plane of the rock, hugging it
-   const[u,r]=wallBasis();let up=(keys[K.fwd]?1:0)-(keys[K.back]?1:0),sd=(keys[K.right]?1:0)-(keys[K.left]?1:0);const il=Math.hypot(up,sd)||1;up/=il;sd/=il;const k=two?1:.48,af=Math.min(1.25,Math.max(.35,1+P.wn.y*.6)),tgt=V().addScaledVector(u,up*(up>0?1.62*af:1.85)*k).addScaledVector(r,sd*1.35*Math.sqrt(af)*k);
+   const[u,r]=wallBasis();let up=(keys[K.fwd]?1:0)-(keys[K.back]?1:0),sd=(keys[K.right]?1:0)-(keys[K.left]?1:0);const il=Math.hypot(up,sd)||1;up/=il;sd/=il;const k=two?1:.75,af=Math.min(1.25,Math.max(.35,1+P.wn.y*.6)),tgt=V().addScaledVector(u,up*(up>0?1.62*af:1.85)*k).addScaledVector(r,sd*1.35*Math.sqrt(af)*k);
    P.v.lerp(tgt,Math.min(1,10*sdt));P.p.addScaledVector(P.v,sdt);
    const cy=P.p.y-.3,d=sdf(P.p.x,cy,P.p.z);if(d<1.5){const n=nrm(P.p.x,cy,P.p.z);P.p.addScaledVector(n,(.58-d)*Math.min(1,14*sdt))}
    resolve(P.p,P.v);
   }else{
    const g=P.groundT>0;let mx=(keys[K.right]?1:0)-(keys[K.left]?1:0),mz=(keys[K.fwd]?1:0)-(keys[K.back]?1:0);if(P.tumble>0)mx=mz=0;
-   let sl=1;if(g&&P.gn&&(mx||mz)){const hn=Math.hypot(P.gn.x,P.gn.z);if(hn>.02){const l0=Math.hypot(mx,mz)||1,wxn=(fwd.x*mz+right.x*mx)/l0,wzn=(fwd.z*mz+right.z*mx)/l0,upv=-(wxn*P.gn.x+wzn*P.gn.z)/hn,tn=hn/Math.max(.25,P.gn.y);sl=Math.min(1.25,Math.max(.3,1-upv*Math.min(.7,tn*.75)))}}
+   let sl=1;if(g&&P.gn&&(mx||mz)){const hn=Math.hypot(P.gn.x,P.gn.z);if(hn>.02){const l0=Math.hypot(mx,mz)||1,wxn=(fwd.x*mz+right.x*mx)/l0,wzn=(fwd.z*mz+right.z*mx)/l0,upv=-(wxn*P.gn.x+wzn*P.gn.z)/hn,tn=hn/Math.max(.25,P.gn.y);sl=Math.min(1.25,Math.max(.62,1-upv*Math.min(.45,tn*.5)))}}
    const run=keys[K.run]&&P.st>5&&(mx||mz),sp=(run?9:5.5)*(1-Math.min(.25,P.W*.01))*sl*(P.use?.6:1),acc=g?28:4,len=Math.hypot(mx,mz)||1;
    const wx=(fwd.x*mz+right.x*mx)/len*sp*(mx||mz?1:0),wz=(fwd.z*mz+right.z*mx)/len*sp*(mx||mz?1:0);
+   if(g&&(mx||mz)&&P.v.y<=.5&&!P.tumble){const l2=Math.hypot(wx,wz)||1,ax=P.p.x+wx/l2*.55,az=P.p.z+wz/l2*.55,ft=P.p.y-EYE,fl=floorAt(ax,az,ft+.62,ft-.05);if(fl!==null&&fl>ft+.08&&fl<ft+.55&&sdf(ax,fl+1,az)>.45)P.p.y=Math.min(fl+EYE+.02,P.p.y+7*sdt)}
    P.v.x+=(wx-P.v.x)*Math.min(1,acc*sdt);P.v.z+=(wz-P.v.z)*Math.min(1,acc*sdt);
    if(g&&keys[K.jump]&&P.st>8&&P.tumble<=0){P.v.y=7.8;P.st-=8*(1+P.W*.03)*Mod.d.stam;P.groundT=0;Evt.emit('jump')}
    if(run&&g)P.st-=sdt*(4+Math.max(0,1-sl)*8)*(1+P.W*.035)*Mod.d.stam;
    P.v.y-=22*sdt;P.p.addScaledVector(P.v,sdt);const vy=P.v.y,hit=resolve(P.p,P.v);
-   if(hit&&hit.y>.55&&P.v.y<=.5){P.groundT=.12;P.gn=hit;if(!mx&&!mz&&hit.y>.6){P.v.x=P.v.z=0}}else P.groundT-=sdt;
-   if(hit&&hit.y>.4&&vy<-4)lv=Math.max(lv,-vy);if(hit&&hit.y>.4&&vy<-13)impact=Math.max(impact,-vy)}}
+   if(hit&&hit.y>WALK_NY&&P.v.y<=.5){P.groundT=.12;P.gn=hit;if(!mx&&!mz){P.v.x=P.v.z=0}if(P.v.y<-1.5&&P.v.y>-12)P.v.y=-1.5}else P.groundT-=sdt;
+   if(hit&&hit.y>.4&&vy<-4)lv=Math.max(lv,-vy);if(hit&&hit.y>.4&&vy<-10)impact=Math.max(impact,-vy)}}
+ if(!P.mantle&&!P.rag){const by=P.p.y-.85,dd=sdf(P.p.x,by,P.p.z);if(dd<-.15){const n=nrm(P.p.x,by,P.p.z);P.p.addScaledVector(n,Math.min(1.5,.5-dd));const vn=P.v.dot(n);if(vn<0)P.v.addScaledVector(n,-vn)}}   // unstick
  if(lv>4&&!P.rag&&!hang)Evt.emit('land',{v:lv});
- if(impact){const d=(impact-13)*6*Mod.d.dmg;P.hp-=d;msg(d>45?'OUCH!':'Hard landing',2);Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-13)*.12));P.rag.cd=.5}}
- else if(!P.rag&&!hang&&!P.mantle&&P.groundT<=0&&P.v.y<-17)startRag(P.v.clone().multiplyScalar(.9),1.2);
+ if(impact){const d=(impact-10)*6.5*Mod.d.dmg;P.hp-=d;msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',2);Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
+ else if(!P.rag&&!hang&&!P.mantle&&P.groundT<=0&&P.v.y<-15)startRag(P.v.clone().multiplyScalar(.9),1.2);
+ fallFx(dt,hang);Claw.safe(dt);
  if(P.tumble>0)P.tumble-=dt;if(P.rope>0)P.rope-=dt;if(P.compass>0)P.compass-=dt;if(P.slipT>0)P.slipT-=dt;
  if(!P.rag&&typeof Weather!=='undefined'){const wf=Weather.gust(dt,hang);P.v.x+=wf.x*dt;P.v.z+=wf.z*dt}
  {let nf=false;for(const f of FIRES)if(f.pos.distanceToSquared(P.p)<40){nf=true;break}
   if(nf){if(!P.cp||P.cp.distanceToSquared(P.p)>9)P.cp=P.p.clone();P.te+=(100-P.te)*dt*.6;if(!hang&&P.groundT>0&&!P.rag)P.st=Math.min(P.stMax,P.st+dt*9);if(!msgT)msg('Resting by the fire',.1)}}
  // stamina: hanging drains, resting on solid ground recovers
  if(hang){const rest=!!Gear.rest,held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!moving;
-if(rest)P.st=Math.min(P.stMax,P.st+dt*12*FX.R*(1-Math.min(.45,P.W*.012)));else if(!held)P.st-=dt*(two?5.2:9.2)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1.5;msg('Out of stamina!',2)}
-  if(!rest&&P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.7;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
+if(rest)P.st=Math.min(P.stMax,P.st+dt*12*FX.R*(1-Math.min(.45,P.W*.012)));else if(!held)P.st-=dt*(two?5.2:7.4)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1;msg('Out of stamina!',2)}
+  if(!rest&&P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
  else if(P.groundT>0&&!P.mantle&&!P.rag){P.st=Math.min(P.stMax,P.st+dt*11*FX.R*(1-Math.min(.45,P.W*.012)));if(moving&&P.W>8)P.st-=dt*(P.W-8)*.35}P.st=Math.max(0,P.st);
 
  // survival
@@ -489,7 +530,7 @@ const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADG
  else{camera.position.set(P.p.x,P.p.y+(hang?Math.sin(tAcc*2)*.02:0),P.p.z);camera.rotation.set(P.pitch,P.yaw,hang?Math.sin(tAcc*1.7)*.015:0,'YXZ');updateArms(hang,moving)}
  if(!P.rag)Sys.run('animcam',()=>Anim.cam(dt,Ctx));
  let near=null,nd=2.7;for(const it of items){const d=it.position.distanceTo(P.p);if(d<nd){nd=d;near=it}}it_near=near;
- if(near&&!msgT)msg(near.userData.k.use==='crate'?`${keyName(K.pickup)}: open crate`:`${keyName(K.pickup)}: pick up ${near.userData.k.n}`,.1);
+ if(near&&!msgT)msg(near.userData.k.use==='case'?`${keyName(K.pickup)}: open suitcase`:`${keyName(K.pickup)}: pick up ${near.userData.k.n}`,.1);
  if(frame%3==0){const can=!!(findGrab(0)&&!P.mantle);$('cross').style.background=can?'#7dff7d':'#fff';$('cross').style.transform=can?'scale(1.8)':'none'}
  const kn=keyName,ht=TouchUI.on()?(P.rag?'Ragdoll! Tap JUMP to get up once you stop moving':hang?'Stick: climb · JUMP: lunge · tap GRAB again to let go':'Tap GRAB to hold on · push the stick all the way to run · tap a slot to use an item'):P.rag?`Ragdoll! ${kn(K.jump)} or ${kn(K.limp)} to get up when you stop moving`:hang?`${kn(K.fwd)}/${kn(K.back)}/${kn(K.left)}/${kn(K.right)} climb · ${kn(K.jump)} lunge · let go of ${kn(K.grab)}/${kn(K.grab2)} to drop`:`Hold ${kn(K.grab)} or ${kn(K.grab2)} to grab · ${kn(K.jump)} jump · ${kn(K.run)} run · ${kn(K.pickup)} pick up · ${kn(K.s1)}-${kn(K.s3)} use · ${kn(K.s4)}-${kn(K.s7)} pack (slower) · ${kn(K.drop)}+slot drop · ${kn(K.swap)}+slot swap · ${kn(K.limp)} go limp`;if(ht!==hintTxt){hintTxt=ht;$('hint').textContent=ht}
  updateBar();Sys.run('ragui',ragUI);
@@ -539,9 +580,7 @@ function dropSlot(i){const ki=P.bag[i];if(ki==null||P.rag)return;if(P.hand[0]||P
 function moveSlot(i){if(P.rag||P.bag[i]==null)return;const lo=i<3?3:0,hi=i<3?7:3;let j=-1;for(let k=lo;k<hi;k++)if(P.bag[k]==null){j=k;break}
  if(j<0)j=lo;[P.bag[i],P.bag[j]]=[P.bag[j],P.bag[i]];[P.uses[i],P.uses[j]]=[P.uses[j],P.uses[i]];P.dig=null;cancelUse();invDirty=true;msg(i<3?'Moved to backpack':'Moved to hands',1.2)}
 function pickup(){const it=it_near;if(!it)return;const k=it.userData.k;
- if(k.use==='crate'){it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
-  for(let i=0;i<2;i++){let ki;do{ki=pickKind(Math.random)}while(KINDS[ki].use==='crate');const a=Math.random()*6.283;mkItem(ki,V(it.position.x+Math.cos(a)*1.2,it.userData.base-.55,it.position.z+Math.sin(a)*1.2))}
-  msg(k.msg,2.4);Evt.emit('item',{act:'pickup'});return}
+ if(k.use==='case'){items.splice(items.indexOf(it),1);it_near=null;openCase(it);msg(k.msg,2.4);Evt.emit('item',{act:'pickup'});return}
  const slot=freeSlot();if(slot<0){msg(`Inventory full. Drop something: hold ${keyName(K.drop)} and press its slot key`,2.2);return}
  P.bag[slot]=it.userData.ki;P.uses[slot]=it.userData.uses==null?null:it.userData.uses;invDirty=true;it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
  msg(`Picked up ${k.n} (${slot<3?'hands':'backpack'} ${slot+1})`,1.8);Evt.emit('item',{act:'pickup'})}
@@ -613,13 +652,24 @@ function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/su
  if((R.t>R.min&&spd<1.5)||R.t>7)getUp();
  else if(keys[K.limp]&&R.t>R.min)getUp()}
 // ================= INPUT =================
-function onInput(code,rep){keys[code]=1;if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();
+// ---- quality of life: (S.warn) red vignette + hint while you fall fast, low health / stamina hints; (S.runToggle) press the run key to toggle sprint
+let fallEl=null,fallMsgT=0,lowSt=0,lowHp=0,runLatched=false;
+function fallFx(dt,hang){
+ if(!S.warn||!P.on){if(fallEl)fallEl.style.opacity=0;return}
+ if(!fallEl){fallEl=document.createElement('div');fallEl.style.cssText='position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 40%,#d3202ccc 100%);transition:opacity .12s';document.body.appendChild(fallEl)}
+ const fast=(!hang&&!P.rag&&!P.mantle)?-P.v.y:0;fallEl.style.opacity=Math.max(0,Math.min(.75,(fast-9)/14)).toFixed(2);
+ fallMsgT-=dt;if(fast>13&&fallMsgT<=0){msg(fast>19?'Grab something!':'Brace for impact!',1);fallMsgT=2.5}
+ lowSt-=dt;lowHp-=dt;
+ if(P.st<20&&hang&&lowSt<=0){msg('Low stamina: find a ledge to rest',2);lowSt=12}
+ if(P.hp<30&&P.hp>0&&lowHp<=0){msg('Low health: use a bandage or medkit',2.5);lowHp=20}}
+function onInput(code,rep){keys[code]=1;if(runLatched&&!S.runToggle){runLatched=false;keys[K.run]=0}if(code==='Escape'){runLatched=false;keys[K.run]=0}if(code===K.run&&S.runToggle&&!rep&&P.on){if(runLatched){runLatched=false;keys[code]=0}else runLatched=true}if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();
  const si=[1,2,3,4,5,6,7].findIndex(n=>code===K['s'+n]);if(si>=0&&!rep){const i=si;if(keys[K.drop])dropSlot(i);else if(keys[K.swap])moveSlot(i);else beginUse(i)}
  if(code==K.limp&&!rep){if(!P.rag&&!P.mantle)startRag(P.v.clone(),1.2)}
- if(code==K.jump&&!rep){if(P.rag){if(P.rag.t>.8&&P.rag.spd<4){keys[K.jump]=0;getUp()}}else if((P.hand[0]||P.hand[1])&&P.st>22)dyno()}}
-function onRelease(code){keys[code]=0;if(code==K.grab||code==K.grab2){gripH[code]=0;if(!gripH[K.grab]&&!gripH[K.grab2]){P.grip=false;P.hand=[null,null];P.handLost=[0,0]}}}
+ if(code==K.jump&&!rep){if(P.rag){if(P.rag.t>.8&&P.rag.spd<4){keys[K.jump]=0;getUp()}}else if(P.hand[0]||P.hand[1]){if(P.st>22)dyno();else msg('Too tired to lunge',.8)}}}
+function onRelease(code){if(code===K.run&&S.runToggle&&runLatched)return;keys[code]=0;if(code==K.grab||code==K.grab2){gripH[code]=0;if(!gripH[K.grab]&&!gripH[K.grab2]){P.grip=false;P.hand=[null,null];P.handLost=[0,0]}}}
 addEventListener('keydown',e=>onInput(e.code,e.repeat));
 addEventListener('keyup',e=>onRelease(e.code));
+const clearKeys=()=>{for(const k in keys)keys[k]=0;runLatched=false};addEventListener('blur',clearKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()});
 addEventListener('mousemove',e=>{if(!P.on)return;P.yaw-=e.movementX*.0022*S.sens;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*.0022*S.sens))});
 function gripDown(code){gripH[code]=1;P.grip=true;if(!P.hand[0]&&!P.hand[1]&&!P.mantle&&!P.rag&&P.st>=3&&P.regrab<=0&&!(P.hl&&P.hl[0]>0&&P.hl[1]>0)&&!tryGrip())msg('Nothing in reach',.7)}   // grab = whichever keys/buttons are bound to 'grab' / 'grab2' (default left + right mouse); holding either keeps both hands on
 // Mouse buttons are dispatched as ordinary key events (code 'Mouse0'...), so EVERY module's keydown/keyup listener (emote, ping, rope, map, lamp, voice, pickup, help...) honours mouse-bound actions, not just main.js.
@@ -633,10 +683,88 @@ document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockEleme
 function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){$('usebar').classList.add('hide');P.hand=[null,null];P.handLost=[0,0];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
 function start(){
 $('resume').classList.remove('hide');if(typeof Sfx!=='undefined'){try{Sfx.init&&Sfx.init();Sfx.resume&&Sfx.resume()}catch(e){console.warn('Audio unavailable; continuing without sound.',e)}}Sys.run('exp-begin',()=>Exped.begin());
-P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}sleeveM.color.set(S.col).lerp(new THREE.Color(0x203040),.4);arms.forEach(a=>a.gl.children[1].material.color.set(S.hat))}
+P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}sleeveM.color.set(S.col).lerp(new THREE.Color(0x203040),.4);arms.forEach(a=>a.gl.children[1].material.color.set(S.hat));Sys.run('dive',()=>{if(typeof Skydive!=='undefined')Skydive.tryStart()})}
 function resume(){P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}}
 applyGfx();
-const Ctx={THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,pickKind,startRag,respawn,dirty:()=>{invDirty=true},world:worldGroup,
+// ================= RESCUE CLAW =================
+// Item "Rescue claw" (any slot). Press the claw key (H) while aiming:
+//   rock / wall / ledge  -> the claw flies out, then reels you in. Flat ground = you land standing, steep rock = you latch on and hang there.
+//   teammate (healthy)   -> you reel yourself to them
+//   teammate (stuck: ragdolled, hanging or down) -> you HAUL them to you (they get a small stamina boost)
+// 5 s recharge, 8 stamina. Reel speed is capped at 18 m/s so the single-player integrity monitor never sees an impossible move.
+const Claw=(()=>{
+ const C={st:null,pull:null,cd:0,reel:false,RANGE:42,CD:5};
+ const kindIdx=()=>KINDS.findIndex(k=>k.n==='Rescue claw'),has=()=>P.bag.includes(kindIdx());
+ let line=null,head=null;const remote=new Map(),rl=new Map();
+ const mkLine=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xd8c48a}));l.frustumCulled=false;l.visible=false;scene.add(l);return l};
+ const setLine=(l,a,b)=>{const p=l.geometry.attributes.position;p.setXYZ(0,a.x,a.y,a.z);p.setXYZ(1,b.x,b.y,b.z);p.needsUpdate=true;l.visible=true};
+ function mk(){if(line)return;line=mkLine();head=new THREE.Group();
+  const M=new THREE.MeshStandardMaterial({color:0xb8c2d0,metalness:.7,roughness:.4,flatShading:true});
+  head.add(new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),M));
+  for(let i=0;i<3;i++){const pr=new THREE.Group();pr.rotation.z=i*2.094;const c=new THREE.Mesh(new THREE.ConeGeometry(.05,.42,5).rotateX(Math.PI/2),M);c.position.set(0,.13,.2);c.rotation.x=-.3;pr.add(c);head.add(pr)}
+  head.visible=false;scene.add(head)}
+ const handPos=()=>{camera.updateMatrixWorld();return camera.localToWorld(V(.28,-.25,-.5))};
+ const peerOf=id=>peers.get(id);
+ const peerPt=(id,up)=>{const p=peerOf(id);return p?p.g.position.clone().setY(p.g.position.y+up):null};
+ function hide(){if(line)line.visible=false;if(head)head.visible=false}
+ function end(){C.st=null;C.reel=false;hide()}
+ C.fire=()=>{
+  if(!P.on||P.rag||P.down||P.mantle||P.use||C.st)return;
+  if(!has()){msg('You need a Rescue claw',1.4);return}
+  if(C.cd>0){msg('Claw recharging ('+Math.ceil(C.cd)+' s)',1);return}
+  if(P.st<10){msg('Too tired to fire the claw',1.4);return}
+  const o=P.p.clone(),d=look(P.yaw,P.pitch),h=march(o,d,C.RANGE);
+  let fr=null,ft=1e9;
+  for(const [id,p] of peers){const c=p.g.position.clone();c.y+=1;const t=c.clone().sub(o).dot(d);if(t<1||t>C.RANGE)continue;if(c.distanceTo(o.clone().addScaledVector(d,t))<1.3&&t<ft){ft=t;fr={id,p,t}}}
+  if(fr&&h&&h.pt&&h.pt.distanceTo(o)<fr.t-.5)fr=null;
+  if(!fr&&!h){msg('Nothing in range to hook',1.2);return}
+  const need=!!(fr&&(fr.p.r||fr.p.dn||(fr.p.h&&(fr.p.h[0]||fr.p.h[1]))));
+  mk();P.st-=8;C.cd=C.CD;
+  const hand=handPos(),n=!fr&&h&&h.n?h.n.clone():null,pt=fr?peerPt(fr.id,1):h.pt.clone();
+  C.st={phase:'fly',t:0,kind:fr?(need?'haul':'friend'):'wall',id:fr?fr.id:null,pt,n,tp:n?pt.clone().addScaledVector(n,.85).add(V(0,.1,0)):null,pos:hand.clone(),stuck:0,name:fr?fr.p.n:''};
+  if(Net.open)Net.send({t:'x',k:'claw',a:'hook',p:pt.toArray().map(v=>+v.toFixed(1))});
+  msg(need?'Claw away: hauling '+fr.p.n:fr?'Claw away: reeling to '+fr.p.n:'Claw away!',.9);if(typeof thump==='function')thump(300,.06,.2);Evt.emit('claw',{kind:C.st.kind})};
+ function arrive(){const s=C.st;
+  if(s.kind==='haul'){if(Net.open)Net.send({t:'x',k:'claw',a:'haul',to:s.id,p:P.p.toArray().map(v=>+v.toFixed(1))});s.phase='wait';s.t=0;msg('Hauling '+s.name+'\u2026',1.4);return}
+  s.phase='reel';s.t=0;s.stuck=0;C.reel=true;P.hand=[null,null];P.handLost=[0,0];P.v.set(0,0,0);P.regrab=.4;P.mantle=null;msg(s.kind==='friend'?'Reeling in\u2026':'Reeling in\u2026',.8)}
+ function finish(blocked){const s=C.st;
+  if(s.kind==='wall'&&!blocked&&s.n){
+   if(s.n.y>=WALK_NY){const fl=floorAt(P.p.x,P.p.z,P.p.y+1,P.p.y-4);if(fl!==null)P.p.y=fl+EYE+.05;P.v.set(0,0,0);P.groundT=.25;msg('Claw landing',.8)}
+   else{const a=s.pt.clone(),b=s.n.clone();P.hand=[{pt:a.clone(),n:b.clone()},{pt:a,n:b}];P.handLost=[0,0];P.grip=true;P.wn.copy(b);P.regrab=0;P.v.set(0,0,0);msg('Hooked on!',.8)}}
+  else{P.v.set(0,0,0);if(!blocked&&s.kind==='friend')msg('Reached '+s.name,.8)}
+  end()}
+ // called every physics substep while reeling (the player is moved directly, no gravity)
+ C.step=sdt=>{try{const s=C.st;if(!s||s.phase!=='reel'){C.reel=false;return}
+  s.t+=sdt;P.regrab=Math.max(P.regrab,.3);
+  const tp=s.kind==='wall'?s.tp:peerPt(s.id,EYE);if(!tp){end();return}
+  const d=tp.clone().sub(P.p),dist=d.length(),stop=s.kind==='wall'?.35:2;
+  if(dist<=stop){finish(false);return}
+  const speed=Math.min(18,5+s.t*26),stepLen=Math.min(speed*sdt,dist-stop*.5),prev=P.p.clone();
+  P.p.addScaledVector(d.multiplyScalar(1/dist),stepLen);P.v.set(0,0,0);resolve(P.p,P.v);
+  s.stuck=prev.distanceTo(P.p)<stepLen*.3?s.stuck+sdt:0;
+  if(s.stuck>.35||s.t>3.4)finish(true)}catch(e){console.warn('[claw step]',e);end()}};
+ // a teammate's claw is hauling ME: fly toward them (called every physics substep)
+ C.pullStep=sdt=>{const pl=C.pull;pl.t+=sdt;const tg=peerPt(pl.from,EYE)||pl.to,d=tg.clone().sub(P.p),dist=d.length();
+  if(dist<2.2||pl.t>3.2){C.pull=null;P.v.multiplyScalar(.25);return}
+  d.multiplyScalar(Math.min(14,4+pl.t*14)/dist);d.y+=2;P.v.lerp(d,Math.min(1,10*sdt));P.hand=[null,null];P.handLost=[0,0];P.regrab=Math.max(P.regrab,.3)};
+ C.recv=m=>{if(m.a==='hook'&&m.p)remote.set(m.id,{pt:V(...m.p),t:0});
+  else if(m.a==='haul'&&m.to===Net.myId&&m.p){if(P.rag&&typeof getUp==='function')getUp();C.pull={from:m.id,to:V(...m.p),t:0};P.st=Math.min(P.stMax,P.st+10);msg('Hauled in by a teammate!',1.5);Evt.emit('hauled',{})}};
+ C.frame=dt=>{C.cd=Math.max(0,C.cd-dt);
+  const s=C.st;
+  if(s&&(P.rag||P.down||!P.on)){end()}
+  else if(s){s.t+=s.phase==='reel'?0:dt;const hand=handPos();
+   if(s.phase==='fly'){const tgt=s.kind==='wall'?s.pt:(peerPt(s.id,1)||s.pt),d=tgt.clone().sub(s.pos),dist=d.length(),mv=80*dt;
+    if(dist<=mv+.3||s.t>1.4){s.pos.copy(tgt);arrive()}else s.pos.addScaledVector(d,mv/dist)}
+   else if(s.phase==='wait'&&s.t>1.8){end();return}
+   if(C.st){const tip=s.phase==='reel'?(s.kind==='wall'?s.pt:(peerPt(s.id,1)||s.pt)):(s.phase==='wait'?(peerPt(s.id,1)||s.pos):s.pos);
+    setLine(line,hand,tip);head.visible=true;head.position.copy(tip);head.lookAt(tip.x+(tip.x-hand.x),tip.y+(tip.y-hand.y),tip.z+(tip.z-hand.z))}}
+  // other players' claws (visual only)
+  for(const [id,r] of remote){r.t+=dt;const peer=peerOf(id);let ln=rl.get(id);if(!ln){ln=mkLine();rl.set(id,ln)}
+   if(r.t>2.4||!peer){ln.visible=false;remote.delete(id);continue}setLine(ln,peer.g.position.clone().setY(peer.g.position.y+1.3),r.pt)}};
+ C.safe=dt=>{try{C.frame(dt)}catch(e){console.warn('[claw]',e);C.st=null;C.reel=false;C.pull=null;hide()}};
+ addEventListener('keydown',e=>{if(!e.repeat&&K&&e.code===K.claw){try{C.fire()}catch(er){console.warn('[claw fire]',er)}}});
+ return C})();
+const Ctx={THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,mkCase,pickKind,startRag,respawn,dirty:()=>{invDirty=true},world:worldGroup,
  get SURF(){return SURF},get PEAK(){return PEAK},get PX(){return PX},get PZ(){return PZ},get SPAWN_R(){return SPAWN_R},get post(){return post},
  get menuBase(){return{pos:V(SPAWN.x-48,SPAWN.y+8,SPAWN.z+6),look:V(PX+6,SPAWN.y+(PEAK-SPAWN.y)*.42,PZ+8)}}};
 Evt.on('slip',()=>{P.slipT=1});
