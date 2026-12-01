@@ -114,14 +114,17 @@ const KINDS=[
  {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton set. Hang from it mid-wall to rest and regain stamina. It also catches falls',use:()=>Gear.usePiton()},
  {n:'Ice axe',m:'iceaxe',proc:'axe',e:'\u26CF\uFE0F',kg:1.4,s:.95,c:0x9fd8ff,w:2,msg:'Ice axe: keep it in a hand slot for icy rock',use:'pass'},
  {n:'Headlamp',m:'headlamp',proc:'lamp',e:'\u{1F526}',kg:.4,s:.45,c:0xfff0b0,w:3,msg:'Headlamp: press L to switch it on or off (battery)',use:'pass'},
- {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,msg:'Rescue claw: aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'}];
+ {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,msg:'Rescue claw: aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'},
+ {n:'Golden elixir',m:'elixir',proc:'elixir',e:'\u{1F9EA}',kg:.6,s:.6,c:0xffd24a,w:0,msg:'Golden elixir: fully restored!',use:()=>{P.hp=100;P.st=P.stMax;P.hu=Math.min(100,P.hu+60);P.te=Math.min(100,P.te+40)}},
+ {n:'Feather charm',m:'charm',proc:'charm',e:'\u{1FAB6}',kg:.2,s:.5,c:0x7ff0e0,w:0,msg:'Feather charm: no fall damage for 90 s',use:()=>{if(P.feather>25){msg('The charm is already active',1.2);return false}P.feather=90}}];
 // Using an item takes time: a windup animation with a progress bar. [animation, seconds, label]. ok() returns a reason if the item can't be used right now (checked BEFORE the windup).
-const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026']};
+const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026'],'Golden elixir':['eat',1.4,'Drinking the elixir\u2026'],'Feather charm':['inspect',.9,'Activating the charm\u2026']};
 for(const k of KINDS){const f=USEFX[k.n];if(f){k.anim=f[0];k.t=f[1];k.lbl=f[2]}}
 {const kf=n=>KINDS.find(k=>k.n===n);
  kf('Bandage').ok=kf('Medkit').ok=()=>P.hp>=100?'Already at full health':null;
  kf('Compass').ok=()=>P.compass>20?'Compass is already pointing the way':null;
  kf('Rope').ok=()=>P.rope>20?'Already roped up':null;
+ kf('Feather charm').ok=()=>P.feather>25?'The charm is already active':null;
  kf('Piton').ok=()=>Gear.canPiton()?null:'Aim at solid rock within reach'}
 const KW=KINDS.reduce((a,k)=>a+k.w,0);
 function pickKind(r=rnd){let x=r()*KW;for(let i=0;i<KINDS.length;i++){x-=KINDS[i].w;if(x<=0)return i}return 0}
@@ -131,27 +134,89 @@ function mkItem(ki,p,uses){const k=KINDS[ki],m=GLB.make(k.m)||(k.proc&&Gear.proc
 
 // ---- suitcases: the ONLY natural source of items. Open one (pick up key) and its contents spill out beside it.
 const CASE_KIND={n:'Suitcase',kg:0,s:1,c:0xffd090,use:'case',msg:'Suitcase popped open!'};
-const CASE_COL=[0xb5483a,0x2f5d8a,0x6b4a2b,0x3f7a4f,0xc79a2b,0x5a3f7a],_caseMats={};
+// Three rarities. basic (white): 1-2 common items. rare (orange): 2-3 better items. ancient (dark stone, glowing runes): ONE powerful relic.
+// Rarity comes from the case position (hash), so every player sees the same cases; higher up the mountain means better odds. Rare/ancient cases show a light beam.
+const RARITY={
+ basic:{label:'basic',cols:[0xeeeae0,0xdad6ca],glow:0xffffff,glowA:.28,msg:'Suitcase popped open!',far:150},
+ rare:{label:'rare',cols:[0xe2761f],glow:0xff9a3a,glowA:.6,msg:'RARE suitcase! Something good inside\u2026',far:210,beam:5},
+ ancient:{label:'ancient',cols:[0x3b342c],glow:0x8ff0ff,glowA:.85,msg:'ANCIENT SUITCASE! A relic stirs\u2026',far:280,beam:12}};
+const CASE_LOOT={
+ basic:[['Mushroom',5],['Bandage',6],['Piton',5],['Headlamp',3],['Rope',1],['Compass',1]],
+ rare:[['Medkit',4],['Lantern',3],['Rope',3],['Ice axe',3],['Supply pack',3],['Rescue claw',3],['Binoculars',2],['Compass',2],['Headlamp',1]],
+ ancient:[['Golden elixir',4],['Feather charm',4],['Rescue claw',2],['Medkit',2]]};
+const _caseMats={};
 let _cg=null;
 function caseParts(){if(_cg)return _cg;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);return _cg={base:B(.92,.2,.6),lid:B(.92,.14,.6),band:B(.94,.04,.62),latch:B(.07,.06,.03),cap:B(.09,.09,.09),hA:B(.04,.1,.04),hB:B(.3,.04,.05)}}
 function caseMat(c,r=.7,m=0){const k=c+'_'+r+'_'+m;return _caseMats[k]||(_caseMats[k]=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,flatShading:true}))}
-function mkCaseMesh(col){const G=caseParts(),body=caseMat(col),trim=caseMat(0x2a2320,.8),gold=caseMat(0xd9b24a,.4,.6),g=new THREE.Group();
+function emMat(c,e,ei,r=.5,m=.2){const k='e'+c+'_'+e+'_'+ei;return _caseMats[k]||(_caseMats[k]=new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:ei,roughness:r,metalness:m,flatShading:true}))}
+function rollRarity(p){const u=hash32(Math.round(p.x*10)+','+Math.round(p.z*10))/4294967296,fr=clamp(p.y/Math.max(40,PEAK),0,1),a=.035+.04*fr,r=.22+.14*fr;return u<a?'ancient':u<a+r?'rare':'basic'}
+function mkCaseMesh(col,rar='basic'){const G=caseParts(),A=rar==='ancient',R=rar==='rare',
+ body=A?caseMat(0x3b342c,.95,.1):caseMat(col),trim=A?caseMat(0x1d1a16,.9):R?caseMat(0x3a2410,.7):caseMat(0x2a2320,.8),
+ gold=A?emMat(0x40e0d0,0x30d8c8,1.6,.3,.4):R?caseMat(0xffc040,.35,.7):caseMat(0xd9b24a,.4,.6),
+ band=A?emMat(0x7ff0e0,0x30d8c8,1.2,.4,.2):R?caseMat(0xffc040,.4,.6):trim,g=new THREE.Group();
  const put=(geo,m,x,y,z,par=g)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);par.add(o);return o};
- put(G.base,body,0,.1,0);put(G.band,trim,0,.2,0);
+ put(G.base,body,0,.1,0);put(G.band,band,0,.2,0);
  const lid=new THREE.Group();lid.position.set(0,.2,-.3);g.add(lid);put(G.lid,body,0,.07,.3,lid);
  put(G.latch,gold,-.22,.2,.31);put(G.latch,gold,.22,.2,.31);
- for(const sx of [-1,1])for(const sz of [-1,1])put(G.cap,trim,sx*.45,.1,sz*.29);
+ for(const sx of [-1,1])for(const sz of [-1,1])put(G.cap,A||R?gold:trim,sx*.45,.1,sz*.29);
  put(G.hA,trim,-.13,.3,.3,lid);put(G.hA,trim,.13,.3,.3,lid);put(G.hB,trim,0,.36,.3,lid);
+ if(A)for(let i=-1;i<=1;i++)put(G.cap,gold,i*.26,.16,.3,lid);      // glowing runes on the lid
+ if(A||R)g.scale.setScalar(A?1.15:1.05);
  g.userData.lid=lid;return g}
-// contents: optional list of item NAMES; otherwise 2-3 random items
-function mkCase(p,contents){const m=mkCaseMesh(CASE_COL[(Math.random()*CASE_COL.length)|0]),g=new THREE.Group();g.add(m);
- const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:0xffd090,transparent:true,opacity:.35,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));glow.scale.set(2.2,2.2,1);glow.position.y=.3;g.add(glow);
- g.position.set(p.x,p.y+.01,p.z);g.rotation.y=Math.random()*6.28;g.userData={k:CASE_KIND,ki:-1,uses:null,base:p.y+.01,ph:0,contents:contents||null,mesh:m,glow};worldGroup.add(g);items.push(g);return g}
-function placeCase(x,z,yRef,contents){const f=floorAt(x,z,yRef+3,yRef-4);if(f===null)return null;return mkCase(V(x,f,z),contents)}
-function openCase(it){const d=it.userData,k=KINDS,names=d.contents,list=[];
- if(names)for(const n of names){const i=k.findIndex(q=>q.n===n);if(i>=0)list.push(i)}else{const n=2+(Math.random()<.35?1:0);for(let i=0;i<n;i++)list.push(pickKind(Math.random))}
- list.forEach((ki,i)=>{const a=Math.random()*6.283+i*2.1,x=it.position.x+Math.cos(a)*1.15,z=it.position.z+Math.sin(a)*1.15,fy=floorAt(x,z,d.base+1.6,d.base-2.5);mkItem(ki,V(x,fy===null?d.base:fy,z))});
- if(d.mesh&&d.mesh.userData.lid)d.mesh.userData.lid.rotation.x=-1.9;if(d.glow)d.glow.visible=false;it.rotation.z=0}
+// contents: optional list of item NAMES (forces a basic look unless rar is given); otherwise rolled from the rarity's loot table when opened
+function mkCase(p,contents,rar){rar=rar||(contents?'basic':rollRarity(p));const R=RARITY[rar]||RARITY.basic,col=R.cols[(Math.random()*R.cols.length)|0],m=mkCaseMesh(col,rar),g=new THREE.Group();g.add(m);
+ const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:R.glow,transparent:true,opacity:R.glowA,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));const gs=rar==='ancient'?3.6:rar==='rare'?2.8:2.2;glow.scale.set(gs,gs,1);glow.position.y=.3;g.add(glow);
+ let beam=null;if(R.beam){const w=rar==='ancient'?.45:.3;beam=new THREE.Mesh(new THREE.CylinderGeometry(w*.6,w,R.beam,10,1,true),new THREE.MeshBasicMaterial({color:R.glow,transparent:true,opacity:.22,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));beam.position.y=R.beam/2;g.add(beam)}
+ g.position.set(p.x,p.y+.01,p.z);g.rotation.y=Math.random()*6.28;
+ g.userData={k:Object.assign({},CASE_KIND,{msg:R.msg}),ki:-1,uses:null,base:p.y+.01,ph:p.x*.3+p.z,contents:contents||null,mesh:m,glow,glowS:gs,beam,rar,rarLabel:R.label,far:R.far};worldGroup.add(g);items.push(g);return g}
+function placeCase(x,z,yRef,contents,rar){const f=floorAt(x,z,yRef+3,yRef-4);if(f===null)return null;return mkCase(V(x,f,z),contents,rar)}
+function lootPick(pool,n){const bag=pool.map(([nm,w])=>[KINDS.findIndex(q=>q.n===nm),w]).filter(a=>a[0]>=0),out=[];
+ for(let i=0;i<n&&bag.length;i++){const tot=bag.reduce((t,a)=>t+a[1],0);let x=Math.random()*tot,j=0;for(;j<bag.length-1;j++){x-=bag[j][1];if(x<=0)break}out.push(bag[j][0]);bag.splice(j,1)}return out}
+function openCase(it){const d=it.userData,rar=d.rar||'basic',names=d.contents;let list=[];
+ if(names){for(const n of names){const i=KINDS.findIndex(q=>q.n===n);if(i>=0)list.push(i)}}
+ else list=lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,rar==='ancient'?1:rar==='rare'?2+(Math.random()<.5?1:0):1+(Math.random()<.45?1:0));
+ CaseFx.start(it,list,rar)}
+// ---- opening animations: basic = quick pop; rare = shake, glow swell, burst of orange light; ancient = long rumble, runes flare, slow lid, shockwave and the relic floats out
+const CaseFx=(()=>{const F={list:[],pops:[]};
+ const ease=u=>{u=Math.max(0,Math.min(1,u));return u*u*(3-2*u)};
+ F.start=(it,list,rar)=>{const d=it.userData,A=rar==='ancient',R=rar==='rare';
+  const S={it,d,rar,list,t:0,lid:d.mesh&&d.mesh.userData.lid,spawned:0,burst:false,sp:null,ring:null,
+   openT:A?2.0:R?.8:.2,openD:A?1.1:R?.2:.25,spawnT:A?2.5:R?.8:.35,dur:A?3.4:R?1.6:.75};
+  if(!d.beam&&(A||R)){}                                                     // (opened by another route: nothing to do)
+  if(A||R){S.sp=Props.sparks(A?40:24,RARITY[rar].glow);S.sp.material.size=A?.38:.3;it.add(S.sp)}
+  d.glow.visible=true;F.list.push(S);
+  if(typeof thump==='function')thump(A?55:R?110:160,A?.5:.12,A?.45:.25)};
+ function burst(S){S.burst=true;const it=S.it,d=S.d,A=S.rar==='ancient',R=S.rar==='rare';
+  if(A||R){const ring=new THREE.Mesh(new THREE.RingGeometry(.8,1,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:RARITY[S.rar].glow,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));ring.position.y=.25;it.add(ring);S.ring=ring}
+  S.flash=1;if(typeof thump==='function')thump(A?90:R?140:200,A?.3:.15,A?.5:.3);
+  if(typeof Life!=='undefined'&&Life.puff)try{Life.puff(it.position.clone().setY(it.position.y+.4),'snow',A?22:R?16:8,A?3:2.2,.3)}catch(e){}}
+ function spawnOne(S,ki,i){const it=S.it,d=S.d,a=Math.random()*6.283+i*2.1,x=it.position.x+Math.cos(a)*1.15,z=it.position.z+Math.sin(a)*1.15,fy=floorAt(x,z,d.base+1.6,d.base-2.5),
+   o=mkItem(ki,V(x,fy===null?d.base:fy,z));if(!o)return;
+  const from=V(it.position.x,d.base+.55,it.position.z),to=o.position.clone(),A=S.rar==='ancient';
+  o.userData.pop={t:0,dur:A?1.25:.55,from,to,h:A?2.5:S.rar==='rare'?1.8:1.1};o.position.copy(from);o.userData.base=from.y;F.pops.push(o)}
+ F.update=dt=>{const T=performance.now()/1000;
+  // idle shimmer on rare / ancient cases that are still closed
+  for(const it of items){const d=it.userData;if(!d.beam||d.opening)continue;if(it.position.distanceToSquared(P.p)>d.far*d.far)continue;
+   d.beam.material.opacity=.18+.09*Math.sin(T*2+d.ph);d.glow.material.opacity=RARITY[d.rar].glowA*(.8+.2*Math.sin(T*3+d.ph));const g=d.glowS*(1+.06*Math.sin(T*3+d.ph));d.glow.scale.set(g,g,1)}
+  for(let i=F.list.length-1;i>=0;i--){const S=F.list[i],it=S.it,d=S.d,A=S.rar==='ancient',R=S.rar==='rare';S.t+=dt;
+   const pre=Math.min(1,S.t/S.openT),amp=S.t<S.openT?pre*(A?.05:R?.035:.012):0;
+   it.rotation.x=(Math.random()-.5)*amp*2;it.rotation.z=(Math.random()-.5)*amp*2;
+   if(S.lid)S.lid.rotation.x=-1.9*ease((S.t-S.openT)/S.openD);
+   // glow swells while charging, flashes on the burst, then fades
+   const gs=d.glowS*(1+(S.t<S.openT?pre*.9:0)+(S.flash||0)*1.6);d.glow.scale.set(gs,gs,1);d.glow.material.opacity=Math.min(1,RARITY[S.rar].glowA*(.7+pre*.6)+(S.flash||0)*.5)*(S.t>S.dur?Math.max(0,1-(S.t-S.dur)*2):1);
+   if(d.beam){d.beam.visible=true;const k=S.t<S.openT?.25+pre*.55:S.burst?Math.max(.1,1-(S.t-S.openT)*.5):0;d.beam.material.opacity=k;d.beam.scale.set(1+(S.flash||0)*1.5,S.burst?1+(S.flash||0)*.6:1,1+(S.flash||0)*1.5)}
+   if(S.t>=S.openT&&!S.burst)burst(S);
+   if(S.flash)S.flash=Math.max(0,S.flash-dt*1.8);
+   if(S.ring){const k=Math.min(1,(S.t-S.openT)/(A?1.4:.8));S.ring.scale.setScalar(.5+k*(A?9:5));S.ring.material.opacity=.9*(1-k);if(k>=1){it.remove(S.ring);S.ring=null}}
+   if(S.sp)S.sp.userData.update(dt);
+   while(S.spawned<S.list.length&&S.t>=S.spawnT+S.spawned*.14){spawnOne(S,S.list[S.spawned],S.spawned);S.spawned++}
+   if(S.t>S.dur+.6&&S.spawned>=S.list.length){if(S.sp)it.remove(S.sp);if(S.ring)it.remove(S.ring);if(d.beam)d.beam.visible=false;d.glow.visible=false;it.rotation.x=it.rotation.z=0;F.list.splice(i,1)}}
+  for(let i=F.pops.length-1;i>=0;i--){const o=F.pops[i],pp=o.userData.pop;if(!pp||!o.parent){F.pops.splice(i,1);continue}
+   pp.t+=dt;const u=Math.min(1,pp.t/pp.dur),y=pp.from.y+(pp.to.y-pp.from.y)*u+Math.sin(u*Math.PI)*pp.h;
+   o.position.set(pp.from.x+(pp.to.x-pp.from.x)*u,y,pp.from.z+(pp.to.z-pp.from.z)*u);o.userData.base=y;
+   if(u>=1){o.userData.base=pp.to.y;delete o.userData.pop;F.pops.splice(i,1)}}};
+ F.safe=dt=>{try{F.update(dt)}catch(e){console.warn('[casefx]',e);F.list.length=0;F.pops.length=0}};
+ return F})();
 
 // ---- everything that needs the GLB models (async: textures decode first), per level
 let glbReady=false;
@@ -188,7 +253,7 @@ async function buildProps(){
  {const lo=SPAWNP.y;for(const f of [.2,.42,.64]){const a=lo+(PEAK-lo)*(f-.06),b=lo+(PEAK-lo)*(f+.06),p=flat(a,b,30000,true);if(p&&!CAMPS.some(c=>c.userData.c.distanceToSquared(p)<30*30)){makeCamp(p,false);const q=flat(a,b);if(q)mkCase(q)}}}
  // items on the flat shelves of every tier + in the caves
  TIERS.forEach(([a,b])=>{for(let i=0;i<5;i++){const p=flat(a,b);if(!p)continue;mkCase(p)}});
- for(const f of FEAT)if(f.k==='cave'){const y=floorAt(f.ex+1.5,f.ez+1.5,f.ey+2,f.ey-4);if(y!==null)mkCase(V(f.ex+1.5,y,f.ez+1.5))}
+ for(const f of FEAT)if(f.k==='cave'){const y=floorAt(f.ex+1.5,f.ez+1.5,f.ey+2,f.ey-4);if(y!==null)mkCase(V(f.ex+1.5,y,f.ez+1.5),null,hash32('cave'+Math.round(f.ex)+','+Math.round(f.ez))%100<40?'ancient':'rare')}
  // luggage scattered around the landing zone: the first supplies (incl. healing) for a rough arrival
  {const ct=[['Bandage','Bandage','Mushroom'],['Medkit','Mushroom'],null];ct.forEach((c,k)=>{const a=k*2.1+.6,d=7+k*2.6;placeCase(SPAWN.x+Math.cos(a)*d,SPAWN.z+Math.sin(a)*d,SPAWN.y-1.8,c)})}
  for(const f of FEAT)if(f.k==='badge')mkBadge(f);
@@ -245,7 +310,7 @@ const ScoutShield=(()=>{
  const notify=()=>{if(state.invalid)return;state.invalid=true;Game.antiCheatInvalid=true;try{msg('Integrity warning: this expedition will not count. Restore the original game files and reload.',5)}catch(e){} };
  const flag=(why,weight=1)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify()};
  const reset=()=>{state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false};
- Evt.on('item',e=>{if(e&&['pickup','drop','use'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true}}});
+ Evt.on('item',e=>{if(e&&['pickup','drop','use'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Golden elixir'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true}}});
  const apiCheck=()=>{
   try{if(typeof window.__ssNativeCheck==='function'&&!window.__ssNativeCheck())flag('a native browser API was replaced',1)}catch(e){flag('browser API integrity check failed',1)}
  };
@@ -439,7 +504,7 @@ function updateCompass(){const el=$('compass'),on=P.on&&P.compass>0;el.classList
 function updateWorld(dt){const cp=camera.position,T=Props.time.value;if(FX.k==='tremor'&&FX.v>.03&&P.on){cp.x+=(Math.random()-.5)*.11*FX.v;cp.y+=(Math.random()-.5)*.09*FX.v;cp.z+=(Math.random()-.5)*.11*FX.v}
  Scenery.update(dt,T,camera);if(Gfx.fogBoost!==fogTo){Gfx.fogBoost+=(fogTo-Gfx.fogBoost)*Math.min(1,dt*.8);if(Math.abs(Gfx.fogBoost-fogTo)<.02)Gfx.fogBoost=fogTo}
  for(const b of BADGES){if(b.got)continue;b.g.rotation.y+=dt*1.6;b.g.position.y+=Math.sin(T*2.2+b.ph)*.004;if(P.on&&b.g.position.distanceToSquared(P.p)<2.6*2.6){b.got=true;b.g.visible=false;P.badges++;Prog.badge(LV.id,P.badges,BADGES.length);msg(`Scout badge collected! ${P.badges}/${BADGES.length}`,2.5);thump(520,.18,.25)}}
- for(const it of items){const vis=it.position.distanceToSquared(cp)<150*150;it.visible=vis;if(vis&&it.userData.k.use!=='case'){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
+ for(const it of items){const fr=it.userData.far||150,vis=it.position.distanceToSquared(cp)<fr*fr;it.visible=vis;if(vis&&it.userData.k.use!=='case'){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
  for(const c of CAMPS)c.visible=c.userData.c.distanceToSquared(cp)<230*230;
  for(const f of FIRES){const near=f.pos.distanceToSquared(cp)<95*95;f.sparks.visible=near;if(near){f.sparks.userData.update(dt);f.flames.forEach((m,i)=>{const s=1+Math.sin(T*14+f.ph+i*2)*.14+Math.sin(T*23+i*1.7)*.08;m.scale.set(1+(s-1)*.45,s,1+(s-1)*.45);m.rotation.y=Math.sin(T*3+i)*.25})}}
  const cand=FIRES.map(f=>({f,d:f.pos.distanceToSquared(cp)})).filter(c=>c.d<85*85).sort((x,y)=>x.d-y.d);
@@ -499,9 +564,9 @@ function update(dt){tAcc+=dt;frame++;
    if(hit&&hit.y>.4&&vy<-4)lv=Math.max(lv,-vy);if(hit&&hit.y>.4&&vy<-10)impact=Math.max(impact,-vy)}}
  if(!P.mantle&&!P.rag){const by=P.p.y-.85,dd=sdf(P.p.x,by,P.p.z);if(dd<-.15){const n=nrm(P.p.x,by,P.p.z);P.p.addScaledVector(n,Math.min(1.5,.5-dd));const vn=P.v.dot(n);if(vn<0)P.v.addScaledVector(n,-vn)}}   // unstick
  if(lv>4&&!P.rag&&!hang)Evt.emit('land',{v:lv});
- if(impact){const d=(impact-10)*6.5*Mod.d.dmg;P.hp-=d;msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',2);Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
+ if(impact){const d=P.feather>0?0:(impact-10)*6.5*Mod.d.dmg;P.hp-=d;msg(d>0?(d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp':'Feather charm: soft landing',2);if(d>0)Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
  else if(!P.rag&&!hang&&!P.mantle&&P.groundT<=0&&P.v.y<-15)startRag(P.v.clone().multiplyScalar(.9),1.2);
- fallFx(dt,hang);Claw.safe(dt);
+ fallFx(dt,hang);Claw.safe(dt);CaseFx.safe(dt);
  if(P.tumble>0)P.tumble-=dt;if(P.rope>0)P.rope-=dt;if(P.compass>0)P.compass-=dt;if(P.slipT>0)P.slipT-=dt;
  if(!P.rag&&typeof Weather!=='undefined'){const wf=Weather.gust(dt,hang);P.v.x+=wf.x*dt;P.v.z+=wf.z*dt}
  {let nf=false;for(const f of FIRES)if(f.pos.distanceToSquared(P.p)<40){nf=true;break}
@@ -530,7 +595,7 @@ const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADG
  else{camera.position.set(P.p.x,P.p.y+(hang?Math.sin(tAcc*2)*.02:0),P.p.z);camera.rotation.set(P.pitch,P.yaw,hang?Math.sin(tAcc*1.7)*.015:0,'YXZ');updateArms(hang,moving)}
  if(!P.rag)Sys.run('animcam',()=>Anim.cam(dt,Ctx));
  let near=null,nd=2.7;for(const it of items){const d=it.position.distanceTo(P.p);if(d<nd){nd=d;near=it}}it_near=near;
- if(near&&!msgT)msg(near.userData.k.use==='case'?`${keyName(K.pickup)}: open suitcase`:`${keyName(K.pickup)}: pick up ${near.userData.k.n}`,.1);
+ if(near&&!msgT)msg(near.userData.k.use==='case'?`${keyName(K.pickup)}: open ${near.userData.rarLabel||''} suitcase`:`${keyName(K.pickup)}: pick up ${near.userData.k.n}`,.1);
  if(frame%3==0){const can=!!(findGrab(0)&&!P.mantle);$('cross').style.background=can?'#7dff7d':'#fff';$('cross').style.transform=can?'scale(1.8)':'none'}
  const kn=keyName,ht=TouchUI.on()?(P.rag?'Ragdoll! Tap JUMP to get up once you stop moving':hang?'Stick: climb · JUMP: lunge · tap GRAB again to let go':'Tap GRAB to hold on · push the stick all the way to run · tap a slot to use an item'):P.rag?`Ragdoll! ${kn(K.jump)} or ${kn(K.limp)} to get up when you stop moving`:hang?`${kn(K.fwd)}/${kn(K.back)}/${kn(K.left)}/${kn(K.right)} climb · ${kn(K.jump)} lunge · let go of ${kn(K.grab)}/${kn(K.grab2)} to drop`:`Hold ${kn(K.grab)} or ${kn(K.grab2)} to grab · ${kn(K.jump)} jump · ${kn(K.run)} run · ${kn(K.pickup)} pick up · ${kn(K.s1)}-${kn(K.s3)} use · ${kn(K.s4)}-${kn(K.s7)} pack (slower) · ${kn(K.drop)}+slot drop · ${kn(K.swap)}+slot swap · ${kn(K.limp)} go limp`;if(ht!==hintTxt){hintTxt=ht;$('hint').textContent=ht}
  updateBar();Sys.run('ragui',ragUI);
@@ -646,7 +711,7 @@ function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/su
    for(let k=0;k<RPAIR.length;k++){const a=rp[RPAIR[k][0]],b=rp[RPAIR[k][1]],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6,f=(l-RL[k])/l*.5;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f;b.x-=dx*f;b.y-=dy*f;b.z-=dz*f}
    if(it>=2)for(let i=0;i<RN;i++){const p=rp[i],r=RR[i],d=sdf(p.x,p.y,p.z);if(d<r){const n=nrm(p.x,p.y,p.z),q=rq[i],vx=p.x-q.x,vy=p.y-q.y,vz=p.z-q.z,vn=vx*n.x+vy*n.y+vz*n.z;p.addScaledVector(n,Math.min(1,r-d));
      if(vn<0){hit=Math.max(hit,(i<=2?1:.7)*-vn/sdt);const tx=vx-n.x*vn,ty=vy-n.y*vn,tz=vz-n.z*vn,fr=.93,bn=-vn*.12;q.set(p.x-(tx*fr+n.x*bn),p.y-(ty*fr+n.y*bn),p.z-(tz*fr+n.z*bn))}}}}}
- if(hit>13&&R.cd<=0){const d=(hit-12)*4*Mod.d.dmg;P.hp-=d;R.cd=.35;Evt.emit('hurt',{d});if(d>30)msg('OUCH!',1.2)}
+ if(hit>8.5&&R.cd<=0){R.cd=.35;if(P.feather>0)msg('Feather charm: soft landing',1.2);else{const d=(hit-8)*6.5*Mod.d.dmg;P.hp-=d;Evt.emit('hurt',{d});msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',1.4)}}   // ragdoll impacts (every fall above ~5 m ends in one): was (hit-12)*4 from hit>13, far too gentle
  const pel=rp[2],pq=rq[2],spd=Math.hypot(pel.x-pq.x,pel.y-pq.y,pel.z-pq.z)/sdt;R.spd=spd;
  P.p.copy(rp[0]);drawRag();
  if((R.t>R.min&&spd<1.5)||R.t>7)getUp();
@@ -655,6 +720,7 @@ function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/su
 // ---- quality of life: (S.warn) red vignette + hint while you fall fast, low health / stamina hints; (S.runToggle) press the run key to toggle sprint
 let fallEl=null,fallMsgT=0,lowSt=0,lowHp=0,runLatched=false;
 function fallFx(dt,hang){
+ if(P.feather>0)P.feather-=dt;
  if(!S.warn||!P.on){if(fallEl)fallEl.style.opacity=0;return}
  if(!fallEl){fallEl=document.createElement('div');fallEl.style.cssText='position:fixed;inset:0;z-index:5;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,#0000 40%,#d3202ccc 100%);transition:opacity .12s';document.body.appendChild(fallEl)}
  const fast=(!hang&&!P.rag&&!P.mantle)?-P.v.y:0;fallEl.style.opacity=Math.max(0,Math.min(.75,(fast-9)/14)).toFixed(2);

@@ -23,6 +23,10 @@ const Gear=(()=>{
   else if(kind==='claw'){const m=MS(0x9aa4b4);b(.16,.5,.16,MS(0x4a3a2a,{metalness:0,roughness:.9}),0,.25,0);b(.34,.12,.34,m,0,.56,0);
    for(let i=0;i<3;i++){const a=i*2.094,c=new THREE.Mesh(new THREE.ConeGeometry(.07,.5,5),m);c.position.set(Math.cos(a)*.2,.86,Math.sin(a)*.2);c.rotation.z=-Math.cos(a)*.55;c.rotation.x=Math.sin(a)*.55;g.add(c)}
    const r=new THREE.Mesh(new THREE.TorusGeometry(.2,.04,5,10),MS(0xd8c48a,{metalness:0,roughness:.9}));r.position.set(0,.05,0);r.rotation.x=Math.PI/2;g.add(r)}
+  else if(kind==='elixir'){const gl=MS(0xffd24a,{emissive:0xffa820,emissiveIntensity:.9,metalness:.2,roughness:.25});const bd=new THREE.Mesh(new THREE.CylinderGeometry(.24,.28,.55,8),gl);bd.position.y=.3;g.add(bd);
+   const nk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.25,8),gl);nk.position.y=.72;g.add(nk);b(.14,.1,.14,MS(0x6b4423,{metalness:0,roughness:.9}),0,.88,0)}
+  else if(kind==='charm'){const m=MS(0x7ff0e0,{emissive:0x30d8c8,emissiveIntensity:.9,metalness:.3,roughness:.3});const f=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),m);f.scale.set(.7,1.3,.35);f.position.y=.55;g.add(f);
+   const r=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,5,10),MS(0xd9b24a,{metalness:.7}));r.position.y=1;g.add(r)}
   return g};
  // ---------- pitons ----------
  const pitonMesh=(p,n)=>{const m=D.proc('piton');m.scale.setScalar(.3);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),n.clone());Ctx.world.add(m);return m};
@@ -92,7 +96,7 @@ const Gear=(()=>{
   for(const pl of D.plates){if(pl.done)continue;if(pl.mid.distanceToSquared(cam)>70*70)continue;const oa=occupied(pl.a),ob=occupied(pl.b);pl.a.ring.material.emissiveIntensity=oa?2.2:.5+.3*Math.sin(tt);pl.b.ring.material.emissiveIntensity=ob?2.2:.5+.3*Math.sin(tt+1.5);
    if(!pl._hint&&(pl.a.g.position.distanceToSquared(cam)<36||pl.b.g.position.distanceToSquared(cam)<36)){pl._hint=1;Ctx.msg('Twin plates: stand on one, a friend (or a heavy item) on the other',3.5)}
    if(oa&&ob&&(oa!==1||ob!==1)){pl.t+=dt;if(pl.t>1.2){pl.done=true;const s=Store.get('plates_'+Zone.level+Mode.kind+(Mode.daily?Cal.day():''),[]);s.push(pl.fi);Store.set('plates_'+Zone.level+Mode.kind+(Mode.daily?Cal.day():''),s);
-     const y=pl.mid.y;Ctx.mkCase(V(pl.mid.x+1.6,y,pl.mid.z),['Medkit','Piton','Piton']);Ctx.mkCase(V(pl.mid.x-1.6,y,pl.mid.z));Ctx.msg('The plates hum. A supply cache appears!',4);Evt.emit('plates',{});if(typeof Exped!=='undefined')Exped.award('plates');if(typeof Sfx!=='undefined')Sfx.fanfare()}}else pl.t=0}}
+     const y=pl.mid.y;Ctx.mkCase(V(pl.mid.x+1.6,y,pl.mid.z),['Medkit','Piton','Piton'],'rare');Ctx.mkCase(V(pl.mid.x-1.6,y,pl.mid.z));Ctx.msg('The plates hum. A supply cache appears!',4);Evt.emit('plates',{});if(typeof Exped!=='undefined')Exped.award('plates');if(typeof Sfx!=='undefined')Sfx.fanfare()}}else pl.t=0}}
  // ---------- DOM ----------
  let hud;function ui(){if(hud||!document.body)return;const st=document.createElement('style');st.textContent=`#pump{position:fixed;left:calc(50% - min(33vw,310px) - 50px);bottom:26px;display:flex;gap:6px;pointer-events:none}#pump i{display:block;width:12px;height:34px;border:3px solid var(--cream);border-radius:8px;background:#0d1b1c;position:relative;overflow:hidden}#pump b{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(#f8c93c,#f2501e)}
  #dnb{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,#0000 40%,#b3261e99 100%);color:#fff;text-align:center;padding-top:16vh;font-size:30px;text-shadow:0 3px 0 #000a;z-index:6}#dnb small{display:block;font-size:15px;margin-top:6px}#rvb{position:fixed;left:50%;top:58%;width:200px;margin-left:-100px;height:14px;border:3px solid var(--cream);border-radius:9px;background:#0008;z-index:6;pointer-events:none}#rvb i{display:block;height:100%;background:#7fd22f}
