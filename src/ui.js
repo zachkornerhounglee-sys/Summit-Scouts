@@ -257,8 +257,3 @@ Game.loaded=()=>{if(Game.bootDone)return;Game.bootDone=true;const l=$('boot');Ga
 Game.failBoot=t=>{const l=$('boot');if(!l||Game.bootDone||l._failing)return;l._failing=1;const st=$('lstage');if(st)st.textContent='Something went wrong. The menu will open in a moment.';setTimeout(()=>{if(!Game.bootDone){Game.bootDone=true;l.classList.add('done');setTimeout(()=>l.remove(),900)}},2500)};
 {const TP=TouchUI.on()?TIPS_T:TIPS;let i=Math.floor(Math.random()*TP.length);$('ltip').textContent='Tip: '+TP[i];const iv=setInterval(()=>{if(!$('boot')||$('boot').classList.contains('done'))return clearInterval(iv);i=(i+1)%TP.length;$('ltip').textContent='Tip: '+TP[i]},3500)}
 $('introb').onclick=async()=>{if(!Game.ready){banner('The world is still loading');return}await playIntroWithoutMenu()};
-
-// ---- 3D menu: tilt the whole menu scene toward the mouse (CSS reads --mx/--my on #menu; see "3D MENU" in index.html)
-{const m=$('menu');if(m&&!TouchUI.on()&&!matchMedia('(prefers-reduced-motion:reduce)').matches){let raf=0,tx=0,ty=0;
- addEventListener('pointermove',e=>{if(e.pointerType==='touch'||m.classList.contains('hide'))return;tx=e.clientX/innerWidth*2-1;ty=e.clientY/innerHeight*2-1;
-  if(!raf)raf=requestAnimationFrame(()=>{raf=0;m.style.setProperty('--mx',tx.toFixed(3));m.style.setProperty('--my',ty.toFixed(3))})},{passive:true})}}

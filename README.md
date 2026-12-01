@@ -159,5 +159,5 @@ One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show a
 - **Climbing:** easier mantle (12 stamina, ledges up to 1.6 m), step-up assist for small lips, unstick from rock, faster one-handed climbing, shorter regrab lockouts, keys reset on alt-tab.
 - **Falls hurt more:** damage starts at 10 m/s and scales x6.5; red vignette and hints while falling fast; low health / stamina hints (settings: Warnings). New setting: sprint toggle.
 - **Rescue claw** (new item, found in suitcases): aim and press **H**. Rock: reel to it (land standing on flat ground, latch on steep rock). Teammate: reel to them, or haul them in if they are stuck (ragdolled, hanging, down). 5 s recharge, 8 stamina. Touch menu has a Claw button.
-- **Menus:** grouped, two-column controls list; 3D menu (mouse tilt, wooden plank buttons, slab cards).
+- **Menus:** grouped, two-column controls list; 3D-look menu (wooden plank buttons, slab cards; static so buttons never move under the cursor).
 - Missing from this zip because they were never uploaded: `src/audio.js`, `src/anim.js` (keep your originals). The duplicate `scenery_1.js` / `social_1.js` uploads were left out.
