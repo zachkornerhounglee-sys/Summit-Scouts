@@ -564,7 +564,7 @@ function update(dt){tAcc+=dt;frame++;
    if(hit&&hit.y>.4&&vy<-4)lv=Math.max(lv,-vy);if(hit&&hit.y>.4&&vy<-10)impact=Math.max(impact,-vy)}}
  if(!P.mantle&&!P.rag){const by=P.p.y-.85,dd=sdf(P.p.x,by,P.p.z);if(dd<-.15){const n=nrm(P.p.x,by,P.p.z);P.p.addScaledVector(n,Math.min(1.5,.5-dd));const vn=P.v.dot(n);if(vn<0)P.v.addScaledVector(n,-vn)}}   // unstick
  if(lv>4&&!P.rag&&!hang)Evt.emit('land',{v:lv});
- if(impact){const d=P.feather>0?0:(impact-10)*6.5*Mod.d.dmg;P.hp-=d;msg(d>0?(d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp':'Feather charm: soft landing',2);if(d>0)Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
+ if(impact){const d=P.feather>0?0:fallDmg(impact);P.hp-=d;msg(d>0?(d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp':'Feather charm: soft landing',2);if(d>0)Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
  else if(!P.rag&&!hang&&!P.mantle&&P.groundT<=0&&P.v.y<-15)startRag(P.v.clone().multiplyScalar(.9),1.2);
  fallFx(dt,hang);Claw.safe(dt);CaseFx.safe(dt);
  if(P.tumble>0)P.tumble-=dt;if(P.rope>0)P.rope-=dt;if(P.compass>0)P.compass-=dt;if(P.slipT>0)P.slipT-=dt;
@@ -580,8 +580,8 @@ if(rest)P.st=Math.min(P.stMax,P.st+dt*12*FX.R*(1-Math.min(.45,P.W*.012)));else i
  // survival
  P.time+=dt;fxTick(dt);const alt=Math.max(0,P.p.y);P.hu=Math.max(0,P.hu-dt*.13*Mod.d.hunger);let tte=biomeAt(alt).te;if((tte<60||LV.id===2)&&!(frame%6)){P.shel=covered(P.p.x,P.p.y,P.p.z,12)}
 if(tte<60&&P.shel)tte+=26;if(FX.k==='blizzard')tte=Math.max(0,tte-30*FX.v);P.te+=(tte-(typeof Weather!=='undefined'?Weather.coldOffset():0)-P.te)*dt*.08;
- if(LAVA.length&&!P.rag){
-const feet=P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(P.p.x-f.x,P.p.z-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(P.p.x,P.p.z,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*55;msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
+ if(LAVA.length){
+const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(bx-f.x,bz-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(bx,bz,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*55;msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
  const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.5:1);
 
  ScoutShield.audit(dt);
@@ -672,6 +672,10 @@ function drawRag(){for(let i=0;i<RN;i++)RM.sph[i].position.copy(rp[i]);
  _rm.makeBasis(_ra,_rb,_rc);RM.bp.quaternion.setFromRotationMatrix(_rm);RM.bp.position.copy(rp[1]).add(rp[2]).multiplyScalar(.5).addScaledVector(_rc,.42).addScaledVector(_rb,.1)}
 // ragdoll feel: RAG_TS slows the whole simulation clock (1 = original), RAG_G is its gravity (player gravity is 22)
 const RAG_TS=.78,RAG_G=17;
+// ONE fall-damage formula for every landing (standing or ragdolled). v = impact speed in standing-player units (player gravity 22).
+// The ragdoll sim runs at lower gravity + a verlet solver that soaks up speed, so its body speed is converted back (RAG_DMGV) to what the same fall would hit at standing.
+const RAG_DMGV=Math.sqrt(22/RAG_G)*1.05;
+function fallDmg(v){return v>10?(v-10)*6.5*Mod.d.dmg:0}
 function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos(P.yaw),sn=Math.sin(P.yaw),fy=P.p.y-EYE,dt0=RAG_TS/240;
  for(let i=0;i<RN;i++){const jz=(Math.random()-.5)*.1,x=TPL[i][0],y=TPL[i][1];rp[i].set(P.p.x+c*x+sn*jz,fy+y,P.p.z-sn*x+c*jz);
   const k=1+(y-.85)*.6;rq[i].set(rp[i].x-vel.x*k*dt0+(Math.random()-.5)*.02,rp[i].y-vel.y*dt0,rp[i].z-vel.z*k*dt0+(Math.random()-.5)*.02)}
@@ -707,11 +711,12 @@ function ragUI(){if(!RUI.el){const st=document.createElement('style');st.textCon
 function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/sub;let hit=0;
  for(let s=0;s<sub;s++){
   for(let i=0;i<RN;i++){const p=rp[i],q=rq[i],x=p.x,y=p.y,z=p.z;p.x+=(x-q.x)*.9995;p.y+=(y-q.y)*.9995-RAG_G*sdt*sdt;p.z+=(z-q.z)*.9995;q.set(x,y,z)}
+  let cvx=0,cvy=0,cvz=0;for(let i=0;i<RN;i++){cvx+=rp[i].x-rq[i].x;cvy+=rp[i].y-rq[i].y;cvz+=rp[i].z-rq[i].z}cvx/=RN*sdt;cvy/=RN*sdt;cvz/=RN*sdt;   // body velocity this sub-step (before contacts and bones slow parts of it)
   for(let it=0;it<4;it++){
    for(let k=0;k<RPAIR.length;k++){const a=rp[RPAIR[k][0]],b=rp[RPAIR[k][1]],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6,f=(l-RL[k])/l*.5;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f;b.x-=dx*f;b.y-=dy*f;b.z-=dz*f}
    if(it>=2)for(let i=0;i<RN;i++){const p=rp[i],r=RR[i],d=sdf(p.x,p.y,p.z);if(d<r){const n=nrm(p.x,p.y,p.z),q=rq[i],vx=p.x-q.x,vy=p.y-q.y,vz=p.z-q.z,vn=vx*n.x+vy*n.y+vz*n.z;p.addScaledVector(n,Math.min(1,r-d));
-     if(vn<0){hit=Math.max(hit,(i<=2?1:.7)*-vn/sdt);const tx=vx-n.x*vn,ty=vy-n.y*vn,tz=vz-n.z*vn,fr=.93,bn=-vn*.12;q.set(p.x-(tx*fr+n.x*bn),p.y-(ty*fr+n.y*bn),p.z-(tz*fr+n.z*bn))}}}}}
- if(hit>8.5&&R.cd<=0){R.cd=.35;if(P.feather>0)msg('Feather charm: soft landing',1.2);else{const d=(hit-8)*6.5*Mod.d.dmg;P.hp-=d;Evt.emit('hurt',{d});msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',1.4)}}   // ragdoll impacts (every fall above ~5 m ends in one): was (hit-12)*4 from hit>13, far too gentle
+     if(vn<0){hit=Math.max(hit,-(cvx*n.x+cvy*n.y+cvz*n.z));const tx=vx-n.x*vn,ty=vy-n.y*vn,tz=vz-n.z*vn,fr=.93,bn=-vn*.12;q.set(p.x-(tx*fr+n.x*bn),p.y-(ty*fr+n.y*bn),p.z-(tz*fr+n.z*bn))}}}}}
+ const hv=hit*RAG_DMGV;if(hv>10&&R.cd<=0){R.cd=.35;if(P.feather>0)msg('Feather charm: soft landing',1.2);else{const d=fallDmg(hv);P.hp-=d;Evt.emit('hurt',{d});msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',1.4)}}   // ragdoll impacts use the same formula as a standing landing (they used to hurt far less)
  const pel=rp[2],pq=rq[2],spd=Math.hypot(pel.x-pq.x,pel.y-pq.y,pel.z-pq.z)/sdt;R.spd=spd;
  P.p.copy(rp[0]);drawRag();
  if((R.t>R.min&&spd<1.5)||R.t>7)getUp();

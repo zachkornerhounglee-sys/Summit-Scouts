@@ -98,7 +98,7 @@ const Life=(()=>{
       if(sp>2.5&&r.p.distanceToSquared(cp)<110*110){if(typeof Sfx!=='undefined')Sfx.pebbles(r.p.clone(),r.r>.2?4:2);if(sp>5)L.puff(r.p,'rock',3,1,.35)}}}
     }
    // hazard: a fast rock close to the player hurts (only if the difficulty allows)
-   if(L.hazard&&!r.hit&&r.r>.17&&r.v.length()>7&&r.p.distanceTo(P.p)<.8+r.r&&P.on&&!P.rag){r.hit=true;const dmg=Math.round(6+r.v.length()*.9)*(Mod.d.dmg||1);P.hp-=dmg;Evt.emit('hurt',{d:dmg,src:'rock'});Ctx.msg('Rockfall!',1.5)}
+   if(L.hazard&&!r.hit&&r.r>.17&&r.v.length()>7&&r.p.distanceTo(P.p)<.8+r.r&&P.on){r.hit=true;const dmg=Math.round(6+r.v.length()*.9)*(Mod.d.dmg||1);P.hp-=dmg;Evt.emit('hurt',{d:dmg,src:'rock'});Ctx.msg('Rockfall!',1.5)}
    if(r.b>7||r.t>10||r.p.y<-8||(r.v.lengthSq()<.04&&r.b>1)){L.rocks.splice(i,1);continue}
    rqq.setFromAxisAngle(r.w.clone().normalize(),r.w.length()*dt);r.q.premultiply(rqq);rq.compose(r.p,r.q,rsc.setScalar(r.r));rockM.setMatrixAt(n++,rq)}
   rockM.count=n;rockM.instanceMatrix.needsUpdate=true}

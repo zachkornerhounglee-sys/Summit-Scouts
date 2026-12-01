@@ -52,7 +52,7 @@ A short code can't find another computer by itself, so a free public PeerJS matc
 - **W / A / S / D while hanging**: climb up / sideways / down. Your hands slide along the wall with you, so you climb continuously with no re-grabbing. Near a flat ledge, keep holding W and you pull yourself over it.
 - **Space while hanging**: lunge in the direction you are looking (jump between holds). Space on the ground: jump. Shift: run. E: use nearby item. Esc: menu.
 - **Angle matters.** Climbing is fastest on slabs (leaning back), normal on vertical walls, and slow and tiring on overhangs and ceilings. Walking is slower uphill (much slower on steep slopes) and faster downhill.
-- **Ragdoll.** Hard landings and long falls send you limp: a physics skeleton tumbles down the rock with a third-person camera, and you take extra damage from each hard impact. Get up with Space (or C) once you stop moving. Press **C** any time to go limp on purpose.
+- **Ragdoll.** Hard landings and long falls send you limp: a physics skeleton tumbles down the rock with a third-person camera, and you take the same fall damage as a standing landing from the same height (one shared formula, so ragdolling is no longer safer), and lava and rockfall hurt while you are limp too. Get up with Space (or C) once you stop moving. Press **C** any time to go limp on purpose.
 - Pulling over a ledge (mantle) needs a ledge within hand reach, costs stamina and takes a moment. You can't mantle off a steep overhang.
 - Hanging drains stamina. Rest on ledges, flat ground and by campfires to recover.
 
