@@ -47,6 +47,7 @@ const page=p=>{
 ['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
 const menu=$('menu');menu.classList.toggle('pause-mode',p==='ppause'||(p==='pset'&&pauseContext));
 document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');
+$('menu').classList.toggle('widepage',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');   // the Tip note would sit on top of wide pages
 try{Exped.preview(p==='pcust')}catch{}if(p==='pexp')buildExp();if(p==='pcust')buildCust();if(p==='pjournal')buildJournal()}
 ;
 Game.openPauseMenu=()=>{pauseContext=true;page('ppause')};

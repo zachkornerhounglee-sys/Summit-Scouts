@@ -23,7 +23,8 @@
  var canPre=location.protocol!=='file:'&&(function(){try{return document.createElement('link').relList.supports('preload')}catch(e){return false}})();
  function arm(){clearTimeout(wd);wd=setTimeout(go,12000)}
  function go(){if(started)return;started=true;clearTimeout(wd);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run()}
- function run(){var k=0,gx=0;window.__bootCap=.45;window.__bootSet(canPre?.34:.04,'Starting the engine…');
+ function run(){if(!window.__Ban){document.body.textContent='Game files are incomplete (src/ban.js is missing). Re-download the game.';return}window.__Ban.gate(runGame)}
+ function runGame(){var k=0,gx=0;window.__bootCap=.45;window.__bootSet(canPre?.34:.04,'Starting the engine…');
   L.forEach(function(x){var s=document.createElement('script');s.src=x[0];s.async=false;
    s.onload=s.onerror=function(ev){if(ev&&ev.type==='error')failed.push(x[0]);k++;gx+=x[1];window.__bootSet(canPre?.34+.11*k/L.length:.04+.41*gx/total);if(k===L.length)done()};
    document.body.appendChild(s)})}

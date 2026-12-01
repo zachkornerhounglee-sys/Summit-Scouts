@@ -162,3 +162,7 @@ One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show a
 - **Suitcase rarities:** white (basic) = 1-2 common items; orange (rare) = 2-3 better items and a light beam; ancient (dark stone, glowing runes, tall beam) = ONE powerful relic. Odds are roughly 66 / 28 / 6 % and improve higher up the mountain; cave cases are always rare (40% ancient). Each tier has its own opening animation (quick pop / shake + light burst / long rumble, slow lid, shockwave, relic floats out). New relics: **Golden elixir** (full health, stamina, food, warmth) and **Feather charm** (no fall damage for 90 s); they only come from ancient cases. Loot tables are `CASE_LOOT` and odds are `rollRarity` in `src/main.js`.
 - **Menus:** grouped, two-column controls list; 3D-look menu (wooden plank buttons, slab cards; static so buttons never move under the cursor).
 - Missing from this zip because they were never uploaded: `src/audio.js`, `src/anim.js` (keep your originals). The duplicate `scenery_1.js` / `social_1.js` uploads were left out.
+
+
+## Anti-cheat ban
+Confirmed tampering (repeated within 60 s) bans the device: `src/ban.js` saves the ban in 5 places, `boot.js` refuses to start the game while it exists, and only the unlock code lifts it. Optional remote ban list: `server/ban-worker.js` (see comments). A purely local ban cannot stop someone who edits the game files; only the server list can.

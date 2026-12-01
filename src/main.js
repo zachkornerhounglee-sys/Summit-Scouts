@@ -300,7 +300,7 @@ const P={
 p:SPAWN.clone(),v:V(),yaw:0,pitch:0,hp:100,st:100,hu:100,te:100,on:false,paused:false,inv:[],hand:[null,null],handLost:[0,0],bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{},W:0,dig:null,rag:null,binos:false,stMax:100,grip:false,regrab:0,hangT:0,wn:V(0,0,1),tumble:0,groundT:0,mantle:null,summit:false,slipT:0,time:0,badges:0,cp:null,compass:0,rope:0};
 const ScoutShield=(()=>{
  const coreFns={update,tick,pickup,useSlot,respawn,onInput};
- const state={last:null,flags:0,invalid:false,allow:{hp:false,st:false,hu:false,te:false,rope:false,compass:false},inventoryEvent:false,lastApiCheck:0,seenScripts:new WeakSet()};
+ const state={last:null,flags:0,hard:[],invalid:false,allow:{hp:false,st:false,hu:false,te:false,rope:false,compass:false},inventoryEvent:false,lastApiCheck:0,seenScripts:new WeakSet()};
  const pack=()=>({
   p:[P.p.x,P.p.y,P.p.z],v:[P.v.x,P.v.y,P.v.z],
   hp:P.hp,st:P.st,hu:P.hu,te:P.te,time:P.time,rope:P.rope,compass:P.compass,
@@ -308,7 +308,10 @@ const ScoutShield=(()=>{
  });
  const invKey=(s)=>s.bag.map((id,i)=>id==null?null:String(id)+':'+String(s.uses[i]==null?'':s.uses[i])).filter(Boolean).sort().join('|');
  const notify=()=>{if(state.invalid)return;state.invalid=true;Game.antiCheatInvalid=true;try{msg('Integrity warning: this expedition will not count. Restore the original game files and reload.',5)}catch(e){} };
- const flag=(why,weight=1)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify()};
+ // flag(why, weight, banWeight): weight voids the run (3 = voided). banWeight (optional) only counts for TAMPER signals that real play can't cause;
+ // the device is banned when banWeight adds up to 8 within 60 s, so one odd glitch never bans anyone but repeated cheating does. Physics/lag checks never ban.
+ const flag=(why,weight=1,ban=0)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify();
+  if(ban){const now=Date.now();state.hard.push({t:now,w:ban});state.hard=state.hard.filter(h=>now-h.t<60000);if(state.hard.reduce((a,h)=>a+h.w,0)>=8){try{window.__Ban&&window.__Ban.trigger(why)}catch(e){}}}};
  const reset=()=>{state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false};
  Evt.on('item',e=>{if(e&&['pickup','drop','use'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Golden elixir'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true}}});
  const apiCheck=()=>{
@@ -316,7 +319,7 @@ const ScoutShield=(()=>{
  };
  const verify=()=>{
   if(Net.open)return;
-  if(update!==coreFns.update||tick!==coreFns.tick||pickup!==coreFns.pickup||useSlot!==coreFns.useSlot||respawn!==coreFns.respawn||onInput!==coreFns.onInput)flag('a core game function was replaced',2);
+  if(update!==coreFns.update||tick!==coreFns.tick||pickup!==coreFns.pickup||useSlot!==coreFns.useSlot||respawn!==coreFns.respawn||onInput!==coreFns.onInput)flag('a core game function was replaced',2,8);
   if((++state.lastApiCheck%90)===0)apiCheck();
  };
  // Detect injected script elements. CSP blocks inline scripts and unapproved script origins as a second layer.
@@ -326,7 +329,7 @@ const ScoutShield=(()=>{
    if(!n||n.nodeType!==1)continue;
    const scripts=[];if(n.tagName==='SCRIPT')scripts.push(n);if(n.querySelectorAll)scripts.push(...n.querySelectorAll('script'));
    for(const el of scripts){if(state.seenScripts.has(el))continue;state.seenScripts.add(el);const src=el.getAttribute('src');
-    if(!src){flag('an inline script was injected after boot',3);continue}
+    if(!src){flag('an inline script was injected after boot',3,4);continue}
     try{const u=new URL(src,location.href);if(!allowed.has(u.origin))flag('an unapproved script origin was injected',1)}catch(e){flag('a malformed script was injected',2)}
    }
   }});
@@ -359,10 +362,10 @@ const ScoutShield=(()=>{
    const value=P[key];if(!Number.isFinite(value)){flag('invalid '+key+' value',3);P[key]=last[key];continue}
    if(value<0||value>max){flag('out-of-range '+key+' value',2);P[key]=clamp(value,0,max)}
   }
-  if(P.hp-last.hp>.15&&!state.allow.hp){flag('health increased without a used healing item',2);P.hp=last.hp}
-  if(P.hu-last.hu>.15&&!state.allow.hu){flag('hunger increased without a used food item',2);P.hu=last.hu}
-  const stGainLimit=dt*28+.65;if(P.st-last.st>stGainLimit&&!state.allow.st){flag('stamina refill exceeded normal recovery',2);P.st=last.st+stGainLimit}
-  if(P.te-last.te>3.6&&!state.allow.te){flag('warmth increased faster than normal recovery',2);P.te=last.te+3.6}
+  if(P.hp-last.hp>.15&&!state.allow.hp){flag('health increased without a used healing item',2,2);P.hp=last.hp}
+  if(P.hu-last.hu>.15&&!state.allow.hu){flag('hunger increased without a used food item',2,2);P.hu=last.hu}
+  const stGainLimit=dt*28+.65;if(P.st-last.st>stGainLimit&&!state.allow.st){flag('stamina refill exceeded normal recovery',2,2);P.st=last.st+stGainLimit}
+  if(P.te-last.te>3.6&&!state.allow.te){flag('warmth increased faster than normal recovery',2,2);P.te=last.te+3.6}
   if(!Number.isFinite(P.rope)||P.rope<-.08||P.rope>90.2){flag('invalid rope boost timer',2);P.rope=clamp(Number.isFinite(P.rope)?P.rope:0,0,90)}else if(P.rope<0)P.rope=0
   else if(P.rope-last.rope>dt+.2&&!state.allow.rope){flag('rope boost timer was extended without using a rope',2);P.rope=last.rope-dt}
   else if(last.rope>dt+.2&&P.rope>last.rope-.001){flag('rope boost timer was frozen',2);P.rope=Math.max(0,last.rope-dt)}
@@ -374,9 +377,9 @@ const ScoutShield=(()=>{
   if(!Number.isFinite(P.time)||P.time<last.time-.01||P.time-last.time>dt+.12||P.time-last.time<dt*.5){flag('expedition timer was modified or paused',2);P.time=last.time+dt}
   const badUses=Array.isArray(P.bag)&&Array.isArray(P.uses)&&P.bag.length===7&&P.uses.length===7&&P.uses.some((u,i)=>{if(P.bag[i]==null)return u!=null;if(u==null)return false;const max=KINDS[P.bag[i]]&&KINDS[P.bag[i]].uses;return !Number.isInteger(u)||!max||u<1||u>max});
   if(!Array.isArray(P.bag)||P.bag.length!==7||!Array.isArray(P.uses)||P.uses.length!==7||P.bag.some(k=>k!=null&&(!Number.isInteger(k)||k<0||k>=KINDS.length))||badUses){
-   flag('invalid inventory structure',3);P.bag=last.bag.slice(0,7);while(P.bag.length<7)P.bag.push(null);P.uses=last.uses.slice(0,7);while(P.uses.length<7)P.uses.push(null);
+   flag('invalid inventory structure',3,4);P.bag=last.bag.slice(0,7);while(P.bag.length<7)P.bag.push(null);P.uses=last.uses.slice(0,7);while(P.uses.length<7)P.uses.push(null);
   }else if(invKey(now)!==invKey(last)&&!state.inventoryEvent){
-   flag('inventory changed without a real pickup, drop or use',3);P.bag=last.bag.slice();P.uses=last.uses.slice();invDirty=true;
+   flag('inventory changed without a real pickup, drop or use',3,4);P.bag=last.bag.slice();P.uses=last.uses.slice();invDirty=true;
   }
   state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false;
  }
