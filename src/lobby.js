@@ -72,7 +72,7 @@ const Lobby=(()=>{
   const pc=canvasTex(512,128,()=>{});prompt=billboard(pc,2.6,.65);prompt.position.set(-.9,.75,0);prompt.renderOrder=11;dg.add(prompt);
   // ---------- outside: drifting clouds + wing ----------
   const cm=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.9});
-  for(let i=0;i<46;i++){const side=i%2?1:-1,c=new THREE.Mesh(new THREE.SphereGeometry(3+rng()*7,8,6),cm);c.scale.set(1.5,.4,1.2);c.position.set(side*(7+rng()*70),-10+rng()*14,Z0*4+rng()*(Z1-Z0)*4);g.add(c);clouds.push(c)}
+  for(let i=0;i<46;i++){const side=i%2?1:-1,c=new THREE.Mesh(new THREE.SphereGeometry(3+rng()*7,8,6),cm);c.scale.set(1.5,.4,1.2);c.position.set(side*(26+rng()*70),-10+rng()*14,Z0*4+rng()*(Z1-Z0)*4);g.add(c);clouds.push(c)}
   const wing=new THREE.Mesh(new THREE.BoxGeometry(14,.22,3.4),M(0xb9bcc4));wing.position.set(-W-8,.2,-1.5);wing.rotation.z=.02;g.add(wing);
   g.visible=false;LG=g;CAB=cab;Ctx.scene.add(g);
   // door interaction: click the door / press E
@@ -97,9 +97,11 @@ const Lobby=(()=>{
  // ---------- people ----------
  function basic(col,hat){
   const g=new THREE.Group(),m=c=>new THREE.MeshStandardMaterial({color:c,roughness:.8,flatShading:true});
-  const body=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,.9,10),m(col));body.position.y=1.0;g.add(body);
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.27,12,10),m(0xf1c9a0));head.position.y=1.7;g.add(head);
-  const cap=new THREE.Mesh(new THREE.ConeGeometry(.3,.28,10),m(hat));cap.position.y=1.95;g.add(cap);
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.5,5,12),m(col));body.position.y=1.0;g.add(body);
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.34,16,12),m(0xf1c9a0));head.position.y=1.72;g.add(head);
+  for(const x of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),m(0x14110f));e.scale.set(.8,1.3,.6);e.position.set(x*.12,.04,.31);head.add(e);const c=new THREE.Mesh(new THREE.SphereGeometry(.05,8,6),m(0xf08a7a));c.scale.set(1,.6,.3);c.position.set(x*.2,-.08,.28);head.add(c)}
+  const sm=new THREE.Mesh(new THREE.TorusGeometry(.07,.016,6,12,Math.PI),m(0x3a1f1a));sm.rotation.z=Math.PI;sm.position.set(0,-.1,.32);head.add(sm);
+  const cap=new THREE.Mesh(new THREE.ConeGeometry(.34,.3,10),m(hat));cap.position.y=2.03;g.add(cap);
   const leg=new THREE.CylinderGeometry(.11,.12,.6,8);for(const x of[-.14,.14]){const l=new THREE.Mesh(leg,m(0x33405a));l.position.set(x,.3,0);g.add(l)}
   const pk=new THREE.Mesh(new THREE.BoxGeometry(.5,.65,.28),m(0xa0522d));pk.position.set(0,1.05,.3);g.add(pk);
   const arm=new THREE.CylinderGeometry(.08,.09,.7,8),arms=[];for(const x of[-1,1]){const a=new THREE.Mesh(arm,m(col)),pv=new THREE.Group();pv.position.set(x*.42,1.35,0);a.position.y=-.3;pv.add(a);g.add(pv);arms.push(pv)}

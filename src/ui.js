@@ -1,6 +1,6 @@
 // Menu + settings + multiplayer pairing UI. Loaded BEFORE main.js so menus work even if the 3D world fails.
 const $=id=>document.getElementById(id);
-const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:1,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a'};
+const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:0,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a',skinCol:'#ffa21c',hairCol:null,shirtCol:'#e9e0b4',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:0,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:0};
 // ---- rebindable keys (stored as KeyboardEvent.code). main.js reads S.keys live, so rebinding takes effect immediately.
 const ACTIONS=[['grab','Grab, both hands (hold)','Mouse0'],['grab2','Grab, alt (hold)','Mouse2'],['fwd','Forward / climb up','KeyW'],['back','Back / climb down','KeyS'],['left','Left','KeyA'],['right','Right','KeyD'],['run','Run','ShiftLeft'],['jump','Jump / lunge / get up','Space'],
  ['pickup','Pick up item','KeyE'],['limp','Go limp (ragdoll)','KeyC'],['zoom','Binocular zoom (hold)','KeyZ'],['drop','Drop: hold + slot key','KeyQ'],['swap','Swap hands/pack: hold + slot key','KeyR'],
@@ -44,7 +44,7 @@ addEventListener('unhandledrejection',e=>banner('Error: '+(e.reason&&e.reason.me
 let pauseContext=false;
 let settingsReturn='home';
 const page=p=>{
-['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
+['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal','plog','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
 const menu=$('menu');menu.classList.toggle('pause-mode',p==='ppause'||(p==='pset'&&pauseContext));
 document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');
 $('menu').classList.toggle('widepage',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');   // the Tip note would sit on top of wide pages
@@ -77,6 +77,18 @@ $('setback').onclick=()=>{const target=settingsReturn;settingsReturn='home';if(t
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{S.name=$('name').value||'Scout';S.col=$('col').value;S.hat=$('hat').value;save();page('home')});
 
 ['name','col','hat','packCol','accCol'].forEach(i=>{const e=$(i);if(e)e.addEventListener('input',()=>{if(i==='name')S.name=e.value||'Scout';else if(i==='packCol'||i==='accCol')S[i]=e.value;else S[i]=e.value;save();try{Exped.refreshPreview()}catch{}})});
+// ---- scout look (skin, hair, outfit colours + style pickers). Ids: lkSkin, lkHair, lkShirt, lkShorts, lkSocks, lkBoots / lkHairStyle, lkSash, lkSleeves, lkLegs, lkFace
+const LOOK_COL={lkSkin:'skinCol',lkHair:'hairCol',lkShirt:'shirtCol',lkShorts:'shortsCol',lkSocks:'socksCol',lkBoots:'bootsCol'},LOOK_SEL={lkHairStyle:'hairStyle',lkSash:'sashStyle',lkSleeves:'sleeveStyle',lkLegs:'legStyle',lkFace:'faceStyle'};
+const LOOK_DEF={skinCol:'#ffa21c',hairCol:null,shirtCol:'#e9e0b4',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:0,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:0};
+function lookSync(){for(const id in LOOK_COL){const e=$(id);if(e)e.value=S[LOOK_COL[id]]||(id==='lkHair'?S.skinCol:'#ffffff')}for(const id in LOOK_SEL){const e=$(id);if(e)e.value=S[LOOK_SEL[id]]|0}}
+function lookChanged(){save();try{Exped.refreshPreview()}catch{}}
+for(const id in LOOK_COL){const e=$(id);if(e)e.addEventListener('input',()=>{S[LOOK_COL[id]]=e.value;if(id==='lkSkin'&&!S.hairCol){const h=$('lkHair');if(h)h.value=e.value}lookChanged()})}
+for(const id in LOOK_SEL){const e=$(id);if(e)e.addEventListener('change',()=>{S[LOOK_SEL[id]]=+e.value;lookChanged()})}
+{const r=$('lkReset');if(r)r.onclick=()=>{Object.assign(S,LOOK_DEF);lookSync();lookChanged()}}
+{const r=$('lkRandom');if(r)r.onclick=()=>{const pick=a=>a[Math.random()*a.length|0],hsl=(h,s,l)=>{const c=new (window.THREE?THREE.Color:Object)();if(c.setHSL){c.setHSL(h,s,l);return '#'+c.getHexString()}return '#ffa21c'},
+ skins=['#ffa21c','#f4c28a','#e0a070','#c68642','#8d5524','#ffd9b3','#7ed6a8','#8fb8ff','#ff8fb0'];
+ Object.assign(S,{skinCol:pick(skins),hairCol:Math.random()<.5?null:hsl(Math.random(),.55,.3+Math.random()*.3),shirtCol:hsl(Math.random(),.45,.7+Math.random()*.2),shortsCol:hsl(Math.random(),.45,.4+Math.random()*.3),socksCol:pick(['#f4f1ea','#f4f1ea','#d8e8ff','#ffd0d0','#2b2b2b']),bootsCol:hsl(.05+Math.random()*.08,.5,.25+Math.random()*.2),
+  hairStyle:Math.random()*6|0,sashStyle:Math.random()*3|0,sleeveStyle:Math.random()*2|0,legStyle:Math.random()<.3?1:0,faceStyle:Math.random()*3|0});lookSync();lookChanged()}}
 
 document.querySelectorAll('.start').forEach(b=>b.onclick=()=>begin());
 
@@ -238,7 +250,7 @@ $('xstart').onclick=()=>{Mod.set(xsel.diff);Store.set('chall',[...xsel.ch]);Expe
 function buildCust(){const fill=(id,names,kind)=>{const sel=$(id);sel.innerHTML='';names.forEach((n,i)=>{const o=document.createElement('option'),req=Exped.unlockReq(kind,i),ok=Exped.unlocked(kind,i);o.value=i;
   const b=req&&Exped.BADGES.find(b=>b[0]===req);o.textContent=ok?n:'\u{1F512} '+n+' ('+(b?b[1]:req)+')';o.disabled=!ok;sel.appendChild(o)});sel.value=S[id];if(sel.selectedOptions[0]&&sel.selectedOptions[0].disabled){S[id]=0;sel.value=0}
   sel.onchange=()=>{S[id]=+sel.value;save();try{Exped.refreshPreview()}catch{}}};
- fill('hatStyle',Anim.HATS,'hat');fill('packStyle',Anim.PACKS,'pack');fill('accStyle',Anim.ACCS,'acc');$('packCol').value=S.packCol;$('accCol').value=S.accCol;try{Exped.preview(true)}catch{}}
+ fill('hatStyle',Anim.HATS,'hat');fill('packStyle',Anim.PACKS,'pack');fill('accStyle',Anim.ACCS,'acc');$('packCol').value=S.packCol;$('accCol').value=S.accCol;lookSync();try{Exped.preview(true)}catch{}}
 // ---------- journal: badges, rankings, photos, climbs ----------
 function buildJournal(){const E=Exped,have=k=>!!E.badges[k],st=E.stats,B=$('jbody');
  const rank=Object.entries(E.best).map(([k,v])=>'<tr><td>'+k.replace(':',' \u00B7 ')+'</td><td>'+v.map(E.fmt).join(' \u00B7 ')+'</td></tr>').join('');
@@ -248,6 +260,10 @@ function buildJournal(){const E=Exped,have=k=>!!E.badges[k],st=E.stats,B=$('jbod
   +'<h2>Summit badges</h2><div id="jr">'+(E.journal.length?'':'<div class="lockn">None yet.</div>')+'</div><h2>Group photos</h2><div class="photos">'+(E.photos.length?E.photos.map(p=>'<img src="'+p.url+'" title="'+p.names+'">').join(''):'<div class="lockn">Press P near the summit.</div>')+'</div>';
  E.journal.slice(0,8).forEach(j=>{const r=document.createElement('div');r.className='jr';const c=document.createElement('canvas');c.width=c.height=108;r.appendChild(c);const t=document.createElement('div');t.textContent=new Date(j.date).toLocaleDateString()+' \u00B7 '+j.diff+' \u00B7 '+E.fmt(j.t)+' \u00B7 '+j.falls+' falls'+(j.done&&j.done.length?' \u00B7 '+j.done.join(', '):'');r.appendChild(t);$('jr').appendChild(r);E.badgeArt(c,{key:j.key,hue:j.hue,time:E.fmt(j.t),stars:j.stars,label:j.label})})}
 $('jour').onclick=()=>page('pjournal');
+// ---------- update log (newest first). To add an entry: put a new object at the TOP of UPDATE_LOG, and add the same text to CHANGELOG.md ----------
+const UPDATE_LOG=[{"v": "1.4", "t": "Pitons", "n": ["Pitons are now handholds: hammer one into rock, look at it and press grab to hang on it.", "Hanging on a piton costs no stamina and recovers about 16 per second, and loose or slippery rock can't shake you off.", "Pitons still catch falls (3 catches each)."]}, {"v": "1.3", "t": "Rescue claw", "n": ["The rescue claw now has 3 uses; the last launch uses it up. Messages show how many are left.", "Fixed the claw showing as black blocks: the cord is now a visible tan rope and the head is no longer metallic.", "Shiny metal gear (piton, ice axe, claw item) no longer renders near-black."]}, {"v": "1.2", "t": "Custom scouts", "n": ["New scout look based on the orange bean character: hair bun, cream shirt, sash, shorts, white socks and boots.", "Customise > Scout > Look: skin, hair, shirt, shorts, socks and boots colours; hair style, sash, sleeves, legs and face options; Random and Reset buttons.", "Your look is shared with teammates, the lobby and the summit photo.", "New saves start without a hat."]}, {"v": "1.1", "t": "Skydive", "n": ["No more parachute: you free-fall all the way into the sea.", "A headwind wall stops you flying toward the island, so you always splash down and swim ashore."]}];
+function buildLog(){const b=$('logbody');b.innerHTML='';for(const e of UPDATE_LOG){const h=document.createElement('h2'),u=document.createElement('ul');h.style.margin='12px 0 4px';h.textContent='v'+e.v+' \u00B7 '+e.t;u.style.cssText='margin:0 0 6px;padding-left:20px;text-align:left;font-size:14px';for(const n of e.n){const li=document.createElement('li');li.textContent=n;u.appendChild(li)}b.append(h,u)}}
+$('logb').onclick=()=>{buildLog();page('plog')};
 // ---------- loading screen ----------
 const TIPS_T=['Tap GRAB once to hold on, tap it again to let go. Your thumbs stay free.','Push the stick all the way out to run.','Tap the item slots at the top of the screen to use what you carry.','The ... button opens ping, rope, emotes, map and more.','Camps are checkpoints. Rest by the fire and you respawn there.','Wet rock is slippery: rain makes grips cost more stamina.','Heavy loads drain stamina. Drop what you do not need.'];
 const TIPS=['Camps are checkpoints. Rest by the fire and you respawn there.','Wet rock is slippery: rain makes grips cost more stamina.','A taut rope catches a falling friend. Press F near a teammate.','Hold G for emotes. Press X to ping a route for your team.','Heavy loads drain stamina. Drop what you do not need.','Hidden cairns glow faintly when you are close. Find them all.','Storms hit harder up high. Look for the forecast under the clock.','Press M for the expedition map. Waterfalls make good landmarks.'];

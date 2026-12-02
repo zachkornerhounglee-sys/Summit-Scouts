@@ -133,6 +133,7 @@ function signal(why,w,repeat){
 function isNative(f){try{return /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f))}catch(e){return false}}
 // Looks for a browser driven from outside (PowerShell/CDP/Selenium launching Chrome with a debug port) and for the page's built-ins being wrapped.
 function scan(){
+ if(typeof ownApi==='function'&&!ownApi()&&!rec)return trigger('security module replaced');
  try{if(navigator.webdriver===true)signal('automation flag (webdriver)',4)}catch(e){}
  try{if(/HeadlessChrome/i.test(navigator.userAgent))signal('headless browser',4)}catch(e){}
  try{var seen=false,er=new Error();Object.defineProperty(er,'stack',{get:function(){seen=true;return ''}});console.debug(er);if(seen)signal('debugger or DevTools attached',2)}catch(e){}   // only fires when something enabled the CDP Runtime domain
@@ -155,8 +156,16 @@ function gate(start){
    if(!r&&CFG.FAIL_CLOSED){done=true;document.body.textContent='Could not verify this device. Check your connection and reload.';return}
    fin(null)})});
  setTimeout(function(){if(!done)fin(null)},9000)}
+// a debugger pausing the page (breakpoints, step-through) stops every timer: if a 500 ms tick arrives >3 s late while the tab is visible, that was not the OS
+var lastTick=Date.now();
+setInterval(function(){var n=Date.now(),late=n-lastTick;lastTick=n;if(late>3000&&document.visibilityState==='visible'&&!rec)signal('page was paused (debugger?)',2)},500);
 // keep the ban alive while the page is open: re-create the screen / copies if anything is deleted
 setInterval(function(){if(!rec){scan();return}if(!host||!host.isConnected){shown=false;show(rec)}if(!intact(rec))writeAll(rec)},1500);
 try{window.addEventListener('storage',function(){if(rec&&!intact(rec))writeAll(rec)})}catch(e){}
-try{Object.defineProperty(window,'__Ban',{value:Object.freeze({gate:gate,trigger:trigger,signal:signal,get banned(){return !!rec}}),writable:false,configurable:false,enumerable:false})}catch(e){}
+var API=Object.freeze({gate:gate,trigger:trigger,signal:signal,sha:sha256,get banned(){return !!rec}});
+try{Object.defineProperty(window,'__Ban',{value:API,writable:false,configurable:false,enumerable:false})}catch(e){}
+// If something got to window.__Ban before us (a script injected ahead of the page that would swallow every signal and wave the game through) we cannot
+// remove it, but we CAN notice: ban the device right now, kill the game and keep checking.
+function ownApi(){try{return Object.getOwnPropertyDescriptor(window,'__Ban').value===API}catch(e){return false}}
+setTimeout(function(){if(!ownApi())trigger('security module replaced')},0);
 })();

@@ -1,16 +1,17 @@
 // Skydive: the prologue of every Storm Season / No Mercy expedition (single player). Global `Skydive`.
-// You start inside the cargo plane, jump when the light is green, free-fall dodging debris, bird flocks and storm cells, then a chute opens.
+// You start inside the cargo plane, jump when the light is green, free-fall dodging debris, bird flocks and storm cells, then you fall with NO parachute into the sea.
 // The drop zone is OUT AT SEA: you always splash down in the water (no way to simply steer onto the island), then a short swim cutscene
 // carries you to the landing zone on the shore. Each hit costs health (shown as hearts); bandages and medkits restore it like any other damage.
 // While it runs, main.js's update() hands control to Skydive.update() and skips normal physics/survival, and the expedition clock and
 // altitude records are paused (see expedition.js). On arrival the integrity monitor is re-based with ScoutShield.reset().
-// Phases: plane -> fall (chute opens near the surface) -> splash (dip under + resurface) -> swim (auto-swim to shore, SPACE/ENTER skips).
+// Phases: plane -> fall (no parachute, straight into the sea) -> splash (dip under + resurface) -> swim (auto-swim to shore, SPACE/ENTER skips).
 const Skydive=(()=>{
  const D={active:false,armed:false};
  let st=null,plane=null,beacon=null,hud=null,objs=[],geo=null,mats=null,styled=false,rig=null,rip=[],drops=[];
  const V3=THREE.Vector3,ab=new V3(),ac=new V3(),cp=new V3();
  const SPEED=42,JUMP_AUTO=8,HIT_HP=15;           // plane speed (m/s), seconds until auto-jump, base damage in health points (x difficulty)
  const HEART_HP=20;                               // 5 hearts = 100 health
+ const WALL=4;                                    // metres past the splash-zone centre (toward the island) that you can reach
  const LEASH=110;                                 // you can't drift further than this from the splash zone (a steady wind pushes you back)
  const SWIM_SPEED=3.4;                            // m/s, sets the swim cutscene length (clamped 6-16 s)
  // Sea level. If your level code exposes it (Ctx.WATER / Ctx.SEA / global WATER) it is used, otherwise 0. Set Skydive.WATER_Y to override.
@@ -113,7 +114,7 @@ const Skydive=(()=>{
   const bring=new THREE.Mesh(new THREE.RingGeometry(7,8.2,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x6fd8ff,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));
   bring.position.y=-129.7;beacon.add(bring);
   rig=buildRig();C.scene.add(rig);
-  st={phase:'plane',t:0,hd,th,inv:0,fallen:0,jumpHeld:true,chute:false,hits:0,gap:Mod.d.id==='expert'?24:34,lamp:0,tgt,wy,pt:0,sw:null,roll:0};
+  st={phase:'plane',t:0,hd,th,inv:0,fallen:0,jumpHeld:true,chute:false,hits:0,gap:Mod.d.id==='expert'?24:34,lamp:0,tgt,wy,pt:0,sw:null,roll:0,wallMsg:-9};
   D.active=true;hKey='';
   P.hand=[null,null];P.handLost=[0,0];P.grip=false;P.mantle=null;P.rag=null;P.use=null;P.dig=null;P.v.set(0,0,0);P.yaw=th+Math.PI;P.pitch=0;
   for(const a of C.arms){a.gl.visible=false;a.sl.visible=false}
@@ -183,7 +184,7 @@ const Skydive=(()=>{
    const left=Math.max(0,JUMP_AUTO-st.t);
    if(st.t<2.5)title('Jump light: RED','Brace\u2026');else title('GREEN \u2013 JUMP!','Press '+keyName(K.jump)+' to jump \u00B7 automatic in '+Math.ceil(left)+'s');
    q('#dvf').textContent='Look around with the mouse';q('#dvi').textContent='';
-   if((jEdge&&st.t>2.5)||st.t>=JUMP_AUTO){st.phase='fall';P.v.set(st.hd.x*SPEED*.6,-3,st.hd.z*SPEED*.6);P.yaw=st.th;P.pitch=-.65;title('');C.msg('Jump! Steer toward the beacon, dodge everything, splash down at sea',2.8);if(typeof thump==='function')thump(55,.25,.4)}
+   if((jEdge&&st.t>2.5)||st.t>=JUMP_AUTO){st.phase='fall';P.v.set(st.hd.x*SPEED*.6,-3,st.hd.z*SPEED*.6);P.yaw=st.th;P.pitch=-.65;title('');C.msg('Jump! No parachute: dodge everything and hit the water at the beacon',2.8);if(typeof thump==='function')thump(55,.25,.4)}
   }else if(st.phase==='fall'){
    const exp=Mod.d.id==='expert',run=!!keys[K.run],flare=!!keys[K.jump];
    const mx=(keys[K.right]?1:0)-(keys[K.left]?1:0),mz=(keys[K.fwd]?1:0)-(keys[K.back]?1:0),len=Math.hypot(mx,mz)||1;
@@ -194,8 +195,14 @@ const Skydive=(()=>{
    const prev=P.p.clone();P.p.addScaledVector(P.v,dt);
    // leash: the wind keeps you over the sea near the splash zone, so you can't steer onto the island
    {const lx=P.p.x-st.tgt.x,lz=P.p.z-st.tgt.z,ld=Math.hypot(lx,lz);if(ld>LEASH){const k=(ld-LEASH)*Math.min(1,dt*1.6)/ld;P.p.x-=lx*k;P.p.z-=lz*k}}
+   // island wall: you can never fly toward the island. Past the splash zone the wind shoves you back and cancels any motion toward land.
+   {const ax=(P.p.x-st.tgt.x)*st.hd.x+(P.p.z-st.tgt.z)*st.hd.z;
+    if(ax>WALL){P.p.x-=st.hd.x*(ax-WALL);P.p.z-=st.hd.z*(ax-WALL);const vt2=P.v.x*st.hd.x+P.v.z*st.hd.z;if(vt2>0){P.v.x-=st.hd.x*vt2;P.v.z-=st.hd.z*vt2}
+     if(st.t-st.wallMsg>3){st.wallMsg=st.t;C.msg('A fierce headwind blocks the way to the island. You have to splash down',2.2)}}
+    // while still short of the wall, only the distance TO the island is capped: sideways and backward steering is free
+   }
    // obstacles
-   if(!st.chute){st.fallen+=prev.y-P.p.y;if(st.fallen>=st.gap&&objs.length<34){st.fallen=0;spawnWave()}}
+   if(!st.chute){st.fallen+=prev.y-P.p.y;if(st.fallen>=st.gap&&objs.length<34&&P.p.y-st.wy>190){st.fallen=0;spawnWave()}}
    for(const o of objs){if(o.dead)continue;o.t+=dt;o.m.position.addScaledVector(o.vel,dt);
     if(o.type==='birds'){o.m.rotation.y=Math.atan2(o.vel.x,o.vel.z);o.m.children.forEach(b=>b.children.forEach(w=>{if(w.userData.sx)w.rotation.z=Math.sin(o.t*14+b.userData.ph)*.7*w.userData.sx}))}
     else if(o.type==='cloud'){const f=Math.max(0,Math.sin(o.t*3.1)*Math.sin(o.t*7.3));o.m.material.color.setRGB(.23+f*.7,.25+f*.65,.31+f*.3)}
@@ -206,7 +213,7 @@ const Skydive=(()=>{
    const SP=C.SPAWN,eyeGround=P.p.y-C.EYE;
    if(eyeGround<=st.wy+.1||eyeGround<SP.y-1.8-8){splash();return D.update(0,fwd,right)}
    const d=C.sdf(P.p.x,P.p.y-C.EYE,P.p.z);
-   if(!st.chute&&d<150){st.chute=true;C.msg('Chute deployed!  Steer to the beacon',2.4);for(const o of objs)C.scene.remove(o.m);objs=[]}
+   // NO PARACHUTE: you free-fall all the way down into the sea
    // safety: if you somehow reach solid ground before the water, treat it as a normal landing
    if(d<C.EYE+.15){const fl=C.floorAt(P.p.x,P.p.z,P.p.y+1,P.p.y-6);
     if(fl!==null){if(fl<st.wy+.5){splash();return D.update(0,fwd,right)}P.p.y=fl+C.EYE+.05;end(st.hits?'Touchdown!  '+st.hits+' hit'+(st.hits>1?'s':'')+' on the way down. Find a suitcase for bandages':'Perfect dive! Not a scratch');return}
@@ -214,8 +221,8 @@ const Skydive=(()=>{
    // HUD
    const dx=st.tgt.x-P.p.x,dz=st.tgt.z-P.p.z,dist=Math.hypot(dx,dz),f=fwd.x*dx+fwd.z*dz,rt=right.x*dx+right.z*dz;
    q('#dva b').style.transform='rotate('+Math.atan2(rt,f)+'rad)';q('#dvd').textContent='Splash zone '+Math.round(dist)+' m';
-   q('#dvi').textContent=Math.round(Math.max(0,eyeGround-st.wy))+' m to the water \u00B7 '+Math.round(-P.v.y)+' m/s'+(st.chute?' \u00B7 chute open':'');
-   q('#dvf').textContent=st.chute?'WASD steer':'WASD steer \u00B7 '+keyName(K.run)+' dive faster \u00B7 '+keyName(K.jump)+' flare';
+   q('#dvi').textContent=Math.round(Math.max(0,eyeGround-st.wy))+' m to the water \u00B7 '+Math.round(-P.v.y)+' m/s'+'';
+   q('#dvf').textContent='WASD steer \u00B7 '+keyName(K.run)+' dive faster \u00B7 '+keyName(K.jump)+' flare \u00B7 no parachute';
    title('');
   }else{
    if(water(dt,jEdge))return;

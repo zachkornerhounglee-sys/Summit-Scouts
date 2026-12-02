@@ -1,5 +1,5 @@
 // Gear: the "risk and teamwork" layer. Global `Gear`. Hooks into main.js through Ctx and a handful of one-line calls.
-//  pitons     : hammer one into rock you are looking at (<= 3.2 m). Hang from one mid-wall to rest (no stamina drain, stamina recovers). The nearest piton below you catches a fall (rope goes taut, you swing up
+//  pitons     : hammer one into rock you are looking at (<= 3.2 m), then GRAB it (look at it, press grab) to hang on it: no stamina drain and stamina recovers fast. The nearest piton below you catches a fall (rope goes taut, you swing up
 //               short). Each piton holds 3 catches and can rip out under a big shock. Pitons are shared with your teammates.
 //  ice axe    : carry it in a hand slot. Icy rock (steep alpine/caldera rock in snow, fog, storm or high up) drains grip faster and slips
 //               more, unless you hold the axe.
@@ -15,7 +15,7 @@ const Gear=(()=>{
  const rm=m=>m&&m.parent&&m.parent.remove(m),V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z),idx=n=>Ctx.KINDS.findIndex(k=>k.n===n),R=RNG(31337);
  const hasKind=(n,lo=0,hi=3)=>{const i=idx(n);for(let s=lo;s<hi;s++)if(Ctx.P.bag[s]===i)return true;return false};
  // ---------- procedural item models (about 1 unit tall, centred) ----------
- const MS=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.6,flatShading:true},o||{}));
+ const MS=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.5,metalness:.08,flatShading:true},o||{}));
  D.proc=kind=>{const g=new THREE.Group(),b=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o};
   if(kind==='piton'){b(.12,.9,.12,MS(0xb8c2d0),0,.5,0);const r=new THREE.Mesh(new THREE.TorusGeometry(.22,.06,6,10),MS(0xd8dee8));r.position.set(0,.9,0);g.add(r)}
   else if(kind==='axe'){const s=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,1,6),MS(0x6b4423,{metalness:0,roughness:.8}));s.position.y=.5;g.add(s);b(.5,.1,.14,MS(0xaab4c4),0,.96,0);b(.08,.2,.12,MS(0xaab4c4),.2,.88,0);b(.06,.14,.06,MS(0xaab4c4),0,.02,0)}
@@ -30,9 +30,13 @@ const Gear=(()=>{
   return g};
  // ---------- pitons ----------
  const pitonMesh=(p,n)=>{const m=D.proc('piton');m.scale.setScalar(.3);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),n.clone());Ctx.world.add(m);return m};
- function addAnchor(pos,n,mine){if(D.anchors.length>=8){const o=D.anchors.shift();rm(o.mesh)}D.anchors.push({pos:pos.clone(),mesh:pitonMesh(pos,n),holds:0,mine})}
+ function addAnchor(pos,n,mine){if(D.anchors.length>=8){const o=D.anchors.shift();rm(o.mesh)}D.anchors.push({pos:pos.clone(),n:n.clone(),mesh:pitonMesh(pos,n),holds:0,mine})}
  // Hang from a piton: while you are gripping the wall within reach of one (yours or a teammate's) you clip in and rest: no stamina drain, stamina and forearm pump recover.
  D.rest=null;
+ // The piton you are looking at (within reach): returns a grab point {pt,n,d,piton:true} so the normal GRAB key hangs you from it. Pitons are always solid holds.
+ D.aimPiton=(o,d,reach)=>{let best=null,bt=1e9;for(const a of D.anchors){const v=_a.copy(a.pos).sub(o),t=v.dot(d);if(t<.2||t>reach)continue;if(v.addScaledVector(d,-t).length()>.85+t*.12)continue;if(t<bt){bt=t;best=a}}
+  return best?{pt:best.pos.clone(),n:best.n.clone(),d:bt,piton:true}:null};
+ const _a=V();
  D.pitonRest=()=>{const P=Ctx.P;if(!P.on||P.rag||!(P.hand[0]||P.hand[1]))return null;for(const a of D.anchors){if(P.p.distanceTo(a.pos)<1.3)return a;for(let i=0;i<2;i++){const h=P.hand[i];if(h&&h.pt.distanceTo(a.pos)<1.25)return a}}return null};
  D.canPiton=()=>{const c=Ctx.camera,d=V(0,0,-1).transformDirection(c.matrixWorld);return !!Ctx.march(c.position,d,3.2)};
  D.usePiton=()=>{const c=Ctx.camera,d=V(0,0,-1).transformDirection(c.matrixWorld),h=Ctx.march(c.position,d,3.2);if(!h){Ctx.msg('Aim at solid rock within reach',1.6);return false}
@@ -54,7 +58,7 @@ const Gear=(()=>{
  const cell=pt=>Math.floor(pt.x/1.4)+','+Math.floor(pt.y/1.4)+','+Math.floor(pt.z/1.4),loose=c=>hash32(c+'|'+(Mode.daily?Cal.day():'k'))%100<6;
  D.broken_=pt=>{const t=D.broken.get(cell(pt));return t&&t>performance.now()};
  D.isBroken=D.broken_;
- function crumble(dt,hang){const P=Ctx.P;if(!hang){D.strain.clear();return}const wet=typeof Weather!=='undefined'?1+Weather.wetAmt*1.2:1;
+ function crumble(dt,hang){const P=Ctx.P;if(!hang||D.rest){D.strain.clear();return}const wet=typeof Weather!=='undefined'?1+Weather.wetAmt*1.2:1;
   for(let i=0;i<2;i++){const h=P.hand[i];if(!h)continue;const c=cell(h.pt);if(!loose(c))continue;if(D.broken.get(c)>performance.now())continue;
    let s=(D.strain.get(c)||0);if(s===0){Evt.emit('crumbleWarn',{pt:h.pt});if(typeof Sfx!=='undefined')Sfx.pebbles(h.pt.clone(),3);if(typeof Life!=='undefined')Life.puff(h.pt,'rock',4,.8,.3)}
    s+=dt*wet;D.strain.set(c,s);if(s>.55&&!D._warned[c]){D._warned[c]=1;Ctx.msg('The rock is crumbling!',1.4)}
@@ -108,7 +112,8 @@ const Gear=(()=>{
  // ---------- per frame ----------
  D.update=dt=>{if(!hud)ui();const P=Ctx.P;if(!P.hl)P.hl=[0,0];const hang=!!(P.hand[0]||P.hand[1]);D.hanging=hang;
   if(P.on&&!P.rag){D.axe=hasKind('Ice axe');const h=P.hand[0]||P.hand[1];D.icy=!!(hang&&h&&iceNow(h.pt,h.n));if(D.icy&&!D._warned.ice){D._warned.ice=1;Ctx.msg(D.axe?'Icy rock: your ice axe bites':'Icy rock! An ice axe would help',2.4)}
-   D.rest=hang?D.pitonRest():null;if(D.rest&&!D._wasRest)Ctx.msg('Clipped to the piton: you can rest here',2);D._wasRest=!!D.rest;
+   D.rest=hang?D.pitonRest():null;if(D.rest&&!D._wasRest)Ctx.msg('Hanging on the piton: stamina is recovering',2.2);D._wasRest=!!D.rest;
+   if(!hang&&!D.rest&&((D._ph=(D._ph||0)+1)%8===0)){const cam=Ctx.camera,hp=D.aimPiton(V(P.p.x,P.p.y-.1,P.p.z),V(0,0,-1).transformDirection(cam.matrixWorld),2.6);if(hp&&!D._pitHint){D._pitHint=1;Ctx.msg('Press grab to hang on the piton and recover stamina',2.4)}else if(!hp)D._pitHint=0}
    tetherUpdate(dt,hang);crumble(dt,hang);pump(dt,hang);fireRest(dt);platesUpdate(dt);
    if(P.hand[0]===null&&P.hand[1]===null&&D.pump[0]<.3&&D.pump[1]<.3){}}
   else if(P.on&&D.line)D.line.visible=false;

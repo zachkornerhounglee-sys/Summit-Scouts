@@ -210,7 +210,7 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
 </head><body>
 <div id="menu"><div class="wrap">
  <div id="home"><h1 class="logo">SUMMIT<small>SCOUTS</small></h1><p class="tag">Four scouts. One island. Hold on.</p>
- <button id="resume" class="hide">Resume</button><button id="play">Play offline</button><button id="single" class="alt hide">Choose one map</button><button id="mp">Multiplayer</button><button id="cust" class="alt">Customise</button><button id="jour" class="alt">Journal</button><button id="set" class="alt">Settings</button></div>
+ <button id="resume" class="hide">Resume</button><button id="play">Play offline</button><button id="single" class="alt hide">Choose one map</button><button id="mp">Multiplayer</button><button id="cust" class="alt">Customise</button><button id="jour" class="alt">Journal</button><button id="logb" class="alt">Update log</button><button id="set" class="alt">Settings</button></div>
  <div id="pmp" class="card hide"><h1>Multiplayer</h1><p>The host's game is the server. Host a game to get a 4-digit code. Friends pick Join and type it. Up to 4 players, works over the internet.</p><button id="hostb">Host a game</button><button id="joinb" class="alt">Join a game</button><button id="leaveb" class="alt hide">Leave current game</button><button class="alt back">Back</button></div>
  <div id="phost" class="card hide"><h1>Your room</h1><p>Give friends this code:</p><div id="hcode" class="big">····</div><p id="hexp" class="hide"></p><button id="hchg" class="alt hide">Change expedition</button><p id="hst"></p><button id="hstart" class="start">Start climbing</button><button class="alt back">Back</button></div>
  <div id="pjoin" class="card hide"><h1>Join</h1><label>Room code<input id="jcode" class="big" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off"></label><button id="jgo">Join</button><p id="jst"></p><button id="jstart" class="start" disabled>Start climbing</button><button class="alt back">Back</button></div>
@@ -218,12 +218,26 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
   <div class="xgrid" id="xmode"></div><h2>Difficulty</h2><div class="xgrid" id="xdiff"></div>
   <h2>Optional challenges</h2><div id="xch"></div><label class="chk"><input type="checkbox" id="xweekly"><span id="xwk"></span></label>
   <p id="xnote" style="font-size:13px"></p><button id="xstart">Continue</button><button class="alt back">Back</button></div>
- <div id="pcust" class="card hide"><h1>Scout</h1><label>Name<input id="name" maxlength="12" value="Scout"></label>
-  <div class="row"><label>Body colour</label><input id="col" type="color" value="#2fb8b0" style="width:80px"></div>
+ <div id="pcust" class="card hide" style="max-height:90vh;overflow-y:auto"><h1>Scout</h1><label>Name<input id="name" maxlength="12" value="Scout"></label>
+  <div class="row"><label>Sash / tie colour</label><input id="col" type="color" value="#2fb8b0" style="width:80px"></div>
   <div class="row"><label>Hat / trim colour</label><input id="hat" type="color" value="#f0a030" style="width:80px"></div>
   <div class="row"><label>Hat</label><select id="hatStyle"></select></div><div class="row"><label>Backpack</label><select id="packStyle"></select></div><div class="row"><label>Accessory</label><select id="accStyle"></select></div>
   <div class="row"><label>Pack colour</label><input id="packCol" type="color" value="#a0522d" style="width:80px"></div><div class="row"><label>Accessory colour</label><input id="accCol" type="color" value="#c8402a" style="width:80px"></div>
+  <h2 style="margin:12px 0 4px">Look</h2>
+  <div class="row"><label>Skin</label><input id="lkSkin" type="color" value="#ffa21c" style="width:80px"></div>
+  <div class="row"><label>Hair style</label><select id="lkHairStyle"><option value="0">Bun</option><option value="1">Ponytail</option><option value="2">Short</option><option value="3">Spiky</option><option value="4">Pigtails</option><option value="5">None</option></select></div>
+  <div class="row"><label>Hair colour</label><input id="lkHair" type="color" value="#ffa21c" style="width:80px"></div>
+  <div class="row"><label>Sash</label><select id="lkSash"><option value="0">Diagonal sash</option><option value="1">Neckerchief</option><option value="2">None</option></select></div>
+  <div class="row"><label>Sleeves</label><select id="lkSleeves"><option value="0">Short</option><option value="1">Long</option></select></div>
+  <div class="row"><label>Shirt colour</label><input id="lkShirt" type="color" value="#e9e0b4" style="width:80px"></div>
+  <div class="row"><label>Legs</label><select id="lkLegs"><option value="0">Shorts</option><option value="1">Long trousers</option></select></div>
+  <div class="row"><label>Shorts / trousers colour</label><input id="lkShorts" type="color" value="#8fb8d8" style="width:80px"></div>
+  <div class="row"><label>Socks colour</label><input id="lkSocks" type="color" value="#f4f1ea" style="width:80px"></div>
+  <div class="row"><label>Boots colour</label><input id="lkBoots" type="color" value="#9a4a32" style="width:80px"></div>
+  <div class="row"><label>Face</label><select id="lkFace"><option value="0">Smile</option><option value="1">Big grin</option><option value="2">Calm</option></select></div>
+  <div class="row"><button id="lkRandom" class="alt kb">Random look</button><button id="lkReset" class="alt kb">Reset look</button></div>
   <p class="lockn">Locked items unlock by earning badges (see Journal).</p><button class="alt back">Done</button></div>
+ <div id="plog" class="card hide" style="max-height:88vh;overflow-y:auto"><h1>Update log</h1><div id="logbody"></div><button class="alt back">Back</button></div>
  <div id="pjournal" class="card wide hide"><h1>Expedition journal</h1><div id="jbody"></div><button class="alt back">Back</button></div>
  <div id="ppause" class="card hide"><h1>Paused</h1><p>Your expedition is paused.</p><button id="pauseResume">Resume</button><button id="pauseSettings" class="alt">Settings</button><button id="pauseMain" class="alt">Main Menu</button><p style="font-size:12px;opacity:.75;margin-top:16px">Press ESC to resume</p></div>
  <div id="pkeys" class="card hide"><h1>Controls</h1><p>Click a control, then press the new key, or click a mouse button (left, middle, right or side) on an empty part of this page. Anything already in use is swapped. Esc cancels.</p><div id="kbl"></div><div class="kfoot"><button id="kreset" class="alt">Reset to defaults</button><button id="kback" class="alt">Back</button></div></div>

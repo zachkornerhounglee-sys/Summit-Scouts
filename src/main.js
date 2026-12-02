@@ -56,36 +56,65 @@ function prop(name,size,x,z,yRef,yaw=0,tol=1.4){const o=GLB.make(name);if(!o)ret
 Gfx.mark(o);worldGroup.add(o);
 return o}
 // ---- hiker rig (other players): skinned model, tinted per player, backpack on the chest bone
-function makeHiker(col,hat){
- // HUMANOID low-poly rig (replaces the old jelly-bean). Same bone names the old GLB hiker had, so Anim.drive / Anim.dress / IK keep working.
- // Model space: +Z forward, +X = the character's left, +Y up. Bind pose is all-identity rotations: arms and legs hang straight down, palms face the body.
- // Hands are blocky low-poly, 4 digits each (3 fingers + thumb). Finger bones are named index/middle/ring_01|02_L|R and thumb_01|02_L|R; Anim curls them when gripping.
- const C=new THREE.Color(col),W3=new THREE.Color(0xffffff),mk=(c,r=.75)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,flatShading:true});
- const mJacket=mk(C.clone()),mSleeve=mk(C.clone().multiplyScalar(.82)),mPants=mk(0x39414d),mBoot=mk(0x3a2a20,.9),mGlove=mk(0x4a3426,.8),mSkin=mk(0xe8b98f,.85),mBlack=mk(0x101010,.5);
+function makeHiker(col,hat,cos){
+ // HUMANOID rig, PEAK-style scout look (orange bean, hair bun, cream shirt, sash, shorts, white socks, boots). Same bone names as the old GLB hiker, so Anim.drive / Anim.dress / IK keep working.
+ // Model space: +Z forward, +X = the character's left, +Y up. Bind pose is all-identity rotations: arms and legs hang straight down.
+ // CUSTOMISABLE: every variant (hair styles, sash styles, sleeves, legs, mouths) is built once and toggled by H.look(cos), which also recolours the six colour slots.
+ // cos.lk = {sk skin, ha hair (null = skin), sh shirt, st shorts, so socks, bo boots, hs hair style, ss sash style, sl sleeves, lg legs, fc face}. See Exped.cos().
+ const C=new THREE.Color(col),W3=new THREE.Color(0xffffff),mk=(c,r=.75)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:0,flatShading:false});
+ const mShirt=mk(0xe9e0b4),mPants=mk(0x8fb8d8),mBoot=mk(0x9a4a32,.85),mSkin=mk(0xffa21c,.7),mHair=mk(0xffa21c,.7),mSock=mk(0xf4f1ea,.9),mTie=mk(C.clone(),.7),mBlack=mk(0x101010,.5);
+ const mJacket=mShirt,mSleeve=mShirt,mGlove=mSkin;
  const HIPY=.94,FINGERS=[['index',.03,.040,.035],['middle',0,.044,.038],['ring',-.03,.038,.032]];   // [name, z offset on the palm, segment-1 length, segment-2 length]
  const root=new THREE.Group(),N={};
  const bone=(n,par,x,y,z)=>{const b=new THREE.Bone();b.name=n;b.position.set(x,y,z);par.add(b);N[n]=b;return b};
- const box=(par,w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);par.add(o);return o};
+ const mCheek=mk(0xf08a7a,.9),mMouth=mk(0x3a1f1a,.6),mEye=mk(0x14110f,.2),mWhite=new THREE.MeshBasicMaterial({color:0xffffff}),mStrap=mk(0x2b2118,.9);
+ const GC=makeHiker.G||(makeHiker.G={});   // shared geometries: every scout reuses the same few meshes
+ const ell=(par,rx,ry,rz,m,x,y,z)=>{const o=new THREE.Mesh(GC.s||(GC.s=new THREE.SphereGeometry(1,18,12)),m);o.scale.set(rx,ry,rz);o.position.set(x,y,z);par.add(o);return o};
+ const cap=(par,r,len,m,x,y,z)=>{const k='c'+r+'_'+len,o=new THREE.Mesh(GC[k]||(GC[k]=new THREE.CapsuleGeometry(r,Math.max(.001,len),5,12)),m);o.position.set(x,y,z);par.add(o);return o};
+ const cone=(par,r,h,m,x,y,z,rx,rz)=>{const o=new THREE.Mesh(GC.cone||(GC.cone=new THREE.ConeGeometry(1,1,6)),m);o.scale.set(r,h,r);o.position.set(x,y,z);o.rotation.set(rx||0,0,rz||0);par.add(o);return o};
+ const V={hair:[[],[],[],[],[],[]],sash:[[],[],[]],longSl:[],longLg:[],mouth:[]};   // toggled variants
  const hips=bone('hips',root,0,HIPY,0),spine=bone('spine',hips,0,.16,0),chest=bone('chest',spine,0,.24,0),neck=bone('neck',chest,0,.09,0),head=bone('head',neck,0,.05,0);
- // torso: pelvis + belt, lower jacket, upper jacket, neck
- box(hips,.36,.2,.22,mPants,0,0,0);box(hips,.375,.045,.235,mBlack,0,.1,0);box(spine,.38,.26,.22,mJacket,0,.04,0);box(chest,.46,.3,.25,mJacket,0,-.05,0);box(neck,.1,.1,.1,mSkin,0,.03,0);
- // head: low-poly icosphere (hats/goggles/scarf from Anim.dress mount on the head bone at ~.1 up, radius ~.13)
- const hd=new THREE.Mesh(new THREE.IcosahedronGeometry(.125,1),mSkin);hd.position.set(0,.1,0);hd.scale.set(1,1.06,1);head.add(hd);
- for(const sx of [-1,1])box(head,.032,.042,.02,mBlack,sx*.048,.115,.118);
- box(head,.03,.03,.03,mSkin,0,.075,.128);
+ head.scale.setScalar(1.75);
+ // the bean: round shorts bottom + waistband, fat belly in the shirt, puffy chest. The head overlaps the top of the chest, so there is no neck.
+ ell(hips,.245,.3,.205,mPants,0,-.15,0);ell(hips,.255,.03,.205,mPants,0,.1,0);ell(spine,.27,.23,.215,mJacket,0,.06,0);ell(chest,.29,.22,.2,mJacket,0,-.03,0);
+ // head: smooth ball, big glossy eyes with highlights, rosy cheeks (no ears or brows, like the reference). Hats mount on the head bone at ~.1 up.
+ const hd=new THREE.Mesh(new THREE.SphereGeometry(.125,22,16),mSkin);hd.position.set(0,.1,0);hd.scale.set(1.04,1,1.02);head.add(hd);
+ for(const sx of [-1,1]){
+  ell(head,.034,.048,.02,mEye,sx*.05,.112,.105);ell(head,.01,.01,.007,mWhite,sx*.05+.01,.13,.119);
+  const ch=ell(head,.026,.016,.008,mCheek,sx*.08,.076,.101);ch.rotation.y=sx*.6}
+ // mouths: 0 smile, 1 open grin, 2 flat
+ {const m0=new THREE.Mesh(new THREE.TorusGeometry(.03,.007,6,16,Math.PI),mMouth);m0.rotation.z=Math.PI;m0.position.set(0,.072,.121);head.add(m0);
+  V.mouth.push(m0,ell(head,.032,.02,.01,mMouth,0,.07,.12),ell(head,.022,.005,.008,mMouth,0,.068,.122))}
+ // hair: 0 bun (default) 1 ponytail 2 short 3 spiky 4 pigtails 5 none. A thin cap of hair over the skull is shared by styles 1-4.
+ {const HV=V.hair,add=(i,o)=>{HV[i].push(o);return o},capH=i=>add(i,ell(head,.13,.085,.125,mHair,0,.15,-.015));
+  add(0,ell(head,.05,.05,.05,mHair,0,.262,-.01));add(0,ell(head,.043,.014,.043,mTie,0,.226,-.01));                                                                    // bun + tie
+  capH(1);add(1,ell(head,.04,.075,.04,mHair,0,.1,-.15));add(1,ell(head,.032,.012,.032,mTie,0,.168,-.128));                                                             // ponytail
+  capH(2);add(2,ell(head,.134,.02,.128,mHair,0,.108,-.012));                                                                                                           // short hair
+  capH(3);for(const [x,y,z,rx,rz] of [[0,.255,0,0,0],[.06,.24,0,0,-.6],[-.06,.24,0,0,.6],[0,.24,-.06,-.6,0],[0,.245,.05,.5,0]])add(3,cone(head,.03,.1,mHair,x,y,z,rx,rz));  // spiky tuft
+  capH(4);for(const sx of [-1,1]){add(4,ell(head,.04,.04,.04,mHair,sx*.115,.19,-.03));add(4,ell(head,.026,.075,.026,mHair,sx*.128,.12,-.03));add(4,ell(head,.034,.012,.034,mTie,sx*.1,.195,-.03))}}   // pigtails
  for(const [sd,sx] of [['L',1],['R',-1]]){
-  // arm: shoulder, upper arm, forearm, glove
+  // arm: round shoulder, short shirt sleeve, bare sausage arm, round hand. Long sleeves are an extra shell that is only shown when chosen.
   const ua=bone('upperarm_'+sd,chest,sx*.29,.06,0),fa=bone('forearm_'+sd,ua,0,-.32,0),ha=bone('hand_'+sd,fa,0,-.29,0);
-  box(ua,.15,.12,.15,mJacket,0,-.01,0);box(ua,.13,.32,.13,mSleeve,0,-.16,0);box(fa,.115,.29,.115,mSleeve,0,-.145,0);box(fa,.125,.06,.125,mGlove,0,-.265,0);
-  // hand: chunky palm (faces inward), 3 two-segment fingers + a two-segment thumb. 4 digits total.
-  box(ha,.05,.09,.1,mGlove,0,-.045,0);
-  for(const [nm,z,l1,l2] of FINGERS){const f1=bone(nm+'_01_'+sd,ha,0,-.09,z),f2=bone(nm+'_02_'+sd,f1,0,-l1,0);box(f1,.034,l1,.03,mGlove,0,-l1/2,0);box(f2,.03,l2,.027,mGlove,0,-l2/2,0)}
-  const t1=bone('thumb_01_'+sd,ha,0,-.03,.058);t1.rotation.x=-.5;const t2=bone('thumb_02_'+sd,t1,0,-.045,0);box(t1,.034,.045,.034,mGlove,0,-.0225,0);box(t2,.03,.04,.03,mGlove,0,-.02,0);
-  // leg: thigh, shin, boot
+  ell(ua,.1,.095,.1,mJacket,0,-.01,0);cap(ua,.085,.1,mSleeve,0,-.1,0);cap(ua,.075,.1,mSkin,0,-.22,0);ell(fa,.078,.078,.078,mSkin,0,0,0);cap(fa,.076,.15,mSkin,0,-.145,0);ell(fa,.088,.05,.088,mGlove,0,-.262,0);
+  V.longSl.push(cap(ua,.088,.2,mShirt,0,-.16,0),ell(fa,.082,.082,.082,mShirt,0,0,0),cap(fa,.08,.15,mShirt,0,-.145,0));
+  // hand: ONE round blob mitten + a thumb bump on the inner side. The finger bones below still exist so grips still curl them.
+  ell(ha,.095,.1,.095,mGlove,0,-.06,0);ell(ha,.036,.05,.042,mGlove,-sx*.08,-.03,.045);
+  for(const [nm,z,l1,l2] of FINGERS){const f1=bone(nm+'_01_'+sd,ha,0,-.09,z);bone(nm+'_02_'+sd,f1,0,-l1,0)}
+  const t1=bone('thumb_01_'+sd,ha,0,-.03,.058);t1.rotation.x=-.5;bone('thumb_02_'+sd,t1,0,-.045,0);
+  // leg: shorts, bare knee, white sock, big round boot. Long trousers are an extra shell only shown when chosen.
   const th=bone('thigh_'+sd,hips,sx*.1,-.04,0),ca=bone('calf_'+sd,th,0,-.42,0),ft=bone('foot_'+sd,ca,0,-.38,0);bone('toe_'+sd,ft,0,-.03,.14);
-  box(th,.15,.42,.15,mPants,0,-.21,0);box(ca,.13,.38,.13,mPants,0,-.19,0);box(ca,.145,.1,.145,mBoot,0,-.31,0);box(ft,.14,.12,.27,mBoot,0,-.03,.05)}
+  cap(th,.105,.2,mPants,0,-.17,0);cap(th,.09,.1,mSkin,0,-.34,0);ell(ca,.085,.085,.085,mSkin,0,0,0);cap(ca,.08,.07,mSkin,0,-.1,0);cap(ca,.088,.12,mSock,0,-.24,0);
+  V.longLg.push(cap(th,.108,.12,mPants,0,-.34,0),ell(ca,.098,.098,.098,mPants,0,0,0),cap(ca,.096,.2,mPants,0,-.18,0));
+  ell(ca,.115,.08,.115,mBoot,0,-.315,0);ell(ft,.115,.085,.19,mBoot,0,-.025,.05)}
  const pc=new THREE.Color(hat).lerp(W3,.3),pk=new THREE.Group(),pm=mk(pc,.8),pd=mk(pc.clone().multiplyScalar(.6),.8);
- box(pk,.36,.46,.2,pm,0,0,0);box(pk,.28,.14,.22,pd,0,.18,0);box(pk,.2,.16,.06,pd,0,-.08,-.12);pk.position.set(0,-.08,-.23);chest.add(pk);
+ ell(pk,.26,.3,.15,pm,0,0,0);ell(pk,.2,.12,.15,pd,0,.25,0);ell(pk,.14,.1,.055,pd,0,-.1,-.14);
+ const roll=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.42,12),pd);roll.rotation.z=Math.PI/2;roll.position.set(0,-.34,0);pk.add(roll);   // bedroll
+ pk.position.set(0,-.06,-.33);chest.add(pk);
+ for(const sx of [-1,1])ell(chest,.02,.14,.015,mStrap,sx*.15,.02,.188);                                                                           // pack straps
+ { // sash styles: 0 diagonal sash (default), 1 neckerchief, 2 none. All use the accent colour (Body colour in the menu).
+  const g=new THREE.Group(),r=new THREE.Mesh(GC.sashG||(GC.sashG=new THREE.TorusGeometry(1,.12,8,40)),mTie);r.rotation.x=Math.PI/2;r.scale.set(.295,.215,.5);g.add(r);g.rotation.z=-.62;g.position.set(0,-.02,0);chest.add(g);V.sash[0].push(g);
+  const sc=new THREE.Mesh(new THREE.TorusGeometry(.15,.035,8,20),mTie);sc.rotation.x=Math.PI/2;sc.scale.set(1.3,1,1);sc.position.set(0,-.02,0);neck.add(sc);V.sash[1].push(sc);
+  const tg=new THREE.ConeGeometry(.08,.14,3);tg.rotateX(Math.PI);const tri=new THREE.Mesh(tg,mTie);tri.scale.z=.35;tri.position.set(0,-.08,.2);tri.rotation.x=.2;neck.add(tri);V.sash[1].push(tri)}
  const BN=['spine','chest','neck','head','upperarm_L','upperarm_R','forearm_L','forearm_R','thigh_L','thigh_R','calf_L','calf_R'],E=new THREE.Euler(),Q=new THREE.Quaternion();
  const clip=(name,dur,steps,f)=>{const ts=[],vs={},hy=[];BN.forEach(n=>vs[n]=[]);
   for(let i=0;i<=steps;i++){const w=i/steps*Math.PI*2,s=f(w)||{};ts.push(i/steps*dur);hy.push(0,HIPY+(s.hy||0),0);for(const n of BN){const e=s[n]||[0,0,0];Q.setFromEuler(E.set(e[0],e[1],e[2]));vs[n].push(Q.x,Q.y,Q.z,Q.w)}}
@@ -97,7 +126,16 @@ function makeHiker(col,hat){
   look_around:clip('look_around',4,16,w=>({head:[0,Math.sin(w)*.6,0],chest:[0,Math.sin(w)*.2,0],upperarm_L:[0,0,.12],upperarm_R:[0,0,-.12]}))};
  root.userData.nodes=N;root.userData.clips=clips;
  const pivot=new THREE.Group();root.rotation.y=Math.PI;pivot.add(root);const mixer=new THREE.AnimationMixer(root),acts={};for(const k of Object.keys(clips))acts[k]=mixer.clipAction(clips[k]);
- Gfx.mark(pivot);acts.idle.play();const H={g:pivot,mixer,acts,cur:'idle',nodes:N,armT:0,root,glbPack:pk,curlAxis:'z'};Anim.attach(H,root);return H}
+ Gfx.mark(pivot);acts.idle.play();
+ // ---- customisation: recolour + switch variants. Safe to call any time, with any (even missing or hostile) cos.
+ const LD={sk:'#ffa21c',ha:null,sh:'#e9e0b4',st:'#8fb8d8',so:'#f4f1ea',bo:'#9a4a32',hs:0,ss:0,sl:0,lg:0,fc:0},HX=/^#[0-9a-fA-F]{6}$/,hx=(v,d)=>(typeof v==='string'&&HX.test(v))?v:d,ix=(v,n)=>Math.max(0,Math.min(n-1,(+v)|0));
+ const look=c=>{const k=Object.assign({},LD,(c&&c.lk)||{}),sk=hx(k.sk,LD.sk);
+  mSkin.color.set(sk);mHair.color.set(hx(k.ha,sk));mShirt.color.set(hx(k.sh,LD.sh));mPants.color.set(hx(k.st,LD.st));mSock.color.set(hx(k.so,LD.so));mBoot.color.set(hx(k.bo,LD.bo));
+  const hs=ix(k.hs,6),ss=ix(k.ss,3),fc=ix(k.fc,3),sl=ix(k.sl,2),lg=ix(k.lg,2);
+  V.hair.forEach((a,i)=>a.forEach(o=>o.visible=i===hs));V.sash.forEach((a,i)=>a.forEach(o=>o.visible=i===ss));V.mouth.forEach((o,i)=>o.visible=i===fc);
+  V.longSl.forEach(o=>o.visible=sl===1);V.longLg.forEach(o=>o.visible=lg===1)};
+ look(cos);
+ const H={g:pivot,mixer,acts,cur:'idle',nodes:N,armT:0,root,glbPack:pk,curlAxis:'z',look,col:C};Anim.attach(H,root);return H}
 function playAnim(h,name,fade=.3){if(h.cur===name)return;const a=h.acts[name],b=h.acts[h.cur];a.reset().fadeIn(fade).play();if(b)b.fadeOut(fade);h.cur=name}
 const qUp=[new THREE.Quaternion().setFromEuler(new THREE.Euler(.2,0,1.42)),new THREE.Quaternion().setFromEuler(new THREE.Euler(.2,0,-1.42))];
 function raiseArms(h,t){if(t<=.001)return;const L=h.nodes.upperarm_L,R=h.nodes.upperarm_R;if(L)L.quaternion.slerp(qUp[0],t);if(R)R.quaternion.slerp(qUp[1],t)}
@@ -111,10 +149,10 @@ const KINDS=[
  {n:'Rope',m:'rope',e:'\u{1FAA2}',kg:4,s:.85,c:0xf0e0b0,w:2,uses:3,msg:'Rope: climbing costs less stamina for 90 s',use:()=>{if(P.rope>20){msg('Already roped up',1.2);return false}P.rope=90}},
  {n:'Binoculars',m:'binoculars',e:'\u{1F52D}',kg:1.5,s:.6,c:0x90c0ff,w:1,msg:'Binoculars: hold Z to zoom (works from any slot)',use:'pass'},
  {n:'Supply pack',m:'backpack',e:'\u{1F392}',kg:5,s:1,c:0xff8060,w:1,uses:2,msg:'Supply pack: food and rest (no healing)',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?22:11));P.st=Math.min(P.stMax,P.st+(f?28:17));if(f)P.te=Math.min(100,P.te+11);KINDS[7].msg=f?'A hot meal by the fire: big recovery!':'Supply pack: food and rest (no healing)'}},
- {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton set. Hang from it mid-wall to rest and regain stamina. It also catches falls',use:()=>Gear.usePiton()},
+ {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton hammered in. Look at it and press grab to hang on it and recover stamina. It also catches falls',use:()=>Gear.usePiton()},
  {n:'Ice axe',m:'iceaxe',proc:'axe',e:'\u26CF\uFE0F',kg:1.4,s:.95,c:0x9fd8ff,w:2,msg:'Ice axe: keep it in a hand slot for icy rock',use:'pass'},
  {n:'Headlamp',m:'headlamp',proc:'lamp',e:'\u{1F526}',kg:.4,s:.45,c:0xfff0b0,w:3,msg:'Headlamp: press L to switch it on or off (battery)',use:'pass'},
- {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,msg:'Rescue claw: aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'},
+ {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,uses:3,msg:'Rescue claw (3 uses): aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'},
  {n:'Golden elixir',m:'elixir',proc:'elixir',e:'\u{1F9EA}',kg:.6,s:.6,c:0xffd24a,w:0,msg:'Golden elixir: fully restored!',use:()=>{P.hp=100;P.st=P.stMax;P.hu=Math.min(100,P.hu+60);P.te=Math.min(100,P.te+40)}},
  {n:'Feather charm',m:'charm',proc:'charm',e:'\u{1FAB6}',kg:.2,s:.5,c:0x7ff0e0,w:0,msg:'Feather charm: no fall damage for 90 s',use:()=>{if(P.feather>25){msg('The charm is already active',1.2);return false}P.feather=90}}];
 // Using an item takes time: a windup animation with a progress bar. [animation, seconds, label]. ok() returns a reason if the item can't be used right now (checked BEFORE the windup).
@@ -398,10 +436,11 @@ function march(o,d,max){let t=.1;for(let i=0;i<48&&t<=max;i++){const x=o.x+d.x*t
   if(s<.05){const n=nrm(x,y,z);return{pt:V(x-n.x*s,y-n.y*s,z-n.z*s),n,d:t}}t+=Math.max(.04,s*.8)}return null}
 const CONE=[[0,0],[.14,0],[-.14,0],[0,.16],[0,-.16],[.3,.2],[-.3,.2],[0,.38],[0,-.3],[.35,-.1],[-.35,-.1]];
 function findGrab(i){const o=V(P.p.x,P.p.y-.1,P.p.z);let best=null,bs=1e9;
+ if(typeof Gear!=='undefined'&&Gear.aimPiton){const pg=Gear.aimPiton(o,look(P.yaw,P.pitch),REACH+.55);if(pg)return pg}   // looking at a piton: grab IT (hang on it to recover stamina)
  for(const [dy,dp] of CONE){const d=look(P.yaw+dy+(i?-.05:.05),Math.max(-1.5,Math.min(1.5,P.pitch+dp))),h=march(o,d,REACH);
   if(h){const s=h.d+Math.hypot(dy,dp)*1.2;if(s<bs){bs=s;best=h}}}
  return best}
-const okHold=h=>(h.n.y<.7||h.pt.y>P.p.y-.5)&&!(typeof Gear!=='undefined'&&Gear.isBroken(h.pt)); // no clinging to the floor under your feet
+const okHold=h=>h.piton||(h.n.y<.7||h.pt.y>P.p.y-.5)&&!(typeof Gear!=='undefined'&&Gear.isBroken(h.pt)); // no clinging to the floor under your feet
 function tryGrip(){const a=findGrab(0),b=findGrab(1),h0=a||b,h1=b||a;if(!h0||!(okHold(h0)||okHold(h1)))return false;
  P.hand[0]={pt:h0.pt.clone(),n:h0.n.clone()};P.hand[1]={pt:h1.pt.clone(),n:h1.n.clone()};P.handLost=[0,0];
  const t=V().crossVectors(UP,h0.n);if(h0===h1&&t.lengthSq()>.01){t.normalize();P.hand[0].pt.addScaledVector(t,-.22);P.hand[1].pt.addScaledVector(t,.22)}
@@ -429,11 +468,12 @@ function mkAvatarBasic(col,hat){const g=new THREE.Group(),mat=c=>new THREE.MeshL
  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.4,.7,4,8),mat(col));body.position.y=.9;const head=new THREE.Mesh(new THREE.SphereGeometry(.45,10,8),mat(col));head.position.y=1.8;
  const cap=new THREE.Mesh(new THREE.SphereGeometry(.47,10,6,0,6.28,0,1.2),mat(hat));cap.position.y=1.85;const pack=new THREE.Mesh(new THREE.BoxGeometry(.7,.9,.35),mat(0x8a4b2a));pack.position.set(0,1,.45);
  const hands=[0,1].map(()=>{const h=new THREE.Mesh(new THREE.SphereGeometry(.14),mat(col));g.add(h);return h});g.add(body);g.add(head);g.add(cap);g.add(pack);g.userData.hands=hands;scene.add(g);return g}
-function mkAvatar(col,hat,cos){const h=makeHiker(col,hat);if(!h)return mkAvatarBasic(col,hat);const g=new THREE.Group();g.add(h.g);g.userData.hiker=h;scene.add(g);Anim.dress(h,cos||{});if(typeof Life!=='undefined')Life.blob(g,.75);return g}
+function mkAvatar(col,hat,cos){const h=makeHiker(col,hat,cos);if(!h)return mkAvatarBasic(col,hat);const g=new THREE.Group();g.add(h.g);g.userData.hiker=h;scene.add(g);Anim.dress(h,cos||{});h.look(cos);if(typeof Life!=='undefined')Life.blob(g,.75);return g}
+try{const d0=Anim.dress;if(typeof d0==='function'&&!d0.__lk){const f=function(h,c){const r=d0.apply(this,arguments);try{if(h&&h.look)h.look(c)}catch(e){}return r};f.__lk=1;Anim.dress=f}}catch(e){}   // every dress() call (menu preview, lobby, summit pose) also applies the customised look
 function tag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 36px sans-serif';x.textAlign='center';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=6;x.strokeText(name,128,44);x.fillText(name,128,44);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:(()=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})(),depthTest:false,fog:false}));s.scale.set(2.4,.6,1);s.position.y=2.5;return s}
 Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>Social.recv(m));return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);peers.set(m.id,p)}
- p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=m.y;p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H)Anim.dress(H,m.cs)}}};
+ p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=m.y;p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H){Anim.dress(H,m.cs);H.look(m.cs)}}}};
 Net.onleft=id=>{if(typeof Lobby!=='undefined')Lobby.left(id);const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
 let sendT=0,pkN=0;function net(dt){sendT+=dt;if(!Net.open||sendT<.066)return;sendT=0;
  Net.send({t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+P.yaw.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0,...((pkN++%15===0)?{cs:Exped.cos(),md:Mode.kind}:{})})}
@@ -449,7 +489,8 @@ function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=perfor
 const FL=[0,1].map(()=>{const l=new THREE.PointLight(0xff9a50,0,30,2);scene.add(l);return l});
 const _m=new THREE.Matrix4(),_a=V(),_b=V(),_c=V(),_X=V(),_Y=V(),_Z=V();
 const sleeveM=new THREE.MeshStandardMaterial({color:new THREE.Color(S.col).lerp(new THREE.Color(0x203040),.4),roughness:.85,flatShading:true});
-const arms=[0,1].map(i=>{const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.062,1,8),sleeveM),gl=Props.glove(0x4a3426,new THREE.Color(S.hat).getHex());gl.scale.setScalar(1.25);camera.add(sl);camera.add(gl);return{sl,gl}});
+const arms=[0,1].map(i=>{const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.062,1,8),sleeveM),gl=Props.glove(0xd9b48a,new THREE.Color(S.hat).getHex());gl.scale.setScalar(1.25);camera.add(sl);camera.add(gl);return{sl,gl}});
+function fpLook(){let c={};try{c=Exped.cos().lk||{}}catch(e){}const long=(c.sl|0)===1,sk=c.sk||'#ffa21c';sleeveM.color.set(long?(c.sh||'#e9e0b4'):sk);arms.forEach(a=>{a.gl.children[0].material.color.set(sk);a.gl.children[1].material.color.set(long?(c.sh||'#e9e0b4'):sk)})}   // first-person arms follow the skin colour / sleeve choice
 // arms reach from the shoulders to the holds; gloves face the rock and curl closed while you grip
 function updateArms(hang,moving){camera.updateMatrixWorld(true);const inv=camera.matrixWorldInverse,u=hang?wallBasis()[0]:null;
  const pz=(P.use&&!P.rag)?usePose(P.use):null;
@@ -576,7 +617,7 @@ function update(dt){tAcc+=dt;frame++;
   if(nf){if(!P.cp||P.cp.distanceToSquared(P.p)>9)P.cp=P.p.clone();P.te+=(100-P.te)*dt*.6;if(!hang&&P.groundT>0&&!P.rag)P.st=Math.min(P.stMax,P.st+dt*9);if(!msgT)msg('Resting by the fire',.1)}}
  // stamina: hanging drains, resting on solid ground recovers
  if(hang){const rest=!!Gear.rest,held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!moving;
-if(rest)P.st=Math.min(P.stMax,P.st+dt*12*FX.R*(1-Math.min(.45,P.W*.012)));else if(!held)P.st-=dt*(two?5.2:7.4)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1;msg('Out of stamina!',2)}
+if(rest)P.st=Math.min(P.stMax,P.st+dt*16*FX.R*(1-Math.min(.45,P.W*.012)));else if(!held)P.st-=dt*(two?5.2:7.4)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1;msg('Out of stamina!',2)}
   if(!rest&&P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
  else if(P.groundT>0&&!P.mantle&&!P.rag){P.st=Math.min(P.stMax,P.st+dt*11*FX.R*(1-Math.min(.45,P.W*.012)));if(moving&&P.W>8)P.st-=dt*(P.W-8)*.35}P.st=Math.max(0,P.st);
 
@@ -684,7 +725,7 @@ function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos
  for(let i=0;i<RN;i++){const jz=(Math.random()-.5)*.1,x=TPL[i][0],y=TPL[i][1];rp[i].set(P.p.x+c*x+sn*jz,fy+y,P.p.z-sn*x+c*jz);
   const k=1+(y-.85)*.6;rq[i].set(rp[i].x-vel.x*k*dt0+(Math.random()-.5)*.02,rp[i].y-vel.y*dt0,rp[i].z-vel.z*k*dt0+(Math.random()-.5)*.02)}
  P.rag={t:0,min:minT,cd:.2,y0:P.yaw,q:null};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;cancelUse(true);P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
- RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));RM.body.color.set(S.col);RM.limb.color.set(S.col).multiplyScalar(.82);RM.hand.color.set(S.col).lerp(new THREE.Color(0xffffff),.18);RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
+ RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));{let c={};try{c=Exped.cos().lk||{}}catch(e){}RM.body.color.set(c.sh||'#e9e0b4');RM.limb.color.set(c.sk||'#ffa21c');RM.hand.color.set(c.sk||'#ffa21c')}RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
 function getUp(){if(P.down||P.death)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
 // first-person ragdoll camera: welded to the bean's head, so it tumbles, rolls and slams with the body. Mouse still looks around (clamped) on top.
@@ -758,7 +799,7 @@ document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockEleme
 function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){$('usebar').classList.add('hide');P.hand=[null,null];P.handLost=[0,0];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
 function start(){
 $('resume').classList.remove('hide');if(typeof Sfx!=='undefined'){try{Sfx.init&&Sfx.init();Sfx.resume&&Sfx.resume()}catch(e){console.warn('Audio unavailable; continuing without sound.',e)}}Sys.run('exp-begin',()=>Exped.begin());
-P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}sleeveM.color.set(S.col).lerp(new THREE.Color(0x203040),.4);arms.forEach(a=>a.gl.children[1].material.color.set(S.hat));Sys.run('dive',()=>{if(typeof Skydive!=='undefined')Skydive.tryStart()})}
+P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}fpLook();Sys.run('dive',()=>{if(typeof Skydive!=='undefined')Skydive.tryStart()})}
 function resume(){P.paused=false;P.on=true;show();try{renderer.domElement.requestPointerLock()}catch(e){console.warn('Pointer lock unavailable; click the game view to capture the mouse.',e)}}
 applyGfx();
 // ================= RESCUE CLAW =================
@@ -771,10 +812,12 @@ const Claw=(()=>{
  const C={st:null,pull:null,cd:0,reel:false,RANGE:42,CD:5};
  const kindIdx=()=>KINDS.findIndex(k=>k.n==='Rescue claw'),has=()=>P.bag.includes(kindIdx());
  let line=null,head=null;const remote=new Map(),rl=new Map();
- const mkLine=()=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(6),3));const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xd8c48a}));l.frustumCulled=false;l.visible=false;scene.add(l);return l};
- const setLine=(l,a,b)=>{const p=l.geometry.attributes.position;p.setXYZ(0,a.x,a.y,a.z);p.setXYZ(1,b.x,b.y,b.z);p.needsUpdate=true;l.visible=true};
+ // the string is a thin tan cylinder stretched between two points (visible in any light; a 1px Line or a metal material renders black here because the game has no environment map)
+ const CORD={},UPV=V(0,1,0),_cd=V();
+ const mkLine=()=>{const l=new THREE.Mesh(CORD.g||(CORD.g=new THREE.CylinderGeometry(1,1,1,6,1,true)),CORD.m||(CORD.m=new THREE.MeshStandardMaterial({color:0xe2cf93,emissive:0x6a5a2c,roughness:.9,metalness:0})));l.frustumCulled=false;l.visible=false;scene.add(l);return l};
+ const setLine=(l,a,b)=>{_cd.copy(b).sub(a);const len=_cd.length()||.001;l.position.copy(a).addScaledVector(_cd,.5);l.scale.set(.03,len,.03);l.quaternion.setFromUnitVectors(UPV,_cd.multiplyScalar(1/len));l.visible=true};
  function mk(){if(line)return;line=mkLine();head=new THREE.Group();
-  const M=new THREE.MeshStandardMaterial({color:0xb8c2d0,metalness:.7,roughness:.4,flatShading:true});
+  const M=new THREE.MeshStandardMaterial({color:0xcfd8e4,emissive:0x3a4558,metalness:0,roughness:.45,flatShading:true});   // not metallic: metal renders black without an env map
   head.add(new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),M));
   for(let i=0;i<3;i++){const pr=new THREE.Group();pr.rotation.z=i*2.094;const c=new THREE.Mesh(new THREE.ConeGeometry(.05,.42,5).rotateX(Math.PI/2),M);c.position.set(0,.13,.2);c.rotation.x=-.3;pr.add(c);head.add(pr)}
   head.visible=false;scene.add(head)}
@@ -783,6 +826,10 @@ const Claw=(()=>{
  const peerPt=(id,up)=>{const p=peerOf(id);return p?p.g.position.clone().setY(p.g.position.y+up):null};
  function hide(){if(line)line.visible=false;if(head)head.visible=false}
  function end(){C.st=null;C.reel=false;hide()}
+ // each launch costs one of the claw's 3 charges. P.uses[slot]==null means a fresh claw (full charges). The last launch uses the claw up.
+ function spend(){const ki=kindIdx(),i=P.bag.indexOf(ki);if(i<0)return 0;const max=KINDS[ki].uses||3,left=(P.uses[i]==null?max:P.uses[i])-1;
+  if(left>0)P.uses[i]=left;else{P.bag[i]=null;P.uses[i]=null}
+  invDirty=true;Evt.emit('item',{act:'use',name:'Rescue claw'});return Math.max(0,left)}
  C.fire=()=>{
   if(!P.on||P.rag||P.down||P.mantle||P.use||C.st)return;
   if(!has()){msg('You need a Rescue claw',1.4);return}
@@ -794,11 +841,11 @@ const Claw=(()=>{
   if(fr&&h&&h.pt&&h.pt.distanceTo(o)<fr.t-.5)fr=null;
   if(!fr&&!h){msg('Nothing in range to hook',1.2);return}
   const need=!!(fr&&(fr.p.r||fr.p.dn||(fr.p.h&&(fr.p.h[0]||fr.p.h[1]))));
-  mk();P.st-=8;C.cd=C.CD;
+  mk();P.st-=8;C.cd=C.CD;const left=spend();
   const hand=handPos(),n=!fr&&h&&h.n?h.n.clone():null,pt=fr?peerPt(fr.id,1):h.pt.clone();
   C.st={phase:'fly',t:0,kind:fr?(need?'haul':'friend'):'wall',id:fr?fr.id:null,pt,n,tp:n?pt.clone().addScaledVector(n,.85).add(V(0,.1,0)):null,pos:hand.clone(),stuck:0,name:fr?fr.p.n:''};
   if(Net.open)Net.send({t:'x',k:'claw',a:'hook',p:pt.toArray().map(v=>+v.toFixed(1))});
-  msg(need?'Claw away: hauling '+fr.p.n:fr?'Claw away: reeling to '+fr.p.n:'Claw away!',.9);if(typeof thump==='function')thump(300,.06,.2);Evt.emit('claw',{kind:C.st.kind})};
+  msg((need?'Claw away: hauling '+fr.p.n:fr?'Claw away: reeling to '+fr.p.n:'Claw away!')+(left>0?'  ('+left+' use'+(left>1?'s':'')+' left)':'  (that was the last use: the claw is spent)'),1.8);if(typeof thump==='function')thump(300,.06,.2);Evt.emit('claw',{kind:C.st.kind})};
  function arrive(){const s=C.st;
   if(s.kind==='haul'){if(Net.open)Net.send({t:'x',k:'claw',a:'haul',to:s.id,p:P.p.toArray().map(v=>+v.toFixed(1))});s.phase='wait';s.t=0;msg('Hauling '+s.name+'\u2026',1.4);return}
   s.phase='reel';s.t=0;s.stuck=0;C.reel=true;P.hand=[null,null];P.handLost=[0,0];P.v.set(0,0,0);P.regrab=.4;P.mantle=null;msg(s.kind==='friend'?'Reeling in\u2026':'Reeling in\u2026',.8)}
