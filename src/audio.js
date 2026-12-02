@@ -5,6 +5,7 @@ const Sfx = (() => {
   let introNodes = null;
   const emitters = new Map();
   let exert = 0;
+  let windLoop = null, fireLoop = null, ambiencePop = 0;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const volume = () => {
     const base = typeof S !== 'undefined' && Number.isFinite(+S.vol) ? +S.vol : .5;
@@ -108,6 +109,22 @@ const Sfx = (() => {
   function ping() { tone(780, .11, .035, 'sine', 1.4); }
   function fanfare() { tone(520,.16,.035,'triangle',1.25); setTimeout(() => tone(660,.2,.035,'triangle',1.25), 100); setTimeout(() => tone(880,.3,.035,'triangle',1.1), 210); }
   function summitLevel(x = 0) { if (x > .75) tone(430 + x * 180, .12, .018, 'sine', 1.05); }
+  function loopNoise(filterType, frequency, q = .6) {
+    if (!ac || !master) return null;
+    try {
+      const length = Math.max(1, Math.floor(ac.sampleRate * 2)), buffer = ac.createBuffer(1, length, ac.sampleRate), data = buffer.getChannelData(0);
+      for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (.72 + .28 * Math.sin(i / length * Math.PI));
+      const src = ac.createBufferSource(), filter = ac.createBiquadFilter(), amp = ac.createGain();
+      src.buffer = buffer; src.loop = true; filter.type = filterType; filter.frequency.value = frequency; filter.Q.value = q; amp.gain.value = .0001;
+      src.connect(filter); filter.connect(amp); amp.connect(master); src.start();
+      return { src, filter, amp };
+    } catch (_) { return null; }
+  }
+  function ensureAmbience() {
+    if (!ac || !master) return;
+    if (!windLoop) windLoop = loopNoise('lowpass', 440, .45);
+    if (!fireLoop) fireLoop = loopNoise('bandpass', 780, .55);
+  }
   function update(dt) {
     const p = typeof Ctx !== 'undefined' ? Ctx.P : null;
     if (p) {
@@ -117,6 +134,18 @@ const Sfx = (() => {
       exert += (target - exert) * Math.min(1, Math.max(0, dt) * 2.8);
     } else exert *= .96;
     Sfx.exert = exert;
+    if (!ac || !master || !enabled) return;
+    ensureAmbience();
+    const now = ac.currentTime, W = typeof Weather !== 'undefined' && Weather.st ? Weather.st : { wind: .15, storm: 0, rain: 0 };
+    const amb = clamp(typeof S !== 'undefined' && Number.isFinite(+S.amb) ? +S.amb : 1, 0, 1);
+    const wind = clamp((.002 + (W.wind || 0) * .008 + (W.storm || 0) * .014 + (W.rain || 0) * .004) * amb, 0, .032);
+    if (windLoop) { windLoop.amp.gain.setTargetAtTime(wind, now, .75); windLoop.filter.frequency.setTargetAtTime(260 + (W.wind || 0) * 560 + (W.storm || 0) * 260, now, .8); }
+    let fireNear = 1e9;
+    if (p && typeof Ctx !== 'undefined' && Ctx.FIRES) for (const f of Ctx.FIRES) fireNear = Math.min(fireNear, Math.sqrt(f.pos.distanceToSquared(p.p)));
+    const fire = Number.isFinite(fireNear) ? clamp(1 - fireNear / 28, 0, 1) : 0;
+    if (fireLoop) fireLoop.amp.gain.setTargetAtTime(.0001 + fire * .012 * amb, now, .45);
+    ambiencePop -= Math.max(0, dt);
+    if (amb > .01 && fire > .05 && ambiencePop <= 0) { ambiencePop = 1.8 + Math.random() * 3.2; noise(.025 + Math.random() * .035, .004 * fire * amb, 1500); }
   }
   return {
     get on() { return enabled; }, get exert() { return exert; }, set exert(v) { exert = Number.isFinite(v) ? v : 0; },
@@ -125,6 +154,11 @@ const Sfx = (() => {
     clearEmitters() { emitters.clear(); },
     bird(kind) { tone(kind === 'eagle' ? 900 : 1250, .12, .006, 'sine', 1.2); },
     animal(kind) { tone(kind === 'goat' ? 270 : 190, .16, .009, 'sine', .9); },
+    ramWarning() { tone(118, .26, .035, 'triangle', .72); setTimeout(() => tone(92, .2, .025, 'sawtooth', .82), 95); },
+    ramCharge() { tone(72, .34, .045, 'sawtooth', 1.8); noise(.16, .018, 420); },
+    ramImpact() { noise(.18, .065, 260); tone(58, .26, .075, 'triangle', .52); },
+    cook() { tone(520, .09, .026, 'triangle', 1.35); setTimeout(() => tone(760, .12, .022, 'sine', 1.18), 90); noise(.045, .009, 1700); },
+    camp() { tone(310, .18, .018, 'sine', .82); setTimeout(() => tone(420, .2, .015, 'sine', 1.08), 110); },
     pebbles(_pos, n = 2) { noise(.09, .009 * clamp(n, 1, 5), 1200); },
     rockfall() { noise(.22, .035, 500); tone(65, .25, .035, 'triangle', .55); },
     rustle() { noise(.09, .012, 1800); },

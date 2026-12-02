@@ -69,10 +69,18 @@ const Gear=(()=>{
   for(let i=0;i<2;i++){const held=!!P.hand[i],other=!!P.hand[1-i];if(P.hl[i]>0)P.hl[i]-=dt;
    if(held&&hang&&!D.rest){f[i]+=dt*(other?.014:.036)*gripX()*(typeof Mod!=='undefined'?Mod.d.stam:1)}else f[i]=Math.max(0,f[i]-dt*(D.rest?.3:g?.35:.13));
    if(f[i]>=1&&held){P.hl[i]=4;P.hand[i]=null;f[i]=.8;Ctx.msg((i?'Right':'Left')+' forearm is pumped!',1.8);if(!P.hand[0]&&!P.hand[1])P.regrab=.6}}}
- // ---------- fire: cooking and team rest ----------
+ // ---------- fire: hands-on cooking, warm rests and team recovery ----------
  D.nearFire=()=>{let b=null,bd=25;for(const f of Ctx.FIRES){const d=f.pos.distanceToSquared(Ctx.P.p);if(d<bd){bd=d;b=f}}return b};
+ D.interactFire=()=>{const P=Ctx.P,f=D.nearFire();if(!f||f.pos.distanceToSquared(P.p)>3.6*3.6||P.rag||P.hand[0]||P.hand[1])return false;
+  if(P.groundT<=0){Ctx.msg('Find a safe, flat spot beside the fire first',1.8);return true}
+  const raw=Ctx.KINDS.findIndex(k=>k.n==='Mushroom'),cooked=Ctx.KINDS.findIndex(k=>k.n==='Roasted mushroom'),slot=P.bag.indexOf(raw);
+  if(slot>=0&&cooked>=0){P.bag[slot]=cooked;P.uses[slot]=null;Ctx.dirty();D.restUntil=0;Ctx.msg('Mushroom roasted! Use it from your pack for a hearty meal',2.6);if(typeof Sfx!=='undefined'&&Sfx.cook)Sfx.cook();Evt.emit('item',{act:'cook',name:'Mushroom'});return true}
+  D.restUntil=performance.now()+6500;D.restFire=f;Ctx.msg('Taking a breather by the fire… stamina and warmth recover',2.5);if(typeof Sfx!=='undefined'&&Sfx.camp)Sfx.camp();return true};
  function fireRest(dt){const P=Ctx.P,f=D.nearFire();D.atFire=!!f;if(!f||P.groundT<=0||P.rag)return;let n=0;for(const p of Ctx.peers.values())if(p.g.position.distanceToSquared(f.pos)<64&&!p.dn)n++;
-  if(n>0){P.st=Math.min(P.stMax,P.st+dt*4.5*n);P.te=Math.min(100,P.te+dt*5*n);if(!D._warned.team){D._warned.team=1;Ctx.msg('Team rest: you recover faster together',2.2)}}}
+  const resting=D.restUntil>performance.now()&&D.restFire===f;
+  if(resting){P.st=Math.min(P.stMax,P.st+dt*13);P.te=Math.min(100,P.te+dt*9)}
+  if(n>0){P.st=Math.min(P.stMax,P.st+dt*4.5*n);P.te=Math.min(100,P.te+dt*5*n);if(!D._warned.team){D._warned.team=1;Ctx.msg('Team rest: you recover faster together',2.2)}}
+  if(!resting&&D.restUntil>0&&D.restUntil<=performance.now()){D.restUntil=0;D.restFire=null;Ctx.msg('Break finished. Back on the trail!',1.5)}}
  // ---------- gifts ----------
  D.give=()=>{const P=Ctx.P;let best=null,bd=4.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);if(d<bd&&!p.dn){bd=d;best=id}}if(best===null){Ctx.msg('No teammate within reach',1.5);return}
   let s=[0,1,2,3,4,5,6].find(i=>P.bag[i]!=null);if(s===undefined){Ctx.msg('You have nothing to give',1.5);return}const ki=P.bag[s],u=P.uses[s];P.bag[s]=null;P.uses[s]=null;Ctx.dirty();Net.send({t:'x',k:'gift',to:best,ki,u,n:S.name});Ctx.msg('You gave '+Ctx.KINDS[ki].n,1.8);if(typeof Sfx!=='undefined')Sfx.rustle(null,.5)};
@@ -133,7 +141,7 @@ const Gear=(()=>{
   case 'giftback':if(m.to===Net.myId){addItem(m.ki);Ctx.msg('Their pack was full. Item returned',2)}break;
   case 'revive':if(m.to===Net.myId&&Ctx.P.down)D.revived();break}};
  D._cell=cell;D._loose=loose;
- D.buildWorld=()=>{D.anchors.length=0;D.plates.length=0;D.broken.clear();D.strain.clear();D.tether=null;if(D.line)D.line.visible=false;Sys.run('plates',buildPlates)};
+ D.buildWorld=()=>{D.anchors.length=0;D.plates.length=0;D.broken.clear();D.strain.clear();D.tether=null;D.restUntil=0;D.restFire=null;if(D.line)D.line.visible=false;Sys.run('plates',buildPlates)};
  D.init=()=>{ui();D.inited=true;D.buildWorld()};
  Evt.on('levelReady',()=>{if(D.inited)D.buildWorld()});
  // ---------- input ----------

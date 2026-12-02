@@ -1,14 +1,14 @@
 # Summit Scouts
 
-Co-op climbing game (Three.js) with **six different mountain expeditions**. No build step and no server needed.
+Co-op climbing game (Three.js) with **six different mountain expeditions**. No game server is needed. The ready-to-upload `dist/game.js` bundle is included; a Node.js build step is only needed after editing source files.
 
 ## Put it on GitHub Pages (free hosting)
 1. On github.com click **New repository**, name it (e.g. `summit-scouts`), set it **Public**, and create it.
-2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (23 files, including `boot.js`, `mobile.js` and `skydive.js`; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
+2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md`, `CHANGELOG.md`, and the **`src`**, **`dist`**, **`server`** and **`tools`** folders. Keep all folder names and paths unchanged. Keep the folder structure unchanged. Wait for the uploads to finish, then **Commit changes**.
 3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and **Save**.
 4. After about a minute your game is live at `https://YOUR-USERNAME.github.io/summit-scouts/`. Share that link; friends can use it for multiplayer.
 
-Notes: building a mountain takes a few seconds (a loading screen shows). `src/models.js` is about 5.5 MB (all the 3D models), well inside GitHub's limits. The first load takes a while (the new terrain is heavier to generate) while the mountain is built. It needs internet to load three.js from the jsDelivr CDN. Works on desktop (Chrome, Edge, Firefox, with hardware acceleration on) and on phones/tablets (see Mobile below).
+The included `dist/game.js` is already built, so GitHub Pages uses the protected bundle automatically; the separate `src` files are included as the editable source and fallback. After changing any file in `src/`, run `node tools/build.js` from this folder and upload the updated `dist/game.js` too. Notes: building a mountain takes a few seconds (a loading screen shows). `src/models.js` is about 5.5 MB (all the 3D models), well inside GitHub's limits. The first load takes a while (the new terrain is heavier to generate) while the mountain is built. It needs internet to load three.js from the jsDelivr CDN. Works on desktop (Chrome, Edge, Firefox, with hardware acceleration on) and on phones/tablets (see Mobile below).
 
 ## Play
 - Double-click `index.html` (works from a folder), or use the GitHub Pages link above.
@@ -45,16 +45,19 @@ The host's browser is the game server: friends connect to the host, and the host
 3. Host clicks **Start climbing**. Friends get a "host started" notice and click Start climbing too (players joining later are told the game is already running).
 4. Esc opens the menu any time; Multiplayer > Leave current game disconnects you.
 
-A short code can't find another computer by itself, so a free public PeerJS matchmaking service (loaded from jsDelivr / peerjs.com) is used only to look up the code and introduce the browsers. After that all game data goes directly between players over WebRTC; there is no game server to run. It needs internet for everyone, and strict school or corporate networks that block peer-to-peer traffic may fail to connect. If the lookup service is down, multiplayer says so (offline play is unaffected). The host leaving ends the game for guests. Codes are only 4 digits, so anyone who guesses one while your room is open could join; close the room (Leave current game) once your friends are in.
+A short code can't find another computer by itself, so a free public PeerJS matchmaking service (loaded from jsDelivr / peerjs.com) is used only to look up the code and introduce the browsers. After that all game data goes directly between players over WebRTC; there is no game server to run. It needs internet for everyone, and strict school or corporate networks that block peer-to-peer traffic may fail to connect. If the lookup service is down, multiplayer says so (offline play is unaffected). Tied-in teammate ropes now use a damped spring response: they remain slack within their length, tighten progressively when stretched, and visually straighten under load. The host leaving ends the game for guests. Codes are only 4 digits, so anyone who guesses one while your room is open could join; close the room (Leave current game) once your friends are in.
 
 ## Controls
 - Mouse: look. **Hold a grab button = grab with BOTH hands** (default: left or right mouse button; both grab buttons are rebindable under Settings > Rebind keys, to any key or any mouse button incl. middle and side buttons) (aim at rock within arm's reach; the crosshair turns green when something is grabbable). Release the button to let go.
 - **W / A / S / D while hanging**: climb up / sideways / down. Your hands slide along the wall with you, so you climb continuously with no re-grabbing. Near a flat ledge, keep holding W and you pull yourself over it.
-- **Space while hanging**: lunge in the direction you are looking (jump between holds). Space on the ground: jump. Shift: run. E: use nearby item. Esc: menu.
+- **Space while hanging**: lunge in the direction you are looking (jump between holds). Space on the ground: jump. Shift: run. E: pick up / open a nearby item; with no item in reach, E interacts with a nearby campfire. Esc: menu.
 - **Angle matters.** Climbing is fastest on slabs (leaning back), normal on vertical walls, and slow and tiring on overhangs and ceilings. Walking is slower uphill (much slower on steep slopes) and faster downhill.
 - **Ragdoll.** Hard landings and long falls send you limp: a physics skeleton tumbles down the rock with a third-person camera, and you take the same fall damage as a standing landing from the same height (one shared formula, so ragdolling is no longer safer), and lava and rockfall hurt while you are limp too. Get up with Space (or C) once you stop moving. Press **C** any time to go limp on purpose.
 - Pulling over a ledge (mantle) needs a ledge within hand reach, costs stamina and takes a moment. You can't mantle off a steep overhang.
-- Hanging drains stamina. Rest on ledges, flat ground and by campfires to recover.
+- Hanging drains stamina. Rest on ledges or flat ground to recover. At a campfire, press **E** while standing safely nearby: a Mushroom in your pack is roasted into a **Roasted mushroom**; otherwise you take a 6.5-second breather that restores stamina and warmth. Use the roasted mushroom from an item slot for a larger meal.
+
+## PEAK-style polish (v1.6)
+Selected expeditions now include **mountain rams**. They lower their horns before charging; keep distance and be ready to dodge. Campfires are also interactive: press **E** nearby while carrying a Mushroom to roast it, or press **E** without a raw Mushroom to take a short rest. A roasted mushroom gives a larger food, stamina and warmth boost when eaten. The scout rig has extra idle fidgets, a more weighted walk and visible body movement while climbing; impact spin makes ragdoll falls tumble more naturally. Environmental wind and fire ambience now adjust to weather, distance and the ambience slider.
 
 ## One summit
 The game is one long climb through six mountains. Mountains 1–5 end in a broad **flat top** (a mesa-like plateau with the campfire in the middle); only mountain 6, the Skyline Summit, ends in a real peak. Each mountain has a campfire on a ledge just below its top. Reach it and fog rolls in, the next mountain is built behind it, and the fog clears to reveal it. You keep your pack, hunger and health. In multiplayer the host leads and the whole room moves on together. The last mountain ends at its fire, with no screen or text (unless you turn on **Settings > Game > Summit celebration**, see below).
@@ -131,13 +134,13 @@ These live in their own files and only use the terrain's public API (`sdf`, `gra
 | File | What it adds |
 |---|---|
 | `core.js` | event bus `Evt`, storage `Store`, crash-isolating `Sys.run`, difficulty tiers, `Zone` (which ambience family is at a height on the current level) |
-| `audio.js` | procedural Web Audio: wind by altitude, per-surface footsteps, grabs, slips, pebbles, breathing, birds, crickets, waterfalls (at your levels' `fall` features) and campfires in 3D, thunder, generative music per zone with a summit build |
+| `audio.js` | procedural Web Audio: per-surface footsteps, grabs, slips, pebbles, breathing, birds, crickets, waterfalls, thunder and generative zone music; distance-aware wind and campfire ambience, plus cooking / camp rest / ram encounter cues |
 | `weather.js` | ambient weather (clear / fog / rain / snow / wind / storm) that never duplicates a map's own signature event: each map swaps the states that clash with it. Height fog, wet and snowy terrain, lightning, tree sway |
 | `daynight.js` | optional dusk-to-night (Settings > Game > time of day), moon, aurora, headlamp / lantern with battery (**L**), real sun shadows (Settings > Graphics) |
-| `life.js` | bird flocks, leaves, fireflies, dust, flakes, grass, wildlife (by level), real rockfall, puffs |
-| `anim.js` | pose engine on the hiker rig (hands IK onto holds, feet plant on rock, fall / land / slip / cheer / sit / carry / emotes), cosmetics, first-person camera feel, finger-by-finger gloves |
+| `life.js` | bird flocks, leaves, fireflies, dust, flakes, grass, wildlife (by level), charging mountain rams on selected expeditions, real rockfall and puffs |
+| `anim.js` | pose engine on the hiker rig (hands IK onto holds, feet plant on rock, fall / land / slip / cheer / sit / carry / emotes), weighted gait and climbing shifts, idle fidgets, cosmetics and finger-by-finger gloves |
 | `social.js` | emote wheel (**G**), pings (**X**), rope (**F**), help / revive (**T**), high-five, proximity voice (**V**), name tags |
-| `gear.js` | pitons (shared with teammates, catch falls), ice axe vs icy rock, crumbling holds, per-hand forearm pump, fire cooking and team rest, gifts (**Y**), knocked-out and revive in multiplayer, twin-plate co-op puzzle |
+| `gear.js` | pitons (shared with teammates, catch falls), ice axe vs icy rock, crumbling holds, per-hand forearm pump, explicit campfire cooking and timed rests, gifts (**Y**), knocked-out and revive in multiplayer, twin-plate co-op puzzle |
 | `intro.js` | the lore intro: a ~30 s skippable cinematic over the live world (storm over the sea, the wreck, six mountains in the fog, the summit fire, title card), with captions, thunder and a low drone |
 | `expedition.js` | per-mountain run tracking, minimap and map (**M**), hidden cairns, badges and cosmetic unlocks, optional challenges, personal rankings, group photo (**P**), optional summit celebration |
 
@@ -161,7 +164,7 @@ One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show a
 - **Rescue claw** (new item, found in suitcases): aim and press **H**. Rock: reel to it (land standing on flat ground, latch on steep rock). Teammate: reel to them, or haul them in if they are stuck (ragdolled, hanging, down). 5 s recharge, 8 stamina. Touch menu has a Claw button.
 - **Suitcase rarities:** white (basic) = 1-2 common items; orange (rare) = 2-3 better items and a light beam; ancient (dark stone, glowing runes, tall beam) = ONE powerful relic. Odds are roughly 66 / 28 / 6 % and improve higher up the mountain; cave cases are always rare (40% ancient). Each tier has its own opening animation (quick pop / shake + light burst / long rumble, slow lid, shockwave, relic floats out). New relics: **Golden elixir** (full health, stamina, food, warmth) and **Feather charm** (no fall damage for 90 s); they only come from ancient cases. Loot tables are `CASE_LOOT` and odds are `rollRarity` in `src/main.js`.
 - **Menus:** grouped, two-column controls list; 3D-look menu (wooden plank buttons, slab cards; static so buttons never move under the cursor).
-- Missing from this zip because they were never uploaded: `src/audio.js`, `src/anim.js` (keep your originals). The duplicate `scenery_1.js` / `social_1.js` uploads were left out.
+- The current package includes `src/audio.js` and `src/anim.js`; do not replace them with older copies. Duplicate `scenery_1.js` / `social_1.js` files are not used.
 
 
 ## Anti-cheat ban

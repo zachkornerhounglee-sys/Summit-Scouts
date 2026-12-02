@@ -71,14 +71,17 @@ const Anim=(()=>{
   // targets
   const k=Math.min(1,H.landT/.38),P=pose(mode==='hang2'?'':mode,t,{k:Math.sin(k*Math.PI*.5),hand:s.hands[0]?0:1});
   const breathRate=lerp(1.5,4,s.exert||0),amp=lerp(.012,.07,s.exert||0),br=Math.sin(t*breathRate)*amp;
-  const lean=(s.run&&mode==='idle'?.14:0)+Math.min(.22,(s.load||0)*.008);
+  const lean=(s.run&&mode==='idle'?.14:0)+Math.min(.22,(s.load||0)*.008),idleK=mode==='idle'?1:0,gait=mode==='idle'&&s.grounded?clamp(H.sp/5,0,1):0;
   const addT={spine:new V3(0,0,0),chest:new V3(-br*1.1,0,0),hips:new V3(0,0,0),head:new V3(br*.6,0,0),neck:new V3()};
   if(P.sp){addT.spine.x+=P.sp[0];addT.chest.x+=P.sp[0]*.5}if(P.hp){addT.hips.x+=P.hp[0];addT.hips.y+=P.hp[1];addT.hips.z+=P.hp[2]}addT.spine.x+=lean;
+  // Small idle fidgets stop a team of scouts looking like statues; the gait layer adds weight over the walk clip.
+  addT.head.y+=Math.sin(t*.63+H.t*.07)*.035*idleK;addT.head.z+=Math.sin(t*.39+1.7)*.018*idleK;addT.neck.z+=Math.sin(t*.8)*.012*idleK;
+  addT.hips.z+=Math.sin(t*8.2)*.045*gait;addT.chest.z-=Math.sin(t*8.2)*.022*gait;
   if(mode==='hang2'||mode==='hang1'){
-    const climb=clamp((s.speed||0)/2.4,0,1),strain=clamp((s.exert||0)*.8+(s.load||0)*.012,0,1);
-    addT.spine.x+=.12+climb*.08;addT.spine.z+=Math.sin(t*3.1)*(.025+strain*.035);
+    const climb=clamp((s.speed||0)/2.4,0,1),strain=clamp((s.exert||0)*.8+(s.load||0)*.012,0,1),pull=Math.sin(t*3.1);
+    addT.spine.x+=.12+climb*.08;addT.spine.z+=pull*(.025+strain*.035);
     addT.chest.z+=Math.sin(t*3.1+1.2)*(.035+strain*.045);addT.hips.z-=Math.sin(t*3.1+1.2)*(.025+strain*.03);
-    addT.head.x-=.2;addT.head.z+=Math.sin(t*2.2)*.025;
+    addT.head.x-=.2;addT.head.z+=Math.sin(t*2.2)*.025;addT.head.y+=Math.sin(t*1.55)*.018;
    }
   if((s.exert||0)>.6&&!hang){addT.head.x+=.18+Math.sin(t*breathRate)*.05}   // head hangs when exhausted
   const ka=Math.min(1,dt*12);for(const n in addT){const c=H.add[n];c.lerp(addT[n],ka);addRot(H,n,c)}
