@@ -1,4 +1,6 @@
 // Summit Scouts device ban. Loaded BEFORE boot.js; boot.js will not start the game unless this file ran and says the device is clear.
+//  - signal(why,w,rep): every suspicion (automation flags, replaced browser functions, a debugger attached, ScoutShield tamper hits, decoy-global traps from
+//                       the build) adds weight to ONE score; reaching BAN_AT inside the window triggers the ban. Weak signals alone never ban.
 //  - trigger(reason)  : called by ScoutShield (main.js) on confirmed tampering. Writes the ban to 5 places, kills the game, shows the ban screen.
 //  - gate(startGame)  : called by boot.js. Looks for a ban in every place; if any copy survives, it heals the rest and shows the ban screen.
 //  - unlock           : only a code whose salted SHA-256 matches UNLOCK_HASH lifts the ban. The code itself is NOT in the game files.
@@ -116,13 +118,34 @@ function tryUnlock(code){
   if(!r&&CFG.FAIL_CLOSED)return false;                          // couldn't reach the server and policy is strict
   clearAll();rec=null;return true})}
 
+
+// ---------- one shared suspicion score ----------
+// Weights: tamper hits from the game (hp/inventory edits, replaced core functions) 2-8, decoy-global traps 8, webdriver/headless 4, replaced browser functions 3,
+// debugger/DevTools attached 2. Ambient signals count once per 10 min, tamper hits (repeat=true) count for 60 s. BAN_AT total = ban.
+var BAN_AT=8,sig=[];
+function signal(why,w,repeat){
+ if(rec)return;var now=Date.now(),sum=0,i;
+ sig=sig.filter(function(x){return now-x.t<(x.rep?60000:600000)});
+ if(!repeat&&sig.some(function(x){return x.k===why}))return;
+ sig.push({t:now,w:w,k:why,rep:!!repeat});for(i=0;i<sig.length;i++)sum+=sig[i].w;
+ try{console.warn('[Summit Scouts integrity]',why)}catch(e){}
+ if(sum>=BAN_AT)trigger(why+(sig.length>1?' (+'+(sig.length-1)+' more)':''))}
+function isNative(f){try{return /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f))}catch(e){return false}}
+// Looks for a browser driven from outside (PowerShell/CDP/Selenium launching Chrome with a debug port) and for the page's built-ins being wrapped.
+function scan(){
+ try{if(navigator.webdriver===true)signal('automation flag (webdriver)',4)}catch(e){}
+ try{if(/HeadlessChrome/i.test(navigator.userAgent))signal('headless browser',4)}catch(e){}
+ try{var seen=false,er=new Error();Object.defineProperty(er,'stack',{get:function(){seen=true;return ''}});console.debug(er);if(seen)signal('debugger or DevTools attached',2)}catch(e){}   // only fires when something enabled the CDP Runtime domain
+ try{var ns=[Function.prototype.toString,Object.defineProperty,Date.now,performance.now,window.requestAnimationFrame,window.setTimeout,window.setInterval,Math.random,JSON.parse,JSON.stringify];
+  if(!isNative(Function.prototype.toString)||ns.some(function(f){return !isNative(f)}))signal('browser functions replaced',3)}catch(e){}}
+
 // ---------- public API ----------
 function trigger(reason){
  if(rec)return;fp=fp||fingerprint();
  rec={v:1,id:Math.random().toString(36).slice(2,8)+Date.now().toString(36).slice(-4),t:Date.now(),r:String(reason||'integrity').slice(0,80),fp:fp};
  writeAll(rec);remote('/ban',{fp:fp,id:rec.id,r:rec.r});show(rec)}
 function gate(start){
- var done=false,fin=function(banned){if(done)return;done=true;if(banned){rec=banned;writeAll(rec);show(rec)}else start()};
+ scan();var done=false,fin=function(banned){if(done)return;done=true;if(banned){rec=banned;writeAll(rec);show(rec)}else start()};
  var s=readSync();if(s)return fin(s);
  idb('get',null,function(v){var p=parse(v);if(p)return fin(p);
   fp=fingerprint();
@@ -133,7 +156,7 @@ function gate(start){
    fin(null)})});
  setTimeout(function(){if(!done)fin(null)},9000)}
 // keep the ban alive while the page is open: re-create the screen / copies if anything is deleted
-setInterval(function(){if(!rec)return;if(!host||!host.isConnected){shown=false;show(rec)}if(!intact(rec))writeAll(rec)},1500);
+setInterval(function(){if(!rec){scan();return}if(!host||!host.isConnected){shown=false;show(rec)}if(!intact(rec))writeAll(rec)},1500);
 try{window.addEventListener('storage',function(){if(rec&&!intact(rec))writeAll(rec)})}catch(e){}
-try{Object.defineProperty(window,'__Ban',{value:Object.freeze({gate:gate,trigger:trigger,get banned(){return !!rec}}),writable:false,configurable:false,enumerable:false})}catch(e){}
+try{Object.defineProperty(window,'__Ban',{value:Object.freeze({gate:gate,trigger:trigger,signal:signal,get banned(){return !!rec}}),writable:false,configurable:false,enumerable:false})}catch(e){}
 })();

@@ -18,8 +18,11 @@
   if(Date.now()-t0>25000){var s=$('lslow');if(s)s.style.opacity=1}},300);
  document.addEventListener('DOMContentLoaded',draw);
  var CDN='https://cdn.jsdelivr.net/npm/';
- var L=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/intro.js',2],['src/main.js',3],['src/skydive.js',1],['src/mobile.js',1]];
- var total=0,got=0,settled=0,started=false,failed=[],wd,i;for(i=0;i<L.length;i++)total+=L[i][1];
+
+ // DEV = every source file separately (what you edit). If dist/game.js exists (node tools/build.js) the game runs from that single protected bundle instead.
+ var DEV=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/intro.js',2],['src/death.js',1],['src/lobby.js',1],['src/main.js',3],['src/skydive.js',1],['src/mobile.js',1]];
+ var BUNDLE=[[CDN+'three@0.149.0/build/three.min.js',9],['dist/game.js',91]];
+ var L=DEV,total=0,got=0,settled=0,started=false,failed=[],wd,i;
  var canPre=location.protocol!=='file:'&&(function(){try{return document.createElement('link').relList.supports('preload')}catch(e){return false}})();
  function arm(){clearTimeout(wd);wd=setTimeout(go,12000)}
  function go(){if(started)return;started=true;clearTimeout(wd);if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',run);else run()}
@@ -30,8 +33,13 @@
    document.body.appendChild(s)})}
  function done(){if(!failed.length)return;var m='Could not load: '+failed.join(', ')+'. Check that these files exist in the src folder and reload.';
   if(typeof banner==='function')banner(m);else{var d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;background:#b3261e;color:#fff;padding:12px 16px;font:600 14px sans-serif';d.textContent=m;document.body.appendChild(d)}}
- window.__bootSet(.02,'Downloading game files…');
- if(canPre){window.__bootCap=.33;L.forEach(function(x){var l=document.createElement('link');l.rel='preload';l.as='script';l.href=x[0];
-   l.onload=l.onerror=function(){got+=x[1];settled++;arm();window.__bootSet(.02+.32*got/total,'Downloading game files…');if(settled===L.length)go()};document.head.appendChild(l)});arm()}
- else{window.__bootCap=.04;go()}
+ function begin(list){L=list;total=0;for(i=0;i<L.length;i++)total+=L[i][1];
+  window.__bootSet(.02,'Downloading game files…');
+  if(canPre){window.__bootCap=.33;L.forEach(function(x){var l=document.createElement('link');l.rel='preload';l.as='script';l.href=x[0];
+    l.onload=l.onerror=function(){got+=x[1];settled++;arm();window.__bootSet(.02+.32*got/total,'Downloading game files…');if(settled===L.length)go()};document.head.appendChild(l)});arm()}
+  else{window.__bootCap=.04;go()}}
+ // is there a protected bundle next to the page? (a missing file or file:// just means "development mode")
+ if(location.protocol==='file:')begin(DEV);
+ else{var picked=false,pick=function(ok){if(picked)return;picked=true;clearTimeout(pt);begin(ok?BUNDLE:DEV)},pt=setTimeout(function(){pick(false)},2500);
+  try{fetch('dist/game.js',{method:'HEAD',cache:'no-store'}).then(function(r){pick(r.ok)},function(){pick(false)})}catch(e){pick(false)}}
 })();

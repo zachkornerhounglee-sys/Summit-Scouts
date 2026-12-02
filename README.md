@@ -166,3 +166,13 @@ One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show a
 
 ## Anti-cheat ban
 Confirmed tampering (repeated within 60 s) bans the device: `src/ban.js` saves the ban in 5 places, `boot.js` refuses to start the game while it exists, and only the unlock code lifts it. Optional remote ban list: `server/ban-worker.js` (see comments). A purely local ban cannot stop someone who edits the game files; only the server list can.
+
+## Dying, knocked-out state and the jump-plane lobby
+- **Single player / team wipe** (`src/death.js`): you collapse, the camera cranes up and away from your body, and a run-stats card (time, highest point, falls, damage, camps, badges...) offers *Respawn* (Enter) or *Main menu*. Nothing teleports you until you choose. Falling out of the world still respawns instantly.
+- **Multiplayer knocked out** (`src/gear.js`): at 0 hp (also when already ragdolled) you are knocked out with no timer. A teammate holds the help key next to you to revive you; Space spectates teammates; hold Enter for 2 s to give up. If nobody is left standing the team is wiped and everyone gets the stats card.
+- **3D lobby** (`src/lobby.js`): hosting or joining a room puts you in a cargo plane high above the island. Everyone's scout stands in the aisle with a name tag; use the emote buttons, guests press Ready. **Start the game by clicking the jump door (or press E).** The host can open it any time; guests can once the host has started. The old Start buttons are hidden while you are in the lobby (the door presses them).
+
+## Anti-cheat v2: protected build
+- `node tools/build.js` writes `dist/game.js`: every game file wrapped in ONE closure. Upload it next to `index.html`; `boot.js` uses it automatically, otherwise it loads the separate `src/` files (development). Rebuild after every change to `src/`. The build refuses to run if a file listed in `boot.js` is missing.
+- In the bundle, `P`, `Ctx`, `Game`, `Net`, `S`, `Gear`... no longer exist for outside code (console, bookmarklets, a remote-debugged browser). Decoys sit under those names: reading them adds suspicion, writing to them is a near-instant ban.
+- `src/ban.js` keeps one shared suspicion score (ban at 8): ScoutShield tamper hits, webdriver/headless flags (4), replaced browser functions (3), debugger/DevTools attached (2), decoy writes (8). Weak signals alone never ban.

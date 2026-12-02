@@ -7,8 +7,8 @@
 //  forearm pump: each hand tires separately; one-handed hanging pumps the loaded hand twice as fast; a pumped hand opens and cannot re-grab for 4 s.
 //  fire       : roast mushrooms for a bigger boost; resting beside a fire with teammates restores stamina faster (+25% per extra friend, and warmth).
 //  gifts      : give your first hand item (or backpack item) to the nearest teammate.
-//  downed     : in multiplayer, hitting 0 health knocks you out for 45 s instead of sending you home; a teammate holds the help key for 2.5 s
-//               to revive you. Spectate teammates with Space. If nobody is left standing you respawn at the last camp.
+//  downed     : in multiplayer, hitting 0 health knocks you out (no timer, nothing teleports you); a teammate holds the help key for 2.5 s to revive you.
+//               Spectate teammates with Space. Hold Enter for 2 s to give up. If nobody is left standing the team is wiped (death.js shows the run stats).
 //  twin plates: at each camp, two stone plates. Stand on one and have a friend (or a heavy item) on the other to unlock a supply cache.
 const Gear=(()=>{
  const D={anchors:[],plates:[],rv:null,broken:new Map(),strain:new Map(),slack:4,catches:0,pump:[0,0],icy:false,tether:null,_warned:{}};
@@ -75,9 +75,11 @@ const Gear=(()=>{
  const addItem=(ki,u)=>{const P=Ctx.P;const s=P.bag.indexOf(null);if(s<0)return false;P.bag[s]=ki;P.uses[s]=u==null?null:u;Ctx.dirty();return true};
  // ---------- downed / revive ----------
  const alivePeers=()=>[...Ctx.peers.values()].filter(p=>!p.dn);
- D.dead=()=>{const P=Ctx.P;if(P.p.y<-40||!isFinite(P.p.y)){P.down=null;return true}
-  if(P.down){if(P.hp<=0)P.hp=1;return P.down.t<=0&&(P.down=null,true)}
-  if(P.hp<=0){if(Net.open&&alivePeers().length>0){P.down={t:45,spec:0};P.hp=5;D._dnMsg=0;Ctx.startRag(P.v.clone(),999);Ctx.msg('You are down! A teammate can revive you',3);Evt.emit('down',{});return false}return true}return false};
+ D.kind='solo';   // why D.dead() last returned true: 'void' | 'giveup' | 'team' | 'solo'  (main.js passes it to Death.begin)
+ D.dead=()=>{const P=Ctx.P;if(P.p.y<-40||!isFinite(P.p.y)){P.down=null;D.kind='void';return true}
+  if(P.down){if(P.hp<=0)P.hp=1;if(P.down.giveUp){D.kind='giveup';return true}if(!alivePeers().length){D.kind='team';return true}return false}   // knocked out: wait for a revive, no timer
+  if(P.hp<=0){if(Net.open&&alivePeers().length>0){P.down={t:0,spec:0,gu:0,giveUp:false};P.hp=5;D._dnMsg=0;Ctx.startRag(P.v.clone(),999);if(P.rag)P.rag.min=1e9;   // already ragdolled when you died? keep the body limp too
+    Ctx.msg('You are knocked out! A teammate can revive you',3);Evt.emit('down',{});return false}D.kind=Net.open?'team':'solo';return true}return false};
  D.revived=()=>{const P=Ctx.P;P.down=null;P.hp=Math.max(P.hp,35);Ctx.getUp();Ctx.msg('You were revived!',2.5)};
  D.tryRevive=()=>{const P=Ctx.P;for(const [id,p] of Ctx.peers)if(p.dn&&p.g.position.distanceTo(P.p)<3.6){D.rv={id,t:0};return true}return false};
  D.camera=(cam,dt)=>{const P=Ctx.P;if(!P.down)return false;const al=alivePeers();if(!al.length){P.down.t=0;return false}const p=al[P.down.spec%al.length],g=p.g.position,ty=p.ty||0;
@@ -111,7 +113,9 @@ const Gear=(()=>{
    if(P.hand[0]===null&&P.hand[1]===null&&D.pump[0]<.3&&D.pump[1]<.3){}}
   else if(P.on&&D.line)D.line.visible=false;
   // downed countdown + revive channel
-  if(P.down){P.down.t-=dt;if(!alivePeers().length)P.down.t=Math.min(P.down.t,0);hud.d.classList.remove('hide');hud.d.innerHTML='DOWN \u00B7 '+Math.max(0,Math.ceil(P.down.t))+'s<small>A teammate can revive you. Space: watch a teammate.</small>'}else hud.d.classList.add('hide');
+  if(P.down){P.down.t+=dt;P.down.gu=(keys['Enter']||keys['NumpadEnter'])?(P.down.gu||0)+dt:0;if(P.down.gu>=2)P.down.giveUp=true;
+   const mm=Math.floor(P.down.t/60),ss=String(Math.floor(P.down.t%60)).padStart(2,'0'),hk=typeof keyName==='function'?keyName(Ctx.K.help):'F';
+   hud.d.classList.remove('hide');hud.d.innerHTML='KNOCKED OUT<small>A teammate can revive you: they hold '+hk+' next to you  ('+mm+':'+ss+')</small><small>Space: watch a teammate \u00B7 Hold Enter: give up'+(P.down.gu>0?'  ('+Math.max(0,Math.ceil(2-P.down.gu))+')':'')+'</small>'}else hud.d.classList.add('hide');
   if(D.rv){const p=Ctx.peers.get(D.rv.id),held=keys[Ctx.K.help];if(!p||!p.dn||!held||p.g.position.distanceTo(P.p)>4){D.rv=null;hud.r.classList.add('hide')}else{D.rv.t+=dt;hud.r.classList.remove('hide');hud.r.firstChild.style.width=Math.min(100,D.rv.t/2.5*100)+'%';
     if(D.rv.t>=2.5){Net.send({t:'x',k:'revive',to:D.rv.id,n:S.name});Ctx.msg('You revived '+p.n+'!',2.5);Evt.emit('help',{id:D.rv.id});D.rv=null;hud.r.classList.add('hide')}}}else hud.r.classList.add('hide');
   // HUD: pump bars while climbing; lamp battery

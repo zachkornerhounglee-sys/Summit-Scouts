@@ -261,7 +261,7 @@ async function buildProps(){
  {const sf=FEAT.find(f=>f.k==='summitfire');SUMFIRE=null;if(sf){const y=floorAt(sf.x,sf.z,sf.y+3,sf.y-4);if(y!==null){const o=prop('campfire',2.1,sf.x,sf.z,y,rnd()*6.28,1.5),fl=[];if(o)o.traverse(c=>{if(c.isMesh&&/flame/.test(c.name))fl.push(c)});const py=o?o.position.y:y,sp=Props.sparks(26,0xffa050);sp.position.set(sf.x,py,sf.z);worldGroup.add(sp);
    const fr={pos:new THREE.Vector3(sf.x,py+.2,sf.z),flames:fl,sparks:sp,ph:rnd()*6};FIRES.push(fr);SUMFIRE=fr}}}
 }
-function clearWorld(){P.down=null;endRag&&P&&endRag(true);for(const o of [...worldGroup.children]){worldGroup.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose()})}
+function clearWorld(){P.down=null;if(typeof Death!=='undefined')Death.abort();endRag&&P&&endRag(true);for(const o of [...worldGroup.children]){worldGroup.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose()})}
  Props.chunks.length=0;items.length=0;FIRES.length=0;CAMPS.length=0;BADGES.length=0;LAVA=[];terrainMesh=null;Scenery.upd=null;SUMFIRE=null;it_near=null;
  for(const f of FL){f.intensity=0}}
 // yield so the browser actually paints the loading screen before the next heavy synchronous step (rAF + 0ms timeout; the 120ms timer covers background tabs)
@@ -309,9 +309,9 @@ const ScoutShield=(()=>{
  const invKey=(s)=>s.bag.map((id,i)=>id==null?null:String(id)+':'+String(s.uses[i]==null?'':s.uses[i])).filter(Boolean).sort().join('|');
  const notify=()=>{if(state.invalid)return;state.invalid=true;Game.antiCheatInvalid=true;try{msg('Integrity warning: this expedition will not count. Restore the original game files and reload.',5)}catch(e){} };
  // flag(why, weight, banWeight): weight voids the run (3 = voided). banWeight (optional) only counts for TAMPER signals that real play can't cause;
- // the device is banned when banWeight adds up to 8 within 60 s, so one odd glitch never bans anyone but repeated cheating does. Physics/lag checks never ban.
+ // banWeight goes into the shared suspicion score in ban.js (automation flags and replaced browser functions count too); 8 within the window = ban, so one odd glitch never bans anyone. Physics/lag checks never ban.
  const flag=(why,weight=1,ban=0)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify();
-  if(ban){const now=Date.now();state.hard.push({t:now,w:ban});state.hard=state.hard.filter(h=>now-h.t<60000);if(state.hard.reduce((a,h)=>a+h.w,0)>=8){try{window.__Ban&&window.__Ban.trigger(why)}catch(e){}}}};
+  if(ban){try{window.__Ban&&window.__Ban.signal(why,ban,true)}catch(e){}}};   // ban.js adds it to the shared score (60 s window, BAN_AT = 8)
  const reset=()=>{state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false};
  Evt.on('item',e=>{if(e&&['pickup','drop','use'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Golden elixir'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true}}});
  const apiCheck=()=>{
@@ -432,9 +432,9 @@ function mkAvatarBasic(col,hat){const g=new THREE.Group(),mat=c=>new THREE.MeshL
 function mkAvatar(col,hat,cos){const h=makeHiker(col,hat);if(!h)return mkAvatarBasic(col,hat);const g=new THREE.Group();g.add(h.g);g.userData.hiker=h;scene.add(g);Anim.dress(h,cos||{});if(typeof Life!=='undefined')Life.blob(g,.75);return g}
 function tag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 36px sans-serif';x.textAlign='center';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=6;x.strokeText(name,128,44);x.fillText(name,128,44);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:(()=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})(),depthTest:false,fog:false}));s.scale.set(2.4,.6,1);s.position.y=2.5;return s}
-Net.onmsg=m=>{if(m.t==='x'){Sys.run('social-recv',()=>Social.recv(m));return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);peers.set(m.id,p)}
+Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>Social.recv(m));return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);peers.set(m.id,p)}
  p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=m.y;p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H)Anim.dress(H,m.cs)}}};
-Net.onleft=id=>{const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
+Net.onleft=id=>{if(typeof Lobby!=='undefined')Lobby.left(id);const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
 let sendT=0,pkN=0;function net(dt){sendT+=dt;if(!Net.open||sendT<.066)return;sendT=0;
  Net.send({t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+P.yaw.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0,...((pkN++%15===0)?{cs:Exped.cos(),md:Mode.kind}:{})})}
 const UP=V(0,1,0);
@@ -584,11 +584,12 @@ if(rest)P.st=Math.min(P.stMax,P.st+dt*12*FX.R*(1-Math.min(.45,P.W*.012)));else i
  P.time+=dt;fxTick(dt);const alt=Math.max(0,P.p.y);P.hu=Math.max(0,P.hu-dt*.13*Mod.d.hunger);let tte=biomeAt(alt).te;if((tte<60||LV.id===2)&&!(frame%6)){P.shel=covered(P.p.x,P.p.y,P.p.z,12)}
 if(tte<60&&P.shel)tte+=26;if(FX.k==='blizzard')tte=Math.max(0,tte-30*FX.v);P.te+=(tte-(typeof Weather!=='undefined'?Weather.coldOffset():0)-P.te)*dt*.08;
  if(LAVA.length){
-const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(bx-f.x,bz-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(bx,bz,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*55;msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
+const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(bx-f.x,bz-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(bx,bz,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*55;if(typeof Death!=='undefined')Death.note('lava');msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
  const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.5:1);
 
- ScoutShield.audit(dt);
- if(Gear.dead()){msg('You fell… back to camp.',4);respawn()}
+ if(P.death){ScoutShield.reset();Death.tick(dt)}   // dead: death.js owns the camera and the stats card; nothing is audited or drained meanwhile
+ else{ScoutShield.audit(dt);
+  if(Gear.dead()&&(typeof Death==='undefined'||!Death.begin(Gear.kind))){msg('You fell… back to camp.',4);respawn()}}
  if(!P.summit&&((SUMFIRE&&P.p.distanceToSquared(SUMFIRE.pos)<22)||alt>PEAK-4)){P.summit=true;
 const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=!ScoutShield.invalid&&LV.id<LEVELS.length&&(!Net.role||Net.role==='host');Evt.emit('summit',{camp:adv,res});
   if(adv)setTimeout(()=>{if(P.on)advanceCampaign()}
@@ -614,7 +615,7 @@ function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',
 let pRy=0,pRx=0,fpsN=0,fpsT=0,fpsEl=null;
 function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;Gfx.time.value=now/1000;Props.time.value=now/1000;
  ScoutShield.verify();
- if(P.on){update(dt);Sys.run('expcam',()=>{if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro==='undefined'||!Intro.camera||!Intro.camera(camera,dt))Exped.menuCam(camera,dt)})}
+ if(P.on){if(typeof Lobby!=='undefined'&&Lobby.on)Lobby.leave();update(dt);Sys.run('expcam',()=>{if(typeof Death!=='undefined'&&Death.camera(camera,dt))return;if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro!=='undefined'&&Intro.camera&&Intro.camera(camera,dt))return;if(typeof Lobby!=='undefined'&&Lobby.camera(camera,dt))return;Exped.menuCam(camera,dt)})}
  updateWorld(dt);modules(dt);Gfx.sky.position.copy(camera.position);Props.cull(camera);
 
  // subtle motion blur from camera turn rate (post-processed quality only)
@@ -685,7 +686,7 @@ function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos
  P.rag={t:0,min:minT,cd:.2,y0:P.yaw,q:null};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;cancelUse(true);P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
  RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));RM.body.color.set(S.col);RM.limb.color.set(S.col).multiplyScalar(.82);RM.hand.color.set(S.col).lerp(new THREE.Color(0xffffff),.18);RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
-function getUp(){if(P.down)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
+function getUp(){if(P.down||P.death)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
 // first-person ragdoll camera: welded to the bean's head, so it tumbles, rolls and slams with the body. Mouse still looks around (clamped) on top.
 const _cu=V(),_cr=V(),_cf=V(),_cm=new THREE.Matrix4(),_cq=new THREE.Quaternion(),_cl=new THREE.Quaternion(),_ce=new THREE.Euler();
 function ragCam(dt){const R=P.rag;_cu.copy(rp[0]).sub(rp[2]).normalize();_cr.copy(rp[4]).sub(rp[3]);_cr.addScaledVector(_cu,-_cr.dot(_cu));if(_cr.lengthSq()<1e-6)_cr.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));_cr.normalize();_cf.crossVectors(_cu,_cr);
@@ -708,7 +709,7 @@ function ragUI(){if(!RUI.el){const st=document.createElement('style');st.textCon
   #tjump.getup{animation:ragj .55s ease-in-out infinite alternate;outline:4px solid #8dff8d;outline-offset:2px}@keyframes ragj{from{transform:scale(1)}to{transform:scale(1.18)}}
   #ragfx .br{margin:10px auto 0;width:220px;height:10px;border-radius:6px;background:#0008;overflow:hidden;box-shadow:0 0 0 2px #000a}#ragfx .br i{display:block;height:100%;width:0;background:#ff6a4a}#ragfx.ready .br i{background:#8dff8d}`;
   document.head.appendChild(st);RUI.el=document.createElement('div');RUI.el.id='ragfx';RUI.el.innerHTML='<div class="vg"></div><div class="bn"><b>\u{1F4AB} RAGDOLLED</b><small></small><div class="br"><i></i></div></div>';document.body.appendChild(RUI.el);RUI.sub=RUI.el.querySelector('small');RUI.bar=RUI.el.querySelector('i')}
- const on=!!(P.rag&&P.on);if(on!==RUI.on){RUI.on=on;RUI.el.classList.toggle('on',on);if(!on){const j=document.getElementById('tjump');if(j)j.classList.remove('getup')}}
+ const on=!!(P.rag&&P.on&&!P.down&&!P.death);if(on!==RUI.on){RUI.on=on;RUI.el.classList.toggle('on',on);if(!on){const j=document.getElementById('tjump');if(j)j.classList.remove('getup')}}
  if(on){const R=P.rag,spd=R.spd===undefined?99:R.spd,ready=R.t>.8&&spd<4,fill=ready?1:clamp(1-(spd-4)/14,0,.95);RUI.el.classList.toggle('ready',ready);{const j=document.getElementById('tjump');if(j)j.classList.toggle('getup',ready)}RUI.bar.style.width=(fill*100)+'%';
   const k=TouchUI.on()?'JUMP':keyName(K.jump),t=ready?'Press '+k+' to get up':'Tumbling\u2026 wait until you stop moving';if(RUI.sub.textContent!==t)RUI.sub.textContent=t}}
 function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/sub;let hit=0;
@@ -736,7 +737,7 @@ function fallFx(dt,hang){
  lowSt-=dt;lowHp-=dt;
  if(P.st<20&&hang&&lowSt<=0){msg('Low stamina: find a ledge to rest',2);lowSt=12}
  if(P.hp<30&&P.hp>0&&lowHp<=0){msg('Low health: use a bandage or medkit',2.5);lowHp=20}}
-function onInput(code,rep){keys[code]=1;if(runLatched&&!S.runToggle){runLatched=false;keys[K.run]=0}if(code==='Escape'){runLatched=false;keys[K.run]=0}if(code===K.run&&S.runToggle&&!rep&&P.on){if(runLatched){runLatched=false;keys[code]=0}else runLatched=true}if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();
+function onInput(code,rep){keys[code]=1;if(P.death)return;if(runLatched&&!S.runToggle){runLatched=false;keys[K.run]=0}if(code==='Escape'){runLatched=false;keys[K.run]=0}if(code===K.run&&S.runToggle&&!rep&&P.on){if(runLatched){runLatched=false;keys[code]=0}else runLatched=true}if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();
  const si=[1,2,3,4,5,6,7].findIndex(n=>code===K['s'+n]);if(si>=0&&!rep){const i=si;if(keys[K.drop])dropSlot(i);else if(keys[K.swap])moveSlot(i);else beginUse(i)}
  if(code==K.limp&&!rep){if(!P.rag&&!P.mantle)startRag(P.v.clone(),1.2)}
  if(code==K.jump&&!rep){if(P.rag){if(P.rag.t>.8&&P.rag.spd<4){keys[K.jump]=0;getUp()}}else if(P.hand[0]||P.hand[1]){if(P.st>22)dyno();else msg('Too tired to lunge',.8)}}}
@@ -748,12 +749,12 @@ addEventListener('mousemove',e=>{if(!P.on)return;P.yaw-=e.movementX*.0022*S.sens
 function gripDown(code){gripH[code]=1;P.grip=true;if(!P.hand[0]&&!P.hand[1]&&!P.mantle&&!P.rag&&P.st>=3&&P.regrab<=0&&!(P.hl&&P.hl[0]>0&&P.hl[1]>0)&&!tryGrip())msg('Nothing in reach',.7)}   // grab = whichever keys/buttons are bound to 'grab' / 'grab2' (default left + right mouse); holding either keeps both hands on
 // Mouse buttons are dispatched as ordinary key events (code 'Mouse0'...), so EVERY module's keydown/keyup listener (emote, ping, rope, map, lamp, voice, pickup, help...) honours mouse-bound actions, not just main.js.
 function fireMouseKey(type,code){try{window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true}))}catch(err){type==='keydown'?onInput(code,false):onRelease(code)}}
-addEventListener('mousedown',e=>{if(!P.on)return;if(!document.pointerLockElement)renderer.domElement.requestPointerLock();e.preventDefault();fireMouseKey('keydown','Mouse'+e.button)});
+addEventListener('mousedown',e=>{if(!P.on||P.death)return;if(!document.pointerLockElement)renderer.domElement.requestPointerLock();e.preventDefault();fireMouseKey('keydown','Mouse'+e.button)});
 addEventListener('mouseup',e=>fireMouseKey('keyup','Mouse'+e.button));
 addEventListener('auxclick',e=>e.preventDefault());
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockerror',()=>msg('Click the game view to capture the mouse',3));
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu();return}show()});
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&P.on&&!P.death){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu();return}show()});
 function show(){const on=P.on;$('menu').classList.toggle('hide',on);['hud','alt','cross','slots','team','hint'].forEach(i=>$(i).classList.toggle('hide',!on));if(on)invDirty=true;if(!on){$('usebar').classList.add('hide');P.hand=[null,null];P.handLost=[0,0];P.grip=false;gripH[K.grab]=gripH[K.grab2]=0}}
 function start(){
 $('resume').classList.remove('hide');if(typeof Sfx!=='undefined'){try{Sfx.init&&Sfx.init();Sfx.resume&&Sfx.resume()}catch(e){console.warn('Audio unavailable; continuing without sound.',e)}}Sys.run('exp-begin',()=>Exped.begin());
@@ -838,8 +839,8 @@ const Claw=(()=>{
  C.safe=dt=>{try{C.frame(dt)}catch(e){console.warn('[claw]',e);C.st=null;C.reel=false;C.pull=null;hide()}};
  addEventListener('keydown',e=>{if(!e.repeat&&K&&e.code===K.claw){try{C.fire()}catch(er){console.warn('[claw fire]',er)}}});
  return C})();
-const Ctx={THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,mkCase,pickKind,startRag,respawn,dirty:()=>{invDirty=true},world:worldGroup,
- get SURF(){return SURF},get PEAK(){return PEAK},get PX(){return PX},get PZ(){return PZ},get SPAWN_R(){return SPAWN_R},get post(){return post},
+const Ctx={THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,mkCase,pickKind,startRag,respawn,show,dirty:()=>{invDirty=true},world:worldGroup,
+ get SURF(){return SURF},get rp(){return rp},get PEAK(){return PEAK},get PX(){return PX},get PZ(){return PZ},get SPAWN_R(){return SPAWN_R},get post(){return post},
  get menuBase(){return{pos:V(SPAWN.x-48,SPAWN.y+8,SPAWN.z+6),look:V(PX+6,SPAWN.y+(PEAK-SPAWN.y)*.42,PZ+8)}}};
 Evt.on('slip',()=>{P.slipT=1});
 // per-level modules rebuild whatever depends on the mountain when a level is ready (they add world objects to worldGroup, so clearWorld() disposes them)
