@@ -140,41 +140,43 @@ function buildKeys(){
  box.scrollTop=sc0;
 }
 function paintKeys(){const box=$('kbl');if(!box)return;box.querySelectorAll('button[data-id]').forEach(b=>{const w=listening&&listening.id===b.dataset.id;b.textContent=w?'Press a key\u2026':keyName(S.keys[b.dataset.id]);b.classList.toggle('wait',!!w)})}
-// Arm rebinding for one action. Only the button labels change (the list is NOT rebuilt), so scroll position, focus and the click in progress are never disturbed.
+// Arm one control. The next keyboard key OR mouse button is captured globally.
 function listen(id){
  listening={id};paintKeys();
- const b=$('kbl').querySelector('button[data-id="'+id+'"]');if(b)b.blur();   // a focused button would turn Enter/Space into another click
+ const b=$('kbl').querySelector('button[data-id="'+id+'"]');if(b)b.blur();
 }
 let justBound=0;
 function bindCode(code){
- if(!listening)return;
+ if(!listening||!code)return;
  const id=listening.id;listening=null;justBound=Date.now();
- if(code!=='Escape'&&code){
-  // Swap an existing assignment instead of leaving two actions on the same input.
+ if(code!=='Escape'){
+  // Keep every action unique: swap the previous key onto the action that owned this key.
   const old=S.keys[id];for(const k in S.keys)if(k!==id&&S.keys[k]===code)S.keys[k]=old;
   S.keys[id]=code;save();
  }
  paintKeys();
 }
-// While waiting for input, take EVERYTHING before the game, browser shortcuts and other modules see it (window capture runs first). Escape cancels.
+// Capture in the capture phase, before browser shortcuts and every gameplay listener.
 addEventListener('keydown',e=>{
- if(!listening)return;
+ if(!listening){if(Date.now()-justBound<300){e.preventDefault();e.stopImmediatePropagation()}return;}
  e.preventDefault();e.stopImmediatePropagation();
- if(e.code&&!e.repeat)bindCode(e.code);
+ if(e.code&&!e.repeat&&!e.ctrlKey&&!e.altKey&&!e.metaKey)bindCode(e.code);
 },true);
-addEventListener('keyup',e=>{if(listening||Date.now()-justBound<300){e.preventDefault();e.stopImmediatePropagation()}},true);   // the release of the bound key must not reach the game either
-// Mouse buttons: after selecting an action, click an empty part of the page. Buttons themselves are ignored so the click that arms rebinding is not captured.
-// Both pointerdown and mousedown are watched (whichever the browser sends first wins; the second finds nothing armed).
-const mouseBind=e=>{
- if(!listening||(e.pointerType&&e.pointerType!=='mouse'))return;
- if(e.target.closest&&e.target.closest('button,input,select,label,a'))return;
+addEventListener('keyup',e=>{
+ if(listening||Date.now()-justBound<350){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+// Capture the next physical mouse button anywhere on the controls screen. The click that
+// arms listening has already finished before this handler becomes active.
+addEventListener('pointerdown',e=>{
+ if(!listening||e.pointerType!=='mouse')return;
  e.preventDefault();e.stopImmediatePropagation();bindCode('Mouse'+e.button);
-};
-addEventListener('pointerdown',mouseBind,true);addEventListener('mousedown',mouseBind,true);
-// no right-click menu, and no browser Back/Forward from the side buttons, while binding (and for a moment after)
-for(const t of ['contextmenu','auxclick','mouseup'])addEventListener(t,e=>{if(listening||Date.now()-justBound<400){e.preventDefault();if(t!=='contextmenu')e.stopImmediatePropagation()}},true);
-// the Controls page is a menu: its mouse input must never reach the game's own mouse handler (grab / pointer lock), even if the game thinks it is running
-{const pk=$('pkeys');if(pk)pk.addEventListener('mousedown',e=>e.stopPropagation())}
+},true);
+addEventListener('mousedown',e=>{if(listening||Date.now()-justBound<450){e.preventDefault();e.stopImmediatePropagation();if(listening)bindCode('Mouse'+e.button)}},true);
+for(const t of ['contextmenu','auxclick'])addEventListener(t,e=>{
+ if(listening||Date.now()-justBound<450){e.preventDefault();e.stopImmediatePropagation()}
+},true);
+// Never let clicks on the controls page reach the 3D game's grab / pointer-lock handler.
+{const pk=$('pkeys');if(pk){pk.addEventListener('pointerdown',e=>{if(!listening)e.stopPropagation()});pk.addEventListener('mousedown',e=>e.stopPropagation())}}
 $('kbo').onclick=()=>{listening=null;buildKeys();page('pkeys');$('kbl').scrollTop=0};
 $('kback').onclick=()=>{listening=null;page('pset')};
 $('kreset').onclick=()=>{Object.assign(S.keys,DEFAULT_KEYS);listening=null;save();buildKeys()};

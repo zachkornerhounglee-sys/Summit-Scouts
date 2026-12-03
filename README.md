@@ -1,14 +1,14 @@
 # Summit Scouts
 
-Co-op climbing game (Three.js) with **six different mountain expeditions**. No build step and no server needed.
+Co-op climbing game (Three.js) with **six different mountain expeditions**. No server needed. This package includes a prebuilt game bundle for faster startup.
 
 ## Put it on GitHub Pages (free hosting)
 1. On github.com click **New repository**, name it (e.g. `summit-scouts`), set it **Public**, and create it.
-2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md` and the whole **`src`** folder (23 files, including `boot.js`, `mobile.js` and `skydive.js`; keep them inside `src`). Wait for the uploads to finish, then **Commit changes**.
+2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md`, and the **`src`**, **`dist`**, and **`server`** folders. Keep the folder structure unchanged. Wait for uploads to finish, then **Commit changes**.
 3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and **Save**.
 4. After about a minute your game is live at `https://YOUR-USERNAME.github.io/summit-scouts/`. Share that link; friends can use it for multiplayer.
 
-Notes: building a mountain takes a few seconds (a loading screen shows). `src/models.js` is about 5.5 MB (all the 3D models), well inside GitHub's limits. The first load takes a while (the new terrain is heavier to generate) while the mountain is built. It needs internet to load three.js from the jsDelivr CDN. Works on desktop (Chrome, Edge, Firefox, with hardware acceleration on) and on phones/tablets (see Mobile below).
+Notes: the bundled loader removes the old 2.5-second optional-bundle check and loads the game through one script instead of many separate scripts. The first mountain still needs to generate on the device, so slower computers may take longer. It needs internet to load three.js from the jsDelivr CDN. Works on desktop (Chrome, Edge, Firefox, with hardware acceleration on) and on phones/tablets (see Mobile below).
 
 ## Play
 - Double-click `index.html` (works from a folder), or use the GitHub Pages link above.
@@ -184,7 +184,7 @@ Confirmed tampering (repeated within 60 s) bans the device: `src/ban.js` saves t
 - **3D lobby** (`src/lobby.js`): hosting or joining a room puts you in a cargo plane high above the island. Everyone's scout stands in the aisle with a name tag; use the emote buttons, guests press Ready. **Start the game by clicking the jump door (or press E).** The host can open it any time; guests can once the host has started. The old Start buttons are hidden while you are in the lobby (the door presses them).
 
 ## Anti-cheat v2: protected build
-- `node tools/build.js` writes `dist/game.js`: every game file wrapped in ONE closure. Upload it next to `index.html`; `boot.js` uses it automatically, otherwise it loads the separate `src/` files (development). Rebuild after every change to `src/`. The build refuses to run if a file listed in `boot.js` is missing.
+- `node tools/build.js` writes `dist/game.js`: every game file wrapped in ONE closure. Upload it next to `index.html`; `boot.js` loads it directly on GitHub Pages; local `file://` testing still loads the separate `src/` files. Rebuild after every change to `src/`. The build refuses to run if a file listed in `boot.js` is missing.
 - In the bundle, `P`, `Ctx`, `Game`, `Net`, `S`, `Gear`... no longer exist for outside code (console, bookmarklets, a remote-debugged browser). Decoys sit under those names: reading them adds suspicion, writing to them is a near-instant ban.
 - `src/ban.js` keeps one shared suspicion score (ban at 8): ScoutShield tamper hits, webdriver/headless flags (4), replaced browser functions (3), debugger/DevTools attached (2), decoy writes (8). Weak signals alone never ban.
 
