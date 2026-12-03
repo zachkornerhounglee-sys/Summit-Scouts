@@ -31,7 +31,23 @@
   L.forEach(function(x){var s=document.createElement('script');s.src=x[0];s.async=false;
    s.onload=s.onerror=function(ev){if(ev&&ev.type==='error')failed.push(x[0]);k++;gx+=x[1];window.__bootSet(canPre?.34+.11*k/L.length:.04+.41*gx/total);if(k===L.length)done()};
    document.body.appendChild(s)})}
- function done(){if(!failed.length)return;var m='Could not load: '+failed.join(', ')+'. Check that these files exist in the src folder and reload.';
+ function done(){
+  if(!failed.length)return;
+  // If the protected bundle is missing, stale, or blocked by hosting, fall back to the
+  // individual source files instead of leaving the player on the loading screen.
+  if(L===BUNDLE){
+   console.warn('[Summit Scouts] dist/game.js failed; falling back to src files:',failed.slice());
+   L=DEV;failed=[];window.__bootSet(.46,'Bundle unavailable — loading individual game files…',true);
+   var j=0,weight=0,all=0;for(var q=0;q<L.length;q++)all+=L[q][1];
+   L.forEach(function(x){var s=document.createElement('script');s.src=x[0];s.async=false;
+    s.onload=s.onerror=function(ev){if(ev&&ev.type==='error')failed.push(x[0]);j++;weight+=x[1];
+     window.__bootSet(.46+.53*weight/all,'Loading game files…');if(j===L.length)showFailure()};
+    document.body.appendChild(s)});
+   return;
+  }
+  showFailure();
+ }
+ function showFailure(){if(!failed.length)return;var m='Could not load: '+failed.join(', ')+'. Check your upload includes the src folder and reload.';
   if(typeof banner==='function')banner(m);else{var d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:40;background:#b3261e;color:#fff;padding:12px 16px;font:600 14px sans-serif';d.textContent=m;document.body.appendChild(d)}}
  function begin(list){L=list;total=0;for(i=0;i<L.length;i++)total+=L[i][1];
   window.__bootSet(.02,'Downloading game files…');
