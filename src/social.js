@@ -50,60 +50,14 @@ const Social=(()=>{
  X.toggleRope=()=>{if(X.rope){const id=X.rope.id;X.rope=null;Net.open&&Net.send({t:'x',k:'rope',to:id,on:0});Ctx.msg('Rope untied',1.5);return}
   let best=null,bd=9;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(Ctx.P.p);if(d<bd){bd=d;best=id}}if(best===null){Ctx.msg('No teammate within 9 m to rope to',1.8);return}
   X.rope={id:best};Net.send({t:'x',k:'rope',to:best,on:1,n:S.name});Ctx.msg('Roped to '+Ctx.peers.get(best).n,2);if(typeof Sfx!=='undefined')Sfx.rope('click');Evt.emit('rope',{id:best})};
- function stepRope(dt){
-  const t=ropeTarget(),P=Ctx.P;
-  if(X.rope&&!t&&!Net.open)X.rope=null;
-  if(!t){if(X.ropeLine)X.ropeLine.visible=false;X.tension=0;return}
-  const my=V(P.p.x,P.p.y-.5,P.p.z),
-        pr=t.g.position.clone().setY(t.g.position.y+1.1),
-        delta=pr.clone().sub(my),dist=delta.length(),L=ROPE_L;
-  const dir=dist>.001?delta.multiplyScalar(1/dist):V();
-  const hang=!!(P.hand[0]||P.hand[1]);
-  const excess=Math.max(0,dist-L);
-  // A rope should feel slack until it catches, then stretch and damp the fall
-  // rather than applying a sudden, frame-rate-dependent velocity impulse.
-  X.tension=0;
-  if(excess>0){
-   const separating=Math.max(0,-P.v.dot(dir));
-   const spring=Math.min(34,excess*15);
-   const damping=Math.min(16,separating*2.1);
-   const force=Math.min(42,spring+damping);
-   X.tension=clamp(excess/2.4,0,1);
-   const response=hang||P.groundT>0?.5:1;
-   if(!P.rag){
-    P.v.addScaledVector(dir,force*response*dt);
-    // Small positional correction keeps the tether from stretching too far
-    // after a long fall without teleporting the climber back to the partner.
-    const correction=Math.min(excess*.12,1.25)*response;
-    P.p.addScaledVector(dir,correction);
-    if(P.v.y<-3&&pr.y>my.y-1)P.v.y*=Math.exp(-dt*(2.5+X.tension*2));
-   }
-   if(hang&&excess>.35)P.st-=Math.min(2.5,excess*.7)*dt;
-   if(excess>2.5&&!X._tug){X._tug=1;if(typeof Sfx!=='undefined')Sfx.rope('creak')}
-  }else X._tug=0;
-  // Smooth 3D rope curve: slack hangs naturally, while a loaded line straightens.
-  if(!X.ropeLine){
-   const g=new THREE.BufferGeometry();
-   g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(18*3),3));
-   X.ropeLine=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xd8c48a}));
-   X.ropeLine.frustumCulled=false;Ctx.scene.add(X.ropeLine)
-  }
-  const a=X.ropeLine.geometry.attributes.position,
-        from=my.clone().setY(my.y+.2),
-        slack=Math.max(0,L-dist)*(.2+X.tension*.04),
-        sway=Math.sin(performance.now()*.0018)*.035*(1-X.tension);
-  X.ropeLine.visible=true;
-  for(let i=0;i<18;i++){
-   const u=i/17,curve=Math.sin(u*Math.PI),
-         sag=slack*curve,
-         lateral=sway*curve;
-   a.setXYZ(i,
-    from.x+(pr.x-from.x)*u+lateral,
-    from.y+(pr.y-from.y)*u-sag,
-    from.z+(pr.z-from.z)*u-lateral*.55)
-  }
-  a.needsUpdate=true
- }
+ function stepRope(dt){const t=ropeTarget(),P=Ctx.P;if(X.rope&&!t&&!Net.open){X.rope=null}
+  if(!t){if(X.ropeLine)X.ropeLine.visible=false;return}
+  const my=V(P.p.x,P.p.y-.5,P.p.z),pr=t.g.position.clone().setY(t.g.position.y+1.1),d=pr.clone().sub(my),dist=d.length(),L=ROPE_L,hang=!!(P.hand[0]||P.hand[1]);
+  if(dist>L){const ex=dist-L,dir=d.multiplyScalar(1/dist),k=hang||P.groundT>0?.45:1;if(!P.rag){P.v.addScaledVector(dir,Math.min(14,ex*9)*k*dt);if(P.v.y<-3&&pr.y>my.y-1)P.v.y*=Math.exp(-dt*(2+ex));}if(hang&&ex>.4)P.st-=ex*.9*dt;if(ex>2.5&&!X._tug||0){X._tug=1;if(typeof Sfx!=='undefined')Sfx.rope('creak')}}else X._tug=0;
+  // sagging rope line
+  if(!X.ropeLine){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(14*3),3));X.ropeLine=new THREE.Line(g,new THREE.LineBasicMaterial({color:0xd8c48a}));X.ropeLine.frustumCulled=false;Ctx.scene.add(X.ropeLine)}
+  const a=X.ropeLine.geometry.attributes.position,slack=Math.max(0,L-dist)*.18,from=my.clone().setY(my.y+.2);X.ropeLine.visible=true;
+  for(let i=0;i<14;i++){const u=i/13;a.setXYZ(i,lerp(from.x,pr.x,u),lerp(from.y,pr.y,u)-Math.sin(u*Math.PI)*slack,lerp(from.z,pr.z,u))}a.needsUpdate=true}
  X.gripMul=()=>X.helpT>0?.5:1;
  // ---------- help & high five ----------
  X.help=()=>{const P=Ctx.P;let best=null,bd=3.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);const needs=!p.dn&&(p.r||(p.h&&(p.h[0]||p.h[1])));if(d<bd&&needs){bd=d;best=id}}
@@ -137,6 +91,7 @@ const Social=(()=>{
    case 'summit':Evt.emit('peerSummit',m);break;
    case 'photo':Evt.emit('photo',m);break;
    case 'claw':if(typeof Claw!=='undefined')Claw.recv(m);break;
+   case 'legend':if(typeof Legend!=='undefined')Legend.recv(m);break;
    default:if(typeof Gear!=='undefined')Gear.recv(m)
   }};
  // ---------- per frame ----------

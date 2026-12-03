@@ -60,35 +60,27 @@ const Life=(()=>{
    for(let a=0;a<8;a++){const dx=Math.cos(a*.7854),dz=Math.sin(a*.7854);if(Ctx.sdf(s.x+dx*2.4,s.y-3.5,s.z+dz*2.4)>1.8&&Ctx.sdf(s.x+dx*1.2,s.y-.4,s.z+dz*1.2)>.2){out.push({x:s.x,y:s.y,z:s.z,dx,dz});break}}}return out}
  function buildFalls(){L.falls.length=0;if(typeof FEAT==='undefined'||typeof Sfx==='undefined')return;FEAT.forEach((f,i)=>{if(f.k!=='fall'||!f.pool)return;const p=f.pool;L.falls.push({x:p[0],y:p[1],z:p[2],mist:V(p[0],p[1]+.3,p[2]),kind:f.kind||'water'});Sfx.emitter('wf'+i,V(p[0],p[1]+2,p[2]),f.kind==='lava'?'fire':'water',190)})}
  // ---------- wildlife ----------
- function mkAnimal(kind){const ram=kind==='ram',goat=kind==='goat'||ram,g=new THREE.Group(),col=ram?[.62,.57,.45]:kind==='goat'?[.88,.85,.76]:[.52,.36,.22],M=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c[0],c[1],c[2]),roughness:1,flatShading:true});
-  const mb=M(col),md=M(col.map(v=>v*.6)),sc=goat?.88:1.15,box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);g.add(o);return o};
+ function mkAnimal(kind){const g=new THREE.Group(),col=kind==='goat'?[.88,.85,.76]:[.52,.36,.22],M=c=>new THREE.MeshStandardMaterial({color:new THREE.Color(c[0],c[1],c[2]),roughness:1,flatShading:true});
+  const mb=M(col),md=M(col.map(v=>v*.6)),sc=kind==='goat'?.85:1.15,box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);return o};
   g.add(box(.5,.42,1,mb,0,.8,0));g.add(box(.1,.1,.22,md,0,.98,-.58));
   const neck=new THREE.Group();neck.position.set(0,.95,.45);neck.add(box(.2,.5,.2,mb,0,.2,.1));const head=box(.2,.22,.38,mb,0,.5,.28);neck.add(head);
-  if(goat){for(const side of [-1,1]){if(ram){const h=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,5,10,Math.PI*1.25),md);h.position.set(side*.13,.69,.22);h.rotation.set(.15,side*.2,side*-.85);h.scale.set(1.15,1.25,1);neck.add(h)}else{const h=new THREE.Mesh(new THREE.ConeGeometry(.04,.34,5),md);h.position.set(side*.07,.7,.2);h.rotation.x=-.5;neck.add(h)}}const b=box(.06,.14,.06,mb,0,.38,.45);neck.add(b)}
-  else{for(const side of [-1,1]){const a=new THREE.Mesh(new THREE.ConeGeometry(.025,.4,4),md);a.position.set(side*.08,.78,.22);a.rotation.z=side*-.4;neck.add(a)}}
+  if(kind==='goat'){for(const s of [-1,1]){const h=new THREE.Mesh(new THREE.ConeGeometry(.04,.34,5),md);h.position.set(s*.07,.7,.2);h.rotation.x=-.5;neck.add(h)}const b=box(.06,.14,.06,mb,0,.38,.45);neck.add(b)}
+  else{for(const s of [-1,1]){const a=new THREE.Mesh(new THREE.ConeGeometry(.025,.4,4),md);a.position.set(s*.08,.78,.22);a.rotation.z=s*-.4;neck.add(a)}}
   g.add(neck);const legs=[];for(const [x,z] of [[-.17,.38],[.17,.38],[-.17,-.38],[.17,-.38]]){const l=new THREE.Group();l.position.set(x,.62,z);l.add(box(.11,.62,.11,md,0,-.31,0));g.add(l);legs.push(l)}
   g.scale.setScalar(sc);g.userData={legs,neck};return g}
- function buildAnimals(){const S=Ctx.SURF,K=Ctx.PEAK/200,lv=Zone.level,plan=({1:[['deer',6,6,48],['goat',4,55,96],['goat',5,104,148],['ram',2,92,142]],2:[['goat',5,10,90]],3:[['goat',4,40,150],['ram',2,80,160]],4:[['deer',8,6,90],['goat',3,100,170]],5:[],6:[['goat',4,40,150],['ram',2,78,145]]}[lv]||[]).map(([k,n,a,b])=>[k,n,a*K,b*K]);
+ function buildAnimals(){const S=Ctx.SURF,K=Ctx.PEAK/200,lv=Zone.level,plan=({1:[['deer',6,6,48],['goat',4,55,96],['goat',5,104,148]],2:[['goat',5,10,90]],3:[['goat',4,40,150]],4:[['deer',8,6,90],['goat',3,100,170]],5:[],6:[['goat',4,40,150]]}[lv]||[]).map(([k,n,a,b])=>[k,n,a*K,b*K]);
   for(const [kind,n,y0,y1] of plan){let tries=30000,made=0;while(made<n&&tries-->0){const s=S[(R()*S.length)|0];if(s.ny<.9||s.y<y0||s.y>y1)continue;const g=mkAnimal(kind);g.position.set(s.x,s.y,s.z);Ctx.world.add(g);
-    L.animals.push({g,kind,p:V(s.x,s.y,s.z),tgt:V(s.x,s.y,s.z),st:'idle',t:R()*5,sp:0,yaw:R()*6.28,ph:R()*6,home:V(s.x,s.y,s.z),call:10+R()*30,hitCd:0});made++}}}
+    L.animals.push({g,kind,p:V(s.x,s.y,s.z),tgt:V(s.x,s.y,s.z),st:'idle',t:R()*5,sp:0,yaw:R()*6.28,ph:R()*6,home:V(s.x,s.y,s.z),call:10+R()*30});made++}}}
  function stepAnimals(dt){const cp=Ctx.camera.position,P=Ctx.P;
   for(const a of L.animals){const dc=a.p.distanceToSquared(cp);a.g.visible=dc<170*170;if(dc>150*150)continue;
-   const dp=Math.hypot(a.p.x-P.p.x,a.p.z-P.p.z),sameBand=Math.abs(a.p.y-(P.p.y-1.5))<8,ram=a.kind==='ram';
-   if(ram){a.hitCd=Math.max(0,(a.hitCd||0)-dt);
-    if((a.st==='idle'||a.st==='graze'||a.st==='walk')&&dp<11&&sameBand){a.st='warn';a.t=.95;const dx=P.p.x-a.p.x,dz=P.p.z-a.p.z,l=Math.hypot(dx,dz)||1;a.tgt.set(a.p.x+dx/l*3,a.p.y,a.p.z+dz/l*3);if(typeof Sfx!=='undefined'&&Sfx.ramWarning)Sfx.ramWarning();if(dp<45)Ctx.msg('A mountain ram is lowering its horns!',1.5)}
-    if(a.st==='warn'){a.t-=dt;if(a.t<=0){a.st='charge';a.t=1.9;if(typeof Sfx!=='undefined'&&Sfx.ramCharge)Sfx.ramCharge()}}
-    else if(a.st==='charge'){a.t-=dt;a.tgt.set(P.p.x,a.p.y,P.p.z);if(dp<1.45&&sameBand&&!a.hitCd&&!P.rag&&!P.down&&P.on){a.hitCd=4;a.st='recover';a.t=3.1;const dx=P.p.x-a.p.x,dz=P.p.z-a.p.z,l=Math.hypot(dx,dz)||1;P.v.x+=dx/l*8;P.v.z+=dz/l*8;P.v.y=Math.max(P.v.y,3.8);P.hp=Math.max(1,P.hp-7);if(Ctx.startRag)Ctx.startRag(P.v.clone(),1.05);Evt.emit('hurt',{d:7,src:'ram'});Ctx.msg('The ram bowled you over! Give it space while it recovers',2.2);if(typeof Sfx!=='undefined'&&Sfx.ramImpact)Sfx.ramImpact()}
-     else if(a.t<=0){a.st='recover';a.t=2.6}}
-    else if(a.st==='recover'){a.t-=dt;if(a.t<=0){a.st='idle';a.t=2+R()*3}}
-   }else{
-    const scared=dp<(a.kind==='goat'?9:13)&&sameBand;if(scared&&a.st!=='flee'){a.st='flee';a.t=2.5;const dx=a.p.x-P.p.x,dz=a.p.z-P.p.z,l=Math.hypot(dx,dz)||1;a.tgt.set(a.p.x+dx/l*14,a.p.y,a.p.z+dz/l*14)}
-    a.t-=dt;if(a.t<=0){if(a.st==='idle'||a.st==='flee'){a.st='walk';a.t=3+R()*5;const an=R()*6.283,r=3+R()*9;a.tgt.set(a.home.x+Math.cos(an)*r,a.p.y,a.home.z+Math.sin(an)*r)}else{a.st=R()<.6?'graze':'idle';a.t=3+R()*7}}
-   }
-   let v=0;if(a.st==='walk'||a.st==='flee'||a.st==='charge'){const dx=a.tgt.x-a.p.x,dz=a.tgt.z-a.p.z,l=Math.hypot(dx,dz);if(l<.6&&a.st!=='charge'){a.st='idle';a.t=2}else{v=a.st==='charge'?8.3:a.st==='flee'?6:1.4;const ty=Math.atan2(dx,dz);let dy=ty-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));a.yaw+=dy*Math.min(1,dt*(a.st==='charge'?10:a.st==='flee'?8:3));
-     const nx=a.p.x+Math.sin(a.yaw)*v*dt,nz=a.p.z+Math.cos(a.yaw)*v*dt,f=Ctx.floorAt(nx,nz,a.p.y+1.2,a.p.y-1.6);if(f!==null&&Math.abs(f-a.p.y)<.9&&f>-.2){a.p.set(nx,f,nz)}else if(a.st==='charge'){a.st='recover';a.t=2.2;v=0}else{a.st='idle';a.t=1.5;v=0}}}
+   const dp=Math.hypot(a.p.x-P.p.x,a.p.z-P.p.z),scared=dp<(a.kind==='goat'?9:13)&&Math.abs(a.p.y-(P.p.y-1.5))<8;
+   if(scared&&a.st!=='flee'){a.st='flee';a.t=2.5;const dx=a.p.x-P.p.x,dz=a.p.z-P.p.z,l=Math.hypot(dx,dz)||1;a.tgt.set(a.p.x+dx/l*14,a.p.y,a.p.z+dz/l*14)}
+   a.t-=dt;if(a.t<=0){if(a.st==='idle'||a.st==='flee'){a.st='walk';a.t=3+R()*5;const an=R()*6.283,r=3+R()*9;a.tgt.set(a.home.x+Math.cos(an)*r,a.p.y,a.home.z+Math.sin(an)*r)}else{a.st=R()<.6?'graze':'idle';a.t=3+R()*7}}
+   let v=0;if(a.st==='walk'||a.st==='flee'){const dx=a.tgt.x-a.p.x,dz=a.tgt.z-a.p.z,l=Math.hypot(dx,dz);if(l<.6){a.st='idle';a.t=2}else{v=a.st==='flee'?6:1.4;const ty=Math.atan2(dx,dz);let dy=ty-a.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));a.yaw+=dy*Math.min(1,dt*(a.st==='flee'?8:3));
+     const nx=a.p.x+Math.sin(a.yaw)*v*dt,nz=a.p.z+Math.cos(a.yaw)*v*dt,f=Ctx.floorAt(nx,nz,a.p.y+1.2,a.p.y-1.6);if(f!==null&&Math.abs(f-a.p.y)<.9&&f>-.2){a.p.set(nx,f,nz)}else{a.st='idle';a.t=1.5;v=0}}}
    a.sp+=(v-a.sp)*Math.min(1,dt*6);a.ph+=dt*a.sp*3.4;const u=a.g.userData;u.legs.forEach((l,i)=>{l.rotation.x=Math.sin(a.ph+(i===0||i===3?0:Math.PI))*Math.min(.7,a.sp*.3)});
-   const targetNeck=a.st==='graze'?1.05:a.st==='warn'?.48:a.st==='charge'?.18:a.st==='flee'?-.15:.12;u.neck.rotation.x+=(targetNeck-u.neck.rotation.x)*Math.min(1,dt*(a.st==='warn'?9:3));a.g.position.copy(a.p);a.g.rotation.y=a.yaw;
-   a.call-=dt;if(a.call<=0){a.call=25+R()*50;if(dc<90*90&&typeof Sfx!=='undefined')Sfx.animal(a.kind==='goat'||ram?'goat':'boar',a.p.clone().setY(a.p.y+.8))}}}
+   u.neck.rotation.x+=((a.st==='graze'?1.05:a.st==='flee'?-.15:.12)-u.neck.rotation.x)*Math.min(1,dt*3);a.g.position.copy(a.p);a.g.rotation.y=a.yaw;
+   a.call-=dt;if(a.call<=0){a.call=25+R()*50;if(dc<90*90&&typeof Sfx!=='undefined')Sfx.animal(a.kind==='goat'?'goat':'boar',a.p.clone().setY(a.p.y+.8))}}}
  // ---------- rockfall ----------
  let rockM,rockN=48;const rq=new THREE.Matrix4(),rqq=new THREE.Quaternion(),rsc=new THREE.Vector3(),rpos=new THREE.Vector3();
  function buildRocks(){const g=new THREE.IcosahedronGeometry(1,0);rockM=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x7a6a5c,roughness:1,flatShading:true}),rockN);rockM.count=0;rockM.frustumCulled=false;scene.add(rockM)}

@@ -14,15 +14,20 @@ const TouchUI={on:()=>S.touchUI==='on'||(S.touchUI!=='off'&&IS_TOUCH)};
 {let first=true;try{first=!localStorage.ss}catch{}if(first&&IS_TOUCH)Object.assign(S,{gfx:'low',fx:1,vfog:0,mblur:0,bloom:false,godrays:false,view:.7,shake:.6,bob:.6,fovfx:false})}
 try{Object.assign(S,JSON.parse(localStorage.ss||'{}'))}catch{}
 S.keys=Object.assign({},DEFAULT_KEYS,S.keys||{});document.body.classList.toggle('touch',TouchUI.on());
-S.prog=Object.assign({unlocked:1,best:{},badges:{},done:{},runs:0},S.prog||{});S.lvl=S.lvl||1;
-const save=()=>{try{localStorage.ss=JSON.stringify(S)}catch{}};
+S.prog=Object.assign({unlocked:1,best:{},badges:{},done:{},runs:0},S.prog||{});
+// Saved progress is signed. Editing localStorage by hand (unlocking levels, fake best times) breaks the signature: progress resets and the tamper signal goes to ban.js.
+const canon=o=>o&&typeof o==='object'?'{'+Object.keys(o).sort().map(k=>JSON.stringify(k)+':'+canon(o[k])).join(',')+'}':JSON.stringify(o);
+const progSig=()=>{try{return window.__Ban&&window.__Ban.sha?window.__Ban.sha('ss.prog.v2|7d1f3b9a|'+canon(S.prog)).slice(0,40):''}catch{return''}};
+{try{const cur=progSig(),sg=localStorage.ss_sg;if(cur){if(sg&&sg!==cur){S.prog={unlocked:1,best:{},badges:{},done:{},runs:0};try{window.__Ban.signal('saved progress was edited',3,true)}catch{}}localStorage.ss_sg=progSig()}}catch{}}S.lvl=S.lvl||1;
+const save=()=>{try{localStorage.ss=JSON.stringify(S);const g=progSig();if(g)localStorage.ss_sg=g}catch{}};
 const Game={ready:false,error:null,start:null,applyGfx:null,msg:()=>{},level:0,variant:0,hash:'',played:false,showResult:()=>{},inGame:()=>false};
 // ---- progression (saved in localStorage with the settings). Level 1 is open; finishing an expedition unlocks the next. Multiplayer: whoever reaches a summit unlocks the next level for themselves.
 const NLV=()=>typeof LEVELS!=='undefined'?LEVELS.length:6;
 const Prog={isUnlocked:id=>id<=S.prog.unlocked,
- complete(id,ms,badges,total){const p=S.prog,first=!p.done[id],best=p.best[id],nb=!best||ms<best;if(nb)p.best[id]=Math.round(ms);p.done[id]=1;p.runs++;p.badges[id]=Math.max(p.badges[id]||0,badges);let unlocked=false;if(id===p.unlocked&&id<NLV()){p.unlocked=id+1;unlocked=true}save();return{id,ms,first,newBest:nb,unlocked,badges,total}},
+ complete(id,ms,badges,total){if(!Number.isInteger(id)||id<1||id>NLV()||!Number.isFinite(ms)||ms<10000||!Number.isFinite(badges)||badges<0||badges>(total||99))return{id,ms,first:false,newBest:false,unlocked:false,badges:0,total};const p=S.prog,first=!p.done[id],best=p.best[id],nb=!best||ms<best;if(nb)p.best[id]=Math.round(ms);p.done[id]=1;p.runs++;p.badges[id]=Math.max(p.badges[id]||0,badges);let unlocked=false;if(id===p.unlocked&&id<NLV()){p.unlocked=id+1;unlocked=true}save();return{id,ms,first,newBest:nb,unlocked,badges,total}},
  badge(id,n,total){S.prog.badges[id]=Math.max(S.prog.badges[id]||0,n);save()},
  fmt(ms){if(!ms)return'--:--';const t=Math.round(ms/1000),h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')}};
+Object.freeze(Prog);
 // error bar: red strip at the top with a cross to dismiss it. A dismissed message stays hidden if it repeats; a different error shows the bar again.
 const bannerSeen=new Set();let bannerCur='',bannerN=1;
 function banner(t){t=String(t);try{Game.failBoot&&Game.failBoot(t)}catch{}
@@ -118,7 +123,7 @@ let listening=null;
 const KEY_GROUPS=[['Movement',['fwd','back','left','right','run','jump']],['Grabbing & climbing',['grab','grab2','limp','pickup','zoom']],
  ['Items',['s1','s2','s3','s4','s5','s6','s7','drop','swap','give','lamp','claw']],['Team',['emote','ping','rope','help','voice','map','photo']]];
 function buildKeys(){
- const box=$('kbl');box.innerHTML='';
+ const box=$('kbl'),sc0=box.scrollTop;box.innerHTML='';
  const byId=Object.fromEntries(ACTIONS.map(a=>[a[0],a])),used=new Set(),groups=KEY_GROUPS.map(g=>[g[0],g[1].filter(i=>byId[i])]);
  groups.forEach(g=>g[1].forEach(i=>used.add(i)));
  const rest=ACTIONS.map(a=>a[0]).filter(i=>!used.has(i));if(rest.length)groups.push(['Other',rest]);
@@ -132,36 +137,45 @@ function buildKeys(){
    r.append(t,b);box.appendChild(r);
   }
  }
+ box.scrollTop=sc0;
 }
+function paintKeys(){const box=$('kbl');if(!box)return;box.querySelectorAll('button[data-id]').forEach(b=>{const w=listening&&listening.id===b.dataset.id;b.textContent=w?'Press a key\u2026':keyName(S.keys[b.dataset.id]);b.classList.toggle('wait',!!w)})}
+// Arm rebinding for one action. Only the button labels change (the list is NOT rebuilt), so scroll position, focus and the click in progress are never disturbed.
 function listen(id){
- listening={id};buildKeys();
- const b=$('kbl').querySelector('button[data-id="'+id+'"]');
- if(b){b.textContent='Press a key…';b.classList.add('wait')}
+ listening={id};paintKeys();
+ const b=$('kbl').querySelector('button[data-id="'+id+'"]');if(b)b.blur();   // a focused button would turn Enter/Space into another click
 }
+let justBound=0;
 function bindCode(code){
  if(!listening)return;
- const id=listening.id;listening=null;
+ const id=listening.id;listening=null;justBound=Date.now();
  if(code!=='Escape'&&code){
   // Swap an existing assignment instead of leaving two actions on the same input.
   const old=S.keys[id];for(const k in S.keys)if(k!==id&&S.keys[k]===code)S.keys[k]=old;
   S.keys[id]=code;save();
  }
- buildKeys();
+ paintKeys();
 }
-// Capture before game controls and browser shortcuts. Escape cancels rebinding.
+// While waiting for input, take EVERYTHING before the game, browser shortcuts and other modules see it (window capture runs first). Escape cancels.
 addEventListener('keydown',e=>{
- if(!listening||!e.code)return;
+ if(!listening)return;
  e.preventDefault();e.stopImmediatePropagation();
- if(!e.repeat)bindCode(e.code);
+ if(e.code&&!e.repeat)bindCode(e.code);
 },true);
-// After selecting an action, click an empty area to bind a mouse button.
-// Ignore buttons themselves so the initial click that arms rebinding is not captured.
-addEventListener('pointerdown',e=>{
- if(!listening||e.pointerType!=='mouse')return;
+addEventListener('keyup',e=>{if(listening||Date.now()-justBound<300){e.preventDefault();e.stopImmediatePropagation()}},true);   // the release of the bound key must not reach the game either
+// Mouse buttons: after selecting an action, click an empty part of the page. Buttons themselves are ignored so the click that arms rebinding is not captured.
+// Both pointerdown and mousedown are watched (whichever the browser sends first wins; the second finds nothing armed).
+const mouseBind=e=>{
+ if(!listening||(e.pointerType&&e.pointerType!=='mouse'))return;
  if(e.target.closest&&e.target.closest('button,input,select,label,a'))return;
  e.preventDefault();e.stopImmediatePropagation();bindCode('Mouse'+e.button);
-},true);
-$('kbo').onclick=()=>{listening=null;buildKeys();page('pkeys')};
+};
+addEventListener('pointerdown',mouseBind,true);addEventListener('mousedown',mouseBind,true);
+// no right-click menu, and no browser Back/Forward from the side buttons, while binding (and for a moment after)
+for(const t of ['contextmenu','auxclick','mouseup'])addEventListener(t,e=>{if(listening||Date.now()-justBound<400){e.preventDefault();if(t!=='contextmenu')e.stopImmediatePropagation()}},true);
+// the Controls page is a menu: its mouse input must never reach the game's own mouse handler (grab / pointer lock), even if the game thinks it is running
+{const pk=$('pkeys');if(pk)pk.addEventListener('mousedown',e=>e.stopPropagation())}
+$('kbo').onclick=()=>{listening=null;buildKeys();page('pkeys');$('kbl').scrollTop=0};
 $('kback').onclick=()=>{listening=null;page('pset')};
 $('kreset').onclick=()=>{Object.assign(S.keys,DEFAULT_KEYS);listening=null;save();buildKeys()};
 
@@ -261,7 +275,7 @@ function buildJournal(){const E=Exped,have=k=>!!E.badges[k],st=E.stats,B=$('jbod
  E.journal.slice(0,8).forEach(j=>{const r=document.createElement('div');r.className='jr';const c=document.createElement('canvas');c.width=c.height=108;r.appendChild(c);const t=document.createElement('div');t.textContent=new Date(j.date).toLocaleDateString()+' \u00B7 '+j.diff+' \u00B7 '+E.fmt(j.t)+' \u00B7 '+j.falls+' falls'+(j.done&&j.done.length?' \u00B7 '+j.done.join(', '):'');r.appendChild(t);$('jr').appendChild(r);E.badgeArt(c,{key:j.key,hue:j.hue,time:E.fmt(j.t),stars:j.stars,label:j.label})})}
 $('jour').onclick=()=>page('pjournal');
 // ---------- update log (newest first). To add an entry: put a new object at the TOP of UPDATE_LOG, and add the same text to CHANGELOG.md ----------
-const UPDATE_LOG=[{"v":"1.6","t":"Mountain life and camp cooking","n":["Campfires now have an interact action: press E nearby with a Mushroom in your pack to roast it, or rest to recover stamina and warmth.","Roasted mushrooms have their own eating animation and give a larger food, stamina and warmth boost.","Mountain rams now warn before charging; a hit can knock you into a ragdoll, so watch their horns.","Scouts have extra idle fidgets, weighted movement and more visible body shifts while climbing; falls now start with angular momentum for more natural tumbling.","Wind and campfire ambience respond to weather, distance and the ambience volume setting; cooking, resting and ram encounters have new sound cues."]}, {"v": "1.5", "t": "Rope physics", "n": ["Teammate ropes now tighten progressively under load instead of snapping into a sudden pull.", "The rope line has smoother 3D sag and straightens as it catches a fall.", "Tether tension is damped and capped for more controlled co-op climbing."]}, {"v": "1.4", "t": "Pitons", "n": ["Pitons are now handholds: hammer one into rock, look at it and press grab to hang on it.", "Hanging on a piton costs no stamina and recovers about 16 per second, and loose or slippery rock can't shake you off.", "Pitons still catch falls (3 catches each)."]}, {"v": "1.3", "t": "Rescue claw", "n": ["The rescue claw now has 3 uses; the last launch uses it up. Messages show how many are left.", "Fixed the claw showing as black blocks: the cord is now a visible tan rope and the head is no longer metallic.", "Shiny metal gear (piton, ice axe, claw item) no longer renders near-black."]}, {"v": "1.2", "t": "Custom scouts", "n": ["New scout look based on the orange bean character: hair bun, cream shirt, sash, shorts, white socks and boots.", "Customise > Scout > Look: skin, hair, shirt, shorts, socks and boots colours; hair style, sash, sleeves, legs and face options; Random and Reset buttons.", "Your look is shared with teammates, the lobby and the summit photo.", "New saves start without a hat."]}, {"v": "1.1", "t": "Skydive", "n": ["No more parachute: you free-fall all the way into the sea.", "A headwind wall stops you flying toward the island, so you always splash down and swim ashore."]}];
+const UPDATE_LOG=[{"v": "2.0", "t": "Feel and co-op", "n": ["Jumping feels better: a jump pressed just before you land still happens, and letting go of jump early gives a short hop (hold for a full jump).", "Co-op: a Phoenix ember or Stormward mantle used within 12 m also helps nearby teammates (+20 health and regeneration, or 20 s of storm shelter), and they see who helped."]},{"v": "1.9", "t": "Quality of life", "n": ["Rescue claw crosshair: a gold ring means a target is in range and the claw is ready; red means it is recharging or you are too tired.", "The usage bar blinks red when an item is on its last use."]},{"v": "1.8", "t": "Ban screen", "n": ["The ban screen is enforced harder: the game loop stops permanently once banned, and the screen is restored instantly if it is deleted, hidden or covered."]},{"v": "1.7", "t": "Anti-cheat", "n": ["Anti-cheat hardened: saved progress is now signed (hand-editing localStorage resets progress and counts as a tamper signal), and Prog and the event bus are frozen so their functions cannot be swapped.", "The single-player monitor can no longer be switched off by redefining Net.open, and it now also checks sustained speed, a sped-up game clock and hovering in mid-air.", "Legendary item effects are derived from private timers, so nothing can grant them from the console."]},{"v": "1.6", "t": "Legendary items", "n": ["Fixed the black rectangles when firing the rescue claw: the rope and claw head now use unlit materials with safety checks, and the claw's icon no longer depends on a font glyph that many devices lack.", "New LEGENDARY suitcases (purple and gold, tall golden beam). Rarely, ancient suitcases hold a legendary item too.", "Five legendary items with unique abilities: Cloud striders (5 leaps), Eagle cloak (3 x 30 s glide, no fall damage), Frozen hourglass (3 x 25 s: stamina, hunger and warmth stop draining), Stormward mantle (3 x 45 s: no gusts, slipping or cold) and Phoenix ember (2 x 20 s: +40 health, full warmth, fast regeneration).", "Every limited-use item now shows a bar above it in its slot, one segment per use. Legendary slots glow gold. Active legendary effects show a timer at the top of the screen."]},{"v":"1.5","t":"Key rebinding","n":["Rebinding is more reliable: arming a control no longer redraws the list (no scroll jump), and keyboard and mouse input is captured before the game or browser can react to it.","Left, middle and right mouse buttons can be bound on any empty part of the page; Esc cancels; right-click menu and side-button navigation are blocked while binding.","The Controls page can no longer pass mouse clicks to the game."]},{"v": "1.4", "t": "Pitons", "n": ["Pitons are now handholds: hammer one into rock, look at it and press grab to hang on it.", "Hanging on a piton costs no stamina and recovers about 16 per second, and loose or slippery rock can't shake you off.", "Pitons still catch falls (3 catches each)."]}, {"v": "1.3", "t": "Rescue claw", "n": ["The rescue claw now has 3 uses; the last launch uses it up. Messages show how many are left.", "Fixed the claw showing as black blocks: the cord is now a visible tan rope and the head is no longer metallic.", "Shiny metal gear (piton, ice axe, claw item) no longer renders near-black."]}, {"v": "1.2", "t": "Custom scouts", "n": ["New scout look based on the orange bean character: hair bun, cream shirt, sash, shorts, white socks and boots.", "Customise > Scout > Look: skin, hair, shirt, shorts, socks and boots colours; hair style, sash, sleeves, legs and face options; Random and Reset buttons.", "Your look is shared with teammates, the lobby and the summit photo.", "New saves start without a hat."]}, {"v": "1.1", "t": "Skydive", "n": ["No more parachute: you free-fall all the way into the sea.", "A headwind wall stops you flying toward the island, so you always splash down and swim ashore."]}];
 function buildLog(){const b=$('logbody');b.innerHTML='';for(const e of UPDATE_LOG){const h=document.createElement('h2'),u=document.createElement('ul');h.style.margin='12px 0 4px';h.textContent='v'+e.v+' \u00B7 '+e.t;u.style.cssText='margin:0 0 6px;padding-left:20px;text-align:left;font-size:14px';for(const n of e.n){const li=document.createElement('li');li.textContent=n;u.appendChild(li)}b.append(h,u)}}
 $('logb').onclick=()=>{buildLog();page('plog')};
 // ---------- loading screen ----------

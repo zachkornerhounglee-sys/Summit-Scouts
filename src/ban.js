@@ -87,7 +87,7 @@ function remote(path,body,ms){
 // ---------- ban screen (closed shadow root, re-attached if someone removes it) ----------
 function show(r){
  if(shown&&host&&host.isConnected)return;shown=true;
- try{window.requestAnimationFrame=function(){return 0}}catch(e){}
+ try{Object.defineProperty(window,'requestAnimationFrame',{value:function(){return 0},writable:false,configurable:false})}catch(e){try{window.requestAnimationFrame=function(){return 0}}catch(e2){}}
  try{[].forEach.call(document.querySelectorAll('canvas'),function(c){c.remove()})}catch(e){}
  host=document.createElement('div');host.style.cssText='position:fixed;inset:0;z-index:2147483647';
  var sr=host.attachShadow({mode:'closed'});
@@ -159,6 +159,20 @@ function gate(start){
 // a debugger pausing the page (breakpoints, step-through) stops every timer: if a 500 ms tick arrives >3 s late while the tab is visible, that was not the OS
 var lastTick=Date.now();
 setInterval(function(){var n=Date.now(),late=n-lastTick;lastTick=n;if(late>3000&&document.visibilityState==='visible'&&!rec)signal('page was paused (debugger?)',2)},500);
+var HOSTCSS='position:fixed !important;inset:0 !important;z-index:2147483647 !important;display:block !important;visibility:visible !important;opacity:1 !important;transform:none !important;filter:none !important;clip-path:none !important;pointer-events:auto !important;width:100vw !important;height:100vh !important;margin:0 !important;padding:0 !important;border:0 !important;background:#120a0a !important';
+function enforce(){
+ if(!rec)return;
+ try{[].forEach.call(document.querySelectorAll('canvas'),function(c){c.remove()})}catch(e){}
+ if(!host||!host.isConnected){shown=false;show(rec);return}
+ try{var par=document.body||document.documentElement;
+  if(host.parentNode!==par||par.lastElementChild!==host)par.appendChild(host);
+  if(host.getAttribute('style')!==HOSTCSS)host.setAttribute('style',HOSTCSS);
+  host.removeAttribute('hidden');host.removeAttribute('inert');host.className='';
+  var cs=getComputedStyle(host);
+  if(cs.display==='none'||cs.visibility!=='visible'||+cs.opacity<.99||cs.pointerEvents==='none')host.setAttribute('style',HOSTCSS);
+  var hit=document.elementFromPoint(innerWidth/2,innerHeight/2);if(hit&&hit!==host)par.appendChild(host)}catch(e){}}
+try{new MutationObserver(function(){if(rec)enforce()}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['style','class','hidden','inert']})}catch(e){}
+setInterval(enforce,250);
 // keep the ban alive while the page is open: re-create the screen / copies if anything is deleted
 setInterval(function(){if(!rec){scan();return}if(!host||!host.isConnected){shown=false;show(rec)}if(!intact(rec))writeAll(rec)},1500);
 try{window.addEventListener('storage',function(){if(rec&&!intact(rec))writeAll(rec)})}catch(e){}

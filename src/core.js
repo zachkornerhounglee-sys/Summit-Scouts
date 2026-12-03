@@ -3,6 +3,7 @@
 // Store : localStorage wrapper for settings, stats, badges, best times, unlocks
 // Sys   : runs each subsystem inside try/catch so one broken system can never freeze the whole game
 const Evt={h:{},on(n,f){(this.h[n]||(this.h[n]=[])).push(f);return f},emit(n,d){const a=this.h[n];if(a)for(const f of a){try{f(d)}catch(e){console.warn('[evt '+n+']',e)}}}};
+Object.freeze(Evt);
 const Store={get(k,d){try{const v=localStorage['ss_'+k];return v===undefined?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage['ss_'+k]=JSON.stringify(v)}catch{}}};
 const Sys={off:{},err:{},run(n,f){if(this.off[n])return;try{f()}catch(e){this.err[n]=(this.err[n]||0)+1;console.error('[system '+n+']',e);if(this.err[n]>=3){this.off[n]=1;try{banner('"'+n+'" was switched off after repeated errors: '+(e&&e.message))}catch{}}}}};
 const RNG=seed=>{let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};

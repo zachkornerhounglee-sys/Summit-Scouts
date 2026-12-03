@@ -39,7 +39,7 @@ const Mobile=(()=>{
  const B={grab:mk('f','tgrab','<b>\u270A</b>GRAB','grab'),jump:mk('f','tjump','<b>\u2B06</b>JUMP','jump',{h:'1'}),pick:mk('f','tpick','<b>\u{1F9E4}</b>TAKE','pickup'),more:mk('f','tmore','<b>\u22EF</b>MORE','more'),menu:mk('f','tmenu','<b>\u2630</b>','menu'),zoomoff:mk('f hide','tzoomoff','<b>\u{1F52D}</b>OFF','latch',{k:'zoom'})};
  const stick=document.createElement('div');stick.id='tstick';const knob=document.createElement('div');knob.id='tknob';stick.appendChild(knob);
  const panel=document.createElement('div');panel.id='tpanel';const grid=document.createElement('div');grid.className='g';panel.appendChild(grid);
- const ITEMS=[['ping','\u{1F4CD}','Ping'],['rope','\u{1FAA2}','Rope'],['help','\u{1F91D}','Help'],['claw','\u{1FA9D}','Claw'],['lamp','\u{1F526}','Lamp'],['map','\u{1F5FA}\uFE0F','Map'],
+ const ITEMS=[['ping','\u{1F4CD}','Ping'],['rope','\u{1FAA2}','Rope'],['help','\u{1F91D}','Help'],['claw','\u{1F3A3}','Claw'],['lamp','\u{1F526}','Lamp'],['map','\u{1F5FA}\uFE0F','Map'],
   ['latch:zoom','\u{1F52D}','Zoom'],['emote','\u{1F64C}','Emote'],['stats','\u{1F4CA}','Stats'],['photo','\u{1F4F7}','Photo'],['limp','\u{1F635}','Limp'],
   ['give','\u{1F381}','Give'],['mode:drop','\u2B07\uFE0F','Drop'],['mode:swap','\u{1F501}','Swap'],['latch:voice','\u{1F3A4}','Mic'],['close','\u2715','Close']];
  const EM=[['wave','\u{1F44B}','Wave'],['cheer','\u{1F64C}','Cheer'],['point','\u{1F449}','Point'],['clap','\u{1F44F}','Clap'],['dance','\u{1F57A}','Dance'],['highfive','\u270B','High 5'],['thumbs','\u{1F44D}','Thumbs'],['sit','\u{1FA91}','Sit']];
