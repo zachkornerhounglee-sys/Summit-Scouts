@@ -7,23 +7,39 @@ const ss=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t
 if(typeof Gfx==='undefined'||typeof Props==='undefined'||typeof GLB==='undefined'||typeof Scenery==='undefined'||typeof LEVELS==='undefined'){Game.error='A script failed to load (gfx.js / props.js / gltf.js / models.js / scenery.js / levels.js)';throw new Error(Game.error)}
 const SUNV=Gfx.SUN.toArray();
 // baked lighting for the terrain shader (aShade = [ambient occlusion, sun shadow])
-function bakeShade(){const P=MESH.pos,SH=new Float32Array(P.length/3*2);
- for(let k=0;k<P.length;k+=3){const x=P[k],y=P[k+1],z=P[k+2],g=grad(x,y,z),nx=g[0],nyy=g[1],nzz=g[2],q=(t)=>{const d=sdf(x+nx*t,y+nyy*t,z+nzz*t)/t;return d<0?0:d>1?1:d};
+// baked lighting is a pure function of the terrain, so it is cached in IndexedDB: the second visit to a mountain/variant skips the whole bake
+const ShadeCache=(()=>{const ST='shade',MAXN=8;let db=null;
+ const open=()=>db?Promise.resolve(db):new Promise((res,rej)=>{try{const r=indexedDB.open('ss_cache',1);r.onupgradeneeded=()=>r.result.createObjectStore(ST);r.onsuccess=()=>{db=r.result;res(db)};r.onerror=()=>rej(r.error);r.onblocked=()=>rej(new Error('blocked'))}catch(e){rej(e)}});
+ const req=(mode,f)=>open().then(d=>new Promise((res,rej)=>{const t=d.transaction(ST,mode),s=t.objectStore(ST),r=f(s);t.oncomplete=()=>res(r&&r.result);t.onerror=t.onabort=()=>rej(t.error)}));
+ const timeout=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))]);
+ const key=()=>{const Q=MESH.pos;let h=2166136261;for(let i=0;i<Q.length;i+=61){h^=Math.round(Q[i]*8)|0;h=Math.imul(h,16777619)}return 'v1|'+WORLD_HASH+'|'+Q.length+'|'+(h>>>0).toString(16)+'|'+PEAK.toFixed(1)+'|'+SUNV.map(v=>v.toFixed(3)).join(',')};
+ return{key,get:k=>timeout(req('readonly',s=>s.get(k)),2500).catch(()=>null),
+  put:async(k,v)=>{try{await req('readwrite',s=>s.put(v,k));const m=(await req('readonly',s=>s.get('__meta')))||[],i=m.indexOf(k);if(i>=0)m.splice(i,1);m.push(k);const old=m.splice(0,Math.max(0,m.length-MAXN));await req('readwrite',s=>{s.put(m,'__meta');old.forEach(o=>s.delete(o))})}catch(e){}}}})();
+async function bakeShade(){const P=MESH.pos,SH=new Float32Array(P.length/3*2);let tt=performance.now();
+ let ck=null;try{ck=ShadeCache.key();const hit=await ShadeCache.get(ck);if(hit&&hit.length===SH.length){MESH.shade=hit;return}}catch(e){ck=null}
+ for(let k=0;k<P.length;k+=3){if(performance.now()-tt>40){loadPg(.4+.15*k/P.length,'Lighting the rock…');await new Promise(r=>setTimeout(r,0));tt=performance.now()}const x=P[k],y=P[k+1],z=P[k+2],g=grad(x,y,z),nx=g[0],nyy=g[1],nzz=g[2],q=(t)=>{const d=sdf(x+nx*t,y+nyy*t,z+nzz*t)/t;return d<0?0:d>1?1:d};
   const ao=Math.pow(q(.9)*.45+q(2.4)*.35+q(5.5)*.2,1.5);
   let vis=1,ox=x+nx*.9,oy=y+nyy*.9,oz=z+nzz*.9,t=1.0;
-  for(let st=0;st<34;st++){const px=ox+SUNV[0]*t,py=oy+SUNV[1]*t,pz=oz+SUNV[2]*t;if(py>PEAK+6)break;const d=sdf(px,py,pz);if(d<.08){vis=0;break}const f=7*d/t;if(f<vis)vis=f;t+=Math.max(1.1,d*.85,t*.05);if(t>320)break}
+  if(nx*SUNV[0]+nyy*SUNV[1]+nzz*SUNV[2]<-.15)vis=0;else for(let st=0;st<34;st++){const px=ox+SUNV[0]*t,py=oy+SUNV[1]*t,pz=oz+SUNV[2]*t;if(py>PEAK+6)break;const d=sdf(px,py,pz);if(d<.08){vis=0;break}const f=7*d/t;if(f<vis)vis=f;t+=Math.max(1.1,d*.85,t*.05);if(t>320)break}
   SH[(k/3)*2]=Math.max(.14,ao);SH[(k/3)*2+1]=vis<0?0:vis>1?1:vis}
- MESH.shade=SH}
+MESH.shade=SH;if(ck)ShadeCache.put(ck,SH)}
 const nrm=(x,y,z)=>{const g=grad(x,y,z);return V(g[0],g[1],g[2])};
 let SPAWN=V(),SPAWN_R=0,FLATS=[],TIERS=[];
 // ================= RENDERER / SCENE =================
-let renderer;try{renderer=new THREE.WebGLRenderer({antialias:!IS_TOUCH,powerPreference:'high-performance'})}catch(e){Game.error='WebGL is not available (try Chrome/Edge/Firefox and enable hardware acceleration)';throw new Error(Game.error)}
+// with post-processing the scene is drawn into an offscreen target, so MSAA on the final canvas only costs memory and bandwidth: skip it when post will be used
+const HDR_OK=(()=>{try{const c=document.createElement('canvas'),g=c.getContext('webgl2');if(!g)return false;const ok=!!(g.getExtension('EXT_color_buffer_float')||g.getExtension('EXT_color_buffer_half_float'));const l=g.getExtension('WEBGL_lose_context');if(l)l.loseContext();return ok}catch(e){return false}})();
+let renderer;try{renderer=new THREE.WebGLRenderer({antialias:!IS_TOUCH&&!(HDR_OK&&S.gfx!=='low'),powerPreference:'high-performance'})}catch(e){Game.error='WebGL is not available (try Chrome/Edge/Firefox and enable hardware acceleration)';throw new Error(Game.error)}
 document.body.prepend(renderer.domElement);
 const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(75,1,.1,1800);scene.add(camera);
 Gfx.init(renderer,scene,camera);
 let post=null,FOV=75;
 function resize(){const pr=renderer.getPixelRatio();renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(post)post.resize(Math.max(2,innerWidth*pr),Math.max(2,innerHeight*pr))}
-function applyGfx(){const g=S.gfx;renderer.setPixelRatio(g=='low'?.6:g=='medium'?1:Math.min(devicePixelRatio,2));if(post){post.dispose();post=null}
+let dynScale=1,dynT=0,dynN=0,dynLow=0;const baseRatio=()=>{const g=S.gfx;return g=='low'?.6:g=='medium'?1:Math.min(devicePixelRatio,2)};
+// adaptive resolution: if the game stays under ~42 fps for 3 s the render size shrinks in small steps (down to 55%), and creeps back up when there is headroom
+function dynRes(dt){if(!P.on||document.hidden){dynT=0;dynN=0;return}dynT+=dt;dynN++;if(dynT<1.5)return;const fps=dynN/dynT;dynT=0;dynN=0;let n=dynScale;
+ if(fps<42){if(++dynLow>=2)n=Math.max(.55,dynScale-.15)}else{dynLow=0;if(fps>57)n=Math.min(1,dynScale+.05)}
+ if(Math.abs(n-dynScale)>.01){dynScale=n;renderer.setPixelRatio(baseRatio()*dynScale);resize()}}
+function applyGfx(){const g=S.gfx;renderer.setPixelRatio(baseRatio()*dynScale);if(post){post.dispose();post=null}
  if(g!='low'){try{post=Gfx.makePost(Math.max(2,innerWidth*renderer.getPixelRatio()),Math.max(2,innerHeight*renderer.getPixelRatio()),{samples:g=='high'?4:0});if(post)post.setBloom(Gfx.bloom)}catch(e){console.warn('post-processing off:',e);post=null}}
  resize();if(post&&post.setBloom)post.setBloom(S.bloom!==false);Props.viewMul=S.view||1;Gfx.setShadows(S.shadows|0)}
 addEventListener('resize',resize);
@@ -322,7 +338,7 @@ async function setLevel(id,variant,say,keep){
  try{
   say2('Shaping the mountain…',.02);await nextFrame();clearWorld();
   buildWorld(L,variant);
-  say2('Lighting the rock…',.4);await nextFrame();bakeShade();loadPg(.55,'Building the terrain mesh…');
+  say2('Lighting the rock…',.4);await nextFrame();await bakeShade();loadPg(.55,'Building the terrain mesh…');
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(MESH.pos,3));geo.setAttribute('aCol',new THREE.BufferAttribute(MESH.col,3));geo.setAttribute('aShade',new THREE.BufferAttribute(MESH.shade,2));geo.setAttribute('aGlow',new THREE.BufferAttribute(MESH.glow,1));geo.setIndex(new THREE.BufferAttribute(MESH.idx,1));geo.computeBoundingSphere();
   terrainMesh=new THREE.Mesh(geo,terrainMat);terrainMesh.receiveShadow=true;worldGroup.add(terrainMesh);
   Gfx.applyAtmo(Scenery.ATMOS[id]);if(post)post.setBloom(Gfx.bloom);renderer.toneMappingExposure=Gfx.exposure;
@@ -683,7 +699,7 @@ let it_near=null,last=performance.now();
 let frameDt=.016;const gripX=()=>(typeof Gear!=='undefined'?Gear.gripMul():1)*(typeof Weather!=='undefined'?Weather.gripMul():1)*(typeof Social!=='undefined'?Social.gripMul():1)*Mod.d.stam;
 function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt))}
 let pRy=0,pRx=0,fpsN=0,fpsT=0,fpsEl=null;
-function tick(){if(!window.__Ban||window.__Ban.banned)return;requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;Gfx.time.value=now/1000;Props.time.value=now/1000;
+function tick(){if(!window.__Ban||window.__Ban.banned)return;requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;dynRes(dt);Gfx.time.value=now/1000;Props.time.value=now/1000;
  ScoutShield.verify();
  if(P.on){if(typeof Lobby!=='undefined'&&Lobby.on)Lobby.leave();update(dt);Sys.run('expcam',()=>{if(typeof Death!=='undefined'&&Death.camera(camera,dt))return;if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro!=='undefined'&&Intro.camera&&Intro.camera(camera,dt))return;if(typeof Lobby!=='undefined'&&Lobby.camera(camera,dt))return;Exped.menuCam(camera,dt)})}
  updateWorld(dt);modules(dt);Gfx.sky.position.copy(camera.position);Props.cull(camera);
