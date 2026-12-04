@@ -55,5 +55,11 @@
     l.onload=l.onerror=function(){got+=x[1];settled++;arm();window.__bootSet(.02+.32*got/total,'Downloading game files…');if(settled===L.length)go()};document.head.appendChild(l)});arm()}
   else{window.__bootCap=.04;go()}}
  // Prefer the single bundled script: avoids dozens of serial script insertions and the old 2.5s HEAD-probe delay.
- if(location.protocol==='file:')begin(DEV);else begin(BUNDLE);
+ // Bundle is OFF by default: dist/game.js is optional (node tools/build.js), and a host that answers a missing file with an HTML page
+ // makes the bundle "load" without error, so the fallback never fires and the loading bar hangs forever. Set USE_BUNDLE=true only if dist/game.js is uploaded.
+ var USE_BUNDLE=false;
+ window.__bootErrs=[];window.addEventListener('error',function(e){window.__bootErrs.push((e.message||'error')+' @ '+String(e.filename||'').split('/').pop()+':'+(e.lineno||0))});
+ setTimeout(function(){if(document.getElementById('boot')){var m='Loading is stuck. '+(failed.length?'Missing: '+failed.join(', ')+'. ':'')+(window.__bootErrs.length?'First error: '+window.__bootErrs[0]:'No script error was reported.');
+  var d=document.createElement('div');d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#b3261e;color:#fff;padding:12px 16px;font:600 14px sans-serif';d.textContent=m;document.body.appendChild(d)}},30000);
+ if(USE_BUNDLE&&location.protocol!=='file:')begin(BUNDLE);else begin(DEV);
 })();
