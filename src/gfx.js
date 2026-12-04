@@ -61,12 +61,12 @@ vCol=aCol;vShade=aShade;vGlow=aGlow;vec4 wp=modelMatrix*vec4(position,1.0);vWorl
   fragmentShader:`uniform float uTime,uWet,uSnow;uniform vec4 uHL;uniform vec3 uHLd;uniform vec3 uSun,uSunCol,uSky,uGround,uRim,uFill,uPLc,uGlowCol,uDet;
 uniform vec4 uPL[2];\n#include <common>\n#include <packing>\n#include <shadowmap_pars_fragment>\nvarying vec3 vCol;varying vec2 vShade;varying vec3 vWorld;varying float vGlow;\n${NOISE}\n#include <fog_pars_fragment>
 void main(){vec3 N=normalize(cross(dFdx(vWorld),dFdy(vWorld)));vec3 V=normalize(cameraPosition-vWorld);vec3 alb=pow(vCol,vec3(2.2));
- float cdist=length(cameraPosition-vWorld);float dn2=cdist<150.0?vnoise(vWorld.xz*3.3+vWorld.y*2.1)*0.45:0.225;float dn=vnoise(vWorld.xz*0.9+vWorld.y*0.7)*0.55+mix(dn2,0.225,smoothstep(100.0,150.0,cdist));alb*=0.86+0.28*dn;
+ float dn=vnoise(vWorld.xz*0.9+vWorld.y*0.7)*0.55+vnoise(vWorld.xz*3.3+vWorld.y*2.1)*0.45;alb*=0.86+0.28*dn;
 
  float steep=1.0-clamp(N.y,0.0,1.0);
  float st=sin(vWorld.y*1.7+vnoise(vWorld.xz*0.06)*5.0)*0.5+0.5;alb*=1.0-uDet.x*0.16*steep*st;                       // geological strata
- if(cdist<200.0){float rv=1.0-abs(2.0*vnoise(vWorld.xz*1.9+vWorld.y*1.4)-1.0);alb*=1.0-uDet.y*(1.0-smoothstep(120.0,200.0,cdist))*0.55*smoothstep(0.9,0.985,rv)*(0.3+steep);}   // cracks
- if(cdist<70.0){float gr=vnoise(vWorld.xz*7.0+vWorld.y*5.0);alb*=1.0+uDet.z*(1.0-smoothstep(40.0,70.0,cdist))*0.12*(gr-0.5)*N.y;}                                          // fine grain
+ float rv=1.0-abs(2.0*vnoise(vWorld.xz*1.9+vWorld.y*1.4)-1.0);alb*=1.0-uDet.y*0.55*smoothstep(0.9,0.985,rv)*(0.3+steep);   // cracks
+ float gr=vnoise(vWorld.xz*7.0+vWorld.y*5.0);alb*=1.0+uDet.z*0.12*(gr-0.5)*N.y;                                          // fine grain
  alb*=1.0-0.4*uWet;alb=mix(alb,vec3(0.86,0.9,0.97),uSnow*smoothstep(0.42,0.82,N.y)*(0.62+0.38*dn));
  float ndl=dot(N,uSun),wrap=clamp((ndl+0.22)/1.22,0.0,1.0);
  float shd=1.0;
@@ -162,17 +162,15 @@ void main(){vec3 col=texture2D(tS,vUv).rgb;if(dot(uMB,uMB)>1e-8){vec3 acc=vec3(0
   const pass=(mat,target)=>{quad.material=mat;r.setRenderTarget(target);r.render(quad,oc)};
   const sv=new THREE.Vector3();
   P.render=(scene,camera,tm)=>{r.toneMapping=THREE.NoToneMapping;r.setRenderTarget(P.scene);r.clear();r.render(scene,camera);
-   sv.copy(camera.position).addScaledVector(SUN,1000).project(camera);const front=sv.z<1,edge=Math.max(Math.abs(sv.x),Math.abs(sv.y));const sunAmt=front?Math.max(0,1-edge/2.4)*G.godRays:0;
-   // bloom off and no sun in view: skip every blur pass. Bloom off but sun in view: only the passes the god rays read. Otherwise the full chain.
-   const need=P.bloomOn?2:sunAmt>.001?1:0;
-   if(need){bright.uniforms.t.value=P.scene.texture;pass(bright,P.a);
-    blur.uniforms.t.value=P.a.texture;blur.uniforms.dir.value.set(1/P.a.width,0);pass(blur,P.b);blur.uniforms.t.value=P.b.texture;blur.uniforms.dir.value.set(0,1/P.b.height);pass(blur,P.c)}
-   if(need>1){blur.uniforms.t.value=P.c.texture;blur.uniforms.dir.value.set(1/P.c.width,0);pass(blur,P.d);blur.uniforms.t.value=P.d.texture;blur.uniforms.dir.value.set(0,1/P.d.height);pass(blur,P.e)}
+   bright.uniforms.t.value=P.scene.texture;pass(bright,P.a);
+   blur.uniforms.t.value=P.a.texture;blur.uniforms.dir.value.set(1/P.a.width,0);pass(blur,P.b);blur.uniforms.t.value=P.b.texture;blur.uniforms.dir.value.set(0,1/P.b.height);pass(blur,P.c);
+   blur.uniforms.t.value=P.c.texture;blur.uniforms.dir.value.set(1/P.c.width,0);pass(blur,P.d);blur.uniforms.t.value=P.d.texture;blur.uniforms.dir.value.set(0,1/P.d.height);pass(blur,P.e);
    fin.uniforms.tB.value=P.e.texture;fin.uniforms.tA.value=P.c.texture;
-   fin.uniforms.uSunUV.value.set(sv.x*.5+.5,sv.y*.5+.5);fin.uniforms.uSunAmt.value=sunAmt;fin.uniforms.uExp.value=tm;
+   sv.copy(camera.position).addScaledVector(SUN,1000).project(camera);const front=sv.z<1,edge=Math.max(Math.abs(sv.x),Math.abs(sv.y));
+   fin.uniforms.uSunUV.value.set(sv.x*.5+.5,sv.y*.5+.5);fin.uniforms.uSunAmt.value=front?Math.max(0,1-edge/2.4)*G.godRays:0;fin.uniforms.uExp.value=tm;
    pass(fin,null)};
   P.resize=(W,H)=>{P.scene.setSize(W,H);P.a.setSize(W/2,H/2);P.b.setSize(W/4,H/4);P.c.setSize(W/4,H/4);P.d.setSize(W/8,H/8);P.e.setSize(W/8,H/8);fin.uniforms.uRes.value.set(W,H)};
-  P.bloomOn=!!G.bloom;P.setBloom=b=>{P.bloomOn=!!b;fin.uniforms.uBloom.value=b?.5:0};P.setMB=(x,y)=>fin.uniforms.uMB.value.set(x,y);P.dispose=()=>[P.scene,P.a,P.b,P.c,P.d,P.e].forEach(t=>t.dispose());
+  P.setBloom=b=>{fin.uniforms.uBloom.value=b?.5:0};P.setMB=(x,y)=>fin.uniforms.uMB.value.set(x,y);P.dispose=()=>[P.scene,P.a,P.b,P.c,P.d,P.e].forEach(t=>t.dispose());
   return P};
    // thinner, cooler air as you climb
  const MISTC=new THREE.Color(0xdfe6ee);G.fogBoost=1;

@@ -23,7 +23,7 @@ const Weather=(()=>{
  W.forecast=(n=3)=>{const t=Date.now(),ep=epochOf(t),left=(ep+1)*W.EPOCH*1000-t,out=[{state:W.forced||stateFor(ep),in:0}];for(let i=1;i<=n;i++)out.push({state:stateFor(ep+i),in:left/1000+(i-1)*W.EPOCH});return out};
  W.label=()=>PRE[W.state];
  // ---------- particles ----------
- const FOGC=new THREE.Color(.78,.8,.85);let rain,snow,bolt,boltMat,init=false,flashT=99,flashA=1,strikeT=8,windDir=0,tAcc=0;const BOX=new THREE.Vector3(46,32,46);
+ let rain,snow,bolt,boltMat,init=false,flashT=99,flashA=1,strikeT=8,windDir=0,tAcc=0;const BOX=new THREE.Vector3(46,32,46);
  const U={rain:{uCam:{value:new THREE.Vector3()},uTime:{value:0},uAmt:{value:0},uVel:{value:new THREE.Vector3(0,-26,0)},uBox:{value:BOX},uLen:{value:.9},uCol:{value:new THREE.Color(.7,.76,.86)}},
   snow:{uCam:{value:new THREE.Vector3()},uTime:{value:0},uAmt:{value:0},uVel:{value:new THREE.Vector3(0,-1.7,0)},uBox:{value:BOX},uSize:{value:.07},uScale:{value:500}}};
  const RV='attribute vec3 aSeed;attribute float aTail;uniform vec3 uCam,uVel,uBox;uniform float uTime,uAmt,uLen;varying float vA;void main(){vec3 b=aSeed*uBox;vec3 p=b+uVel*uTime*(0.85+0.3*aSeed.x);p=mod(p-uCam,uBox)-uBox*0.5;vec3 wp=uCam+p-normalize(uVel)*uLen*aTail;vec4 mv=viewMatrix*vec4(wp,1.0);gl_Position=projectionMatrix*mv;vA=step(aSeed.z,uAmt)*(1.0-smoothstep(8.0,uBox.x*0.5,length(p.xz)))*smoothstep(0.3,2.0,-mv.z);}';
@@ -61,7 +61,7 @@ const Weather=(()=>{
   W.wetAmt=clamp(W.wetAmt+(st.pr*.08-(st.pr>.05?0:.012))*dt,0,1);W.snowAmt=clamp(W.snowAmt+(st.ps*.03-(st.ps>.05?0:.006))*dt,0,1);st.wet=W.wetAmt;
   // visuals
   const G=Gfx,vf=typeof S!=='undefined'&&S.vfog!==undefined?S.vfog:2;
-  G.fogMul=1+st.fog*7+st.storm*2+st.rain*1.2+st.snow*2.5;G.fogTintAmt=clamp(st.over*.7+st.fog*.25,0,.85);G.fogTint.setRGB(.5,.53,.58).lerp(FOGC,st.fog*.6);
+  G.fogMul=1+st.fog*7+st.storm*2+st.rain*1.2+st.snow*2.5;G.fogTintAmt=clamp(st.over*.7+st.fog*.25,0,.85);G.fogTint.setRGB(.5,.53,.58).lerp(new THREE.Color(.78,.8,.85),st.fog*.6);
   G.HF[0]=[0,.004,.009][vf]*(.35+st.fog*2.2+st.over*.6);G.HF[1]=.032;G.HF[2]=2+Math.sin(tAcc*.05)*3;
   G.WX.over.value=st.over;G.WX.wet.value=W.wetAmt;G.WX.snow.value=W.snowAmt*.85;G.godRays=(typeof S!=='undefined'&&S.godrays===false?0:1)*(1-st.over*.95);
   const dark=1-.78*st.over,u=G.terrainMat&&G.terrainMat.uniforms;

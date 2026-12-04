@@ -27,22 +27,6 @@ const Gear=(()=>{
    const nk=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,.25,8),gl);nk.position.y=.72;g.add(nk);b(.14,.1,.14,MS(0x6b4423,{metalness:0,roughness:.9}),0,.88,0)}
   else if(kind==='charm'){const m=MS(0x7ff0e0,{emissive:0x30d8c8,emissiveIntensity:.9,metalness:.3,roughness:.3});const f=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),m);f.scale.set(.7,1.3,.35);f.position.y=.55;g.add(f);
    const r=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,5,10),MS(0xd9b24a,{metalness:.7}));r.position.y=1;g.add(r)}
-  else if(kind==='striders'){const t=MS(0x7ff0ff,{emissive:0x20b8d8,emissiveIntensity:.8,metalness:0,roughness:.4}),w=MS(0xffffff,{emissive:0xbfeeff,emissiveIntensity:.7,metalness:0});
-   for(const x of [-.22,.22]){b(.3,.28,.46,t,x,.14,.05);b(.24,.5,.26,t,x,.5,-.02);b(.3,.08,.5,MS(0x1a2a3a,{metalness:0}),x,.02,.05);
-    for(let i=0;i<3;i++){const f=new THREE.Mesh(new THREE.BoxGeometry(.04,.3-.05*i,.2),w);f.position.set(x+Math.sign(x)*(.15+.06*i),.62-.06*i,-.05);f.rotation.z=Math.sign(x)*(-.35-.15*i);g.add(f)}}}
-  else if(kind==='cloak'){const c=MS(0x8a4cff,{emissive:0x4a1ca8,emissiveIntensity:.7,metalness:0,roughness:.6}),e=MS(0xffd24a,{emissive:0xffa820,emissiveIntensity:.8,metalness:0});
-   const cp=new THREE.Mesh(new THREE.ConeGeometry(.5,.95,6,1,true),c);cp.position.y=.5;cp.scale.z=.45;cp.material.side=THREE.DoubleSide;g.add(cp);
-   b(.42,.07,.18,e,0,.97,0);for(const s of [-1,1]){const wg=new THREE.Mesh(new THREE.BoxGeometry(.5,.05,.28),c);wg.position.set(s*.45,.72,0);wg.rotation.z=s*.5;g.add(wg)}}
-  else if(kind==='hourglass'){const f=MS(0xe0b04a,{emissive:0x8a5a10,emissiveIntensity:.5,metalness:0}),gl=MS(0xbfe8ff,{emissive:0x5ab8ff,emissiveIntensity:.9,metalness:0,roughness:.2}),sd=MS(0xffe08a,{emissive:0xffc040,emissiveIntensity:1,metalness:0});
-   b(.52,.07,.52,f,0,.04,0);b(.52,.07,.52,f,0,.96,0);for(const [x,z] of [[-.22,-.22],[.22,-.22],[-.22,.22],[.22,.22]])b(.05,.9,.05,f,x,.5,z);
-   const up=new THREE.Mesh(new THREE.ConeGeometry(.22,.4,8),gl);up.position.y=.72;g.add(up);const dn=new THREE.Mesh(new THREE.ConeGeometry(.22,.4,8),gl);dn.position.y=.3;dn.rotation.x=Math.PI;g.add(dn);
-   const pile=new THREE.Mesh(new THREE.ConeGeometry(.16,.2,8),sd);pile.position.y=.17;g.add(pile)}
-  else if(kind==='mantle'){const s=MS(0x7fb8ff,{emissive:0x2a78d8,emissiveIntensity:.8,metalness:0,roughness:.35}),e=MS(0xffffff,{emissive:0xcfe8ff,emissiveIntensity:.9,metalness:0});
-   const sh=new THREE.Mesh(new THREE.OctahedronGeometry(.46,0),s);sh.scale.set(.95,1.15,.45);sh.position.y=.55;g.add(sh);
-   const rg=new THREE.Mesh(new THREE.TorusGeometry(.56,.04,6,16),e);rg.position.y=.55;g.add(rg);b(.12,.5,.1,e,0,.55,.1)}
-  else if(kind==='ember'){const fl=MS(0xff8a2a,{emissive:0xff5a10,emissiveIntensity:1.3,metalness:0,roughness:.3}),core=MS(0xffe070,{emissive:0xffc030,emissiveIntensity:1.6,metalness:0});
-   const o=new THREE.Mesh(new THREE.IcosahedronGeometry(.3,0),fl);o.position.y=.38;g.add(o);const i=new THREE.Mesh(new THREE.IcosahedronGeometry(.17,0),core);i.position.y=.38;g.add(i);
-   const fn=new THREE.Mesh(new THREE.ConeGeometry(.18,.5,6),fl);fn.position.y=.85;g.add(fn);const r2=new THREE.Mesh(new THREE.TorusGeometry(.3,.04,5,12),MS(0x3a2a22,{metalness:0}));r2.rotation.x=Math.PI/2;r2.position.y=.08;g.add(r2)}
   return g};
  // ---------- pitons ----------
  const pitonMesh=(p,n)=>{const m=D.proc('piton');m.scale.setScalar(.3);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),n.clone());Ctx.world.add(m);return m};
@@ -85,10 +69,18 @@ const Gear=(()=>{
   for(let i=0;i<2;i++){const held=!!P.hand[i],other=!!P.hand[1-i];if(P.hl[i]>0)P.hl[i]-=dt;
    if(held&&hang&&!D.rest){f[i]+=dt*(other?.014:.036)*gripX()*(typeof Mod!=='undefined'?Mod.d.stam:1)}else f[i]=Math.max(0,f[i]-dt*(D.rest?.3:g?.35:.13));
    if(f[i]>=1&&held){P.hl[i]=4;P.hand[i]=null;f[i]=.8;Ctx.msg((i?'Right':'Left')+' forearm is pumped!',1.8);if(!P.hand[0]&&!P.hand[1])P.regrab=.6}}}
- // ---------- fire: cooking and team rest ----------
+ // ---------- fire: hands-on cooking, warm rests and team recovery ----------
  D.nearFire=()=>{let b=null,bd=25;for(const f of Ctx.FIRES){const d=f.pos.distanceToSquared(Ctx.P.p);if(d<bd){bd=d;b=f}}return b};
+ D.interactFire=()=>{const P=Ctx.P,f=D.nearFire();if(!f||f.pos.distanceToSquared(P.p)>3.6*3.6||P.rag||P.hand[0]||P.hand[1])return false;
+  if(P.groundT<=0){Ctx.msg('Find a safe, flat spot beside the fire first',1.8);return true}
+  const raw=Ctx.KINDS.findIndex(k=>k.n==='Mushroom'),cooked=Ctx.KINDS.findIndex(k=>k.n==='Roasted mushroom'),slot=P.bag.indexOf(raw);
+  if(slot>=0&&cooked>=0){P.bag[slot]=cooked;P.uses[slot]=null;Ctx.dirty();D.restUntil=0;Ctx.msg('Mushroom roasted! Use it from your pack for a hearty meal',2.6);if(typeof Sfx!=='undefined'&&Sfx.cook)Sfx.cook();Evt.emit('item',{act:'cook',name:'Mushroom'});return true}
+  D.restUntil=performance.now()+6500;D.restFire=f;Ctx.msg('Taking a breather by the fire… stamina and warmth recover',2.5);if(typeof Sfx!=='undefined'&&Sfx.camp)Sfx.camp();return true};
  function fireRest(dt){const P=Ctx.P,f=D.nearFire();D.atFire=!!f;if(!f||P.groundT<=0||P.rag)return;let n=0;for(const p of Ctx.peers.values())if(p.g.position.distanceToSquared(f.pos)<64&&!p.dn)n++;
-  if(n>0){P.st=Math.min(P.stMax,P.st+dt*4.5*n);P.te=Math.min(100,P.te+dt*5*n);if(!D._warned.team){D._warned.team=1;Ctx.msg('Team rest: you recover faster together',2.2)}}}
+  const resting=D.restUntil>performance.now()&&D.restFire===f;
+  if(resting){P.st=Math.min(P.stMax,P.st+dt*13);P.te=Math.min(100,P.te+dt*9)}
+  if(n>0){P.st=Math.min(P.stMax,P.st+dt*4.5*n);P.te=Math.min(100,P.te+dt*5*n);if(!D._warned.team){D._warned.team=1;Ctx.msg('Team rest: you recover faster together',2.2)}}
+  if(!resting&&D.restUntil>0&&D.restUntil<=performance.now()){D.restUntil=0;D.restFire=null;Ctx.msg('Break finished. Back on the trail!',1.5)}}
  // ---------- gifts ----------
  D.give=()=>{const P=Ctx.P;let best=null,bd=4.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);if(d<bd&&!p.dn){bd=d;best=id}}if(best===null){Ctx.msg('No teammate within reach',1.5);return}
   let s=[0,1,2,3,4,5,6].find(i=>P.bag[i]!=null);if(s===undefined){Ctx.msg('You have nothing to give',1.5);return}const ki=P.bag[s],u=P.uses[s];P.bag[s]=null;P.uses[s]=null;Ctx.dirty();Net.send({t:'x',k:'gift',to:best,ki,u,n:S.name});Ctx.msg('You gave '+Ctx.KINDS[ki].n,1.8);if(typeof Sfx!=='undefined')Sfx.rustle(null,.5)};
@@ -149,7 +141,7 @@ const Gear=(()=>{
   case 'giftback':if(m.to===Net.myId){addItem(m.ki);Ctx.msg('Their pack was full. Item returned',2)}break;
   case 'revive':if(m.to===Net.myId&&Ctx.P.down)D.revived();break}};
  D._cell=cell;D._loose=loose;
- D.buildWorld=()=>{D.anchors.length=0;D.plates.length=0;D.broken.clear();D.strain.clear();D.tether=null;if(D.line)D.line.visible=false;Sys.run('plates',buildPlates)};
+ D.buildWorld=()=>{D.anchors.length=0;D.plates.length=0;D.broken.clear();D.strain.clear();D.tether=null;D.restUntil=0;D.restFire=null;if(D.line)D.line.visible=false;Sys.run('plates',buildPlates)};
  D.init=()=>{ui();D.inited=true;D.buildWorld()};
  Evt.on('levelReady',()=>{if(D.inited)D.buildWorld()});
  // ---------- input ----------

@@ -1,14 +1,14 @@
 # Summit Scouts
 
-Co-op climbing game (Three.js) with **six different mountain expeditions**. No server needed. This package includes a prebuilt game bundle for faster startup.
+Co-op climbing game (Three.js) with **six different mountain expeditions**. No game server is needed. The ready-to-upload `dist/game.js` bundle is included; a Node.js build step is only needed after editing source files.
 
 ## Put it on GitHub Pages (free hosting)
 1. On github.com click **New repository**, name it (e.g. `summit-scouts`), set it **Public**, and create it.
-2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md`, and the **`src`**, **`dist`**, and **`server`** folders. Keep the folder structure unchanged. Wait for uploads to finish, then **Commit changes**.
+2. Click **uploading an existing file**. Drag in **everything from this folder**: `index.html`, `README.md`, `CHANGELOG.md`, and the **`src`**, **`dist`**, **`server`** and **`tools`** folders. Keep all folder names and paths unchanged. Keep the folder structure unchanged. Wait for the uploads to finish, then **Commit changes**.
 3. Go to **Settings > Pages**. Under *Build and deployment* choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and **Save**.
 4. After about a minute your game is live at `https://YOUR-USERNAME.github.io/summit-scouts/`. Share that link; friends can use it for multiplayer.
 
-Notes: the bundled loader removes the old 2.5-second optional-bundle check and loads the game through one script instead of many separate scripts. The first mountain still needs to generate on the device, so slower computers may take longer. It needs internet to load three.js from the jsDelivr CDN. Works on desktop (Chrome, Edge, Firefox, with hardware acceleration on) and on phones/tablets (see Mobile below).
+The included `dist/game.js` is already built, so GitHub Pages uses the protected bundle automatically; the separate `src` files are included as the editable source and fallback. After changing any file in `src/`, run `node tools/build.js` from this folder and upload the updated `dist/game.js` too. Notes: building a mountain takes a few seconds (a loading screen shows). `src/models.js` is about 5.5 MB (all the 3D models), well inside GitHub's limits. The first load takes a while (the new terrain is heavier to generate) while the mountain is built. It needs internet to load three.js from the jsDelivr CDN. Works on desktop (Chrome, Edge, Firefox, with hardware acceleration on) and on phones/tablets (see Mobile below).
 
 ## Play
 - Double-click `index.html` (works from a folder), or use the GitHub Pages link above.
@@ -17,22 +17,11 @@ Notes: the bundled loader removes the old 2.5-second optional-bundle check and l
 ## Suitcases (the only loot)
 Items no longer lie around the island. All supplies come from **suitcases**: walk up and press the pick-up key to pop one open, and its contents spill out beside it. Suitcases are scattered on every tier, in caves, at camps and at abandoned camps. A few are always waiting near the landing zone with bandages, a medkit and food for a rough arrival. The old crate model and Crate item were removed.
 
-## Legendary items
-Rarely, a **legendary suitcase** (dark purple with gold trim and a tall golden beam; more likely higher up) holds one legendary item, and ancient suitcases can too. Each has a fixed number of charges, shown as a segmented bar above the item in its slot (all limited-use items show this bar; legendary slots glow gold).
-- **Cloud striders** (5 uses): leap forward and up, with 5 s of soft landings.
-- **Eagle cloak** (3 uses, 30 s each): glide in the air (hold forward to soar) and take no fall damage.
-- **Frozen hourglass** (3 uses, 25 s each): stamina, hunger and warmth stop draining.
-- **Stormward mantle** (3 uses, 45 s each): no wind gusts, no slipping, no cold.
-- **Phoenix ember** (2 uses, 20 s each): +40 health, full warmth and fast regeneration.
-Timed effects are shown at the top of the screen. They register with the single-player integrity monitor (`ScoutShield.allow`) so legitimate effects never count as tampering.
-
 ## Skydive (Storm Season and No Mercy)
 On the two hardest difficulties a new expedition starts with a skydive (single player only). You begin inside the cargo plane; when the light turns green, jump (or wait for the automatic jump). Free-fall toward the island, steer with WASD toward the blue landing-zone beacon, and dodge **debris, bird flocks and storm cells**. Hold the run key to dive faster and the jump key to flare. There is no parachute: you free-fall into the sea, and a headwind stops you from ever flying toward the island, so you always splash down and swim ashore. Each hit costs health (shown as hearts: 5 hearts = 100 health, bigger hits on No Mercy) but the dive itself can never kill you. Heal afterwards with bandages and medkits from suitcases. The expedition clock and altitude records are paused during the dive. To turn the skydive off, run `localStorage.ss_dive='false'` in the browser console (or play on an easier difficulty).
 
 ## Single-player anti-cheat
 The offline game now includes layered client-side integrity checks: a Content Security Policy that restricts page scripts to the game files and jsDelivr, detection of injected script elements and replaced browser/game functions, movement and world-bound checks, resource-rate checks, and inventory/timer validation. Impossible changes are corrected where possible; repeated or high-confidence tampering marks the current expedition as unrecorded, so it cannot award summit progression or badges. These checks are intentionally disabled while a multiplayer room is open.
-
-**Hardening (v1.7):** progress saves are signed; `Net.open` is locked so the monitor cannot be disabled by redefining it; `Prog` and `Evt` are frozen; legendary-item allowances come from private timers; new checks cover sustained speed, game-clock speed-ups and mid-air hovering. **Always ship the bundle:** run `node tools/build.js` and upload `dist/game.js` next to `index.html`. Without it every game variable (`P`, `Prog`, `ScoutShield`...) is a console-reachable global and the checks are trivial to get around. Multiplayer rooms are still unchecked by design.
 
 **Limit:** this is a deterrent, not unbreakable DRM. In an offline browser game the player controls the browser and downloaded JavaScript. A determined person using DevTools, a modified browser, or an extension that runs directly in the page's main JavaScript world can still bypass client-side checks. A server-authoritative design would be required to verify results against a hostile player.
 
@@ -56,16 +45,19 @@ The host's browser is the game server: friends connect to the host, and the host
 3. Host clicks **Start climbing**. Friends get a "host started" notice and click Start climbing too (players joining later are told the game is already running).
 4. Esc opens the menu any time; Multiplayer > Leave current game disconnects you.
 
-A short code can't find another computer by itself, so a free public PeerJS matchmaking service (loaded from jsDelivr / peerjs.com) is used only to look up the code and introduce the browsers. After that all game data goes directly between players over WebRTC; there is no game server to run. It needs internet for everyone, and strict school or corporate networks that block peer-to-peer traffic may fail to connect. If the lookup service is down, multiplayer says so (offline play is unaffected). The host leaving ends the game for guests. Codes are only 4 digits, so anyone who guesses one while your room is open could join; close the room (Leave current game) once your friends are in.
+A short code can't find another computer by itself, so a free public PeerJS matchmaking service (loaded from jsDelivr / peerjs.com) is used only to look up the code and introduce the browsers. After that all game data goes directly between players over WebRTC; there is no game server to run. It needs internet for everyone, and strict school or corporate networks that block peer-to-peer traffic may fail to connect. If the lookup service is down, multiplayer says so (offline play is unaffected). Tied-in teammate ropes now use a damped spring response: they remain slack within their length, tighten progressively when stretched, and visually straighten under load. The host leaving ends the game for guests. Codes are only 4 digits, so anyone who guesses one while your room is open could join; close the room (Leave current game) once your friends are in.
 
 ## Controls
 - Mouse: look. **Hold a grab button = grab with BOTH hands** (default: left or right mouse button; both grab buttons are rebindable under Settings > Rebind keys, to any key or any mouse button incl. middle and side buttons) (aim at rock within arm's reach; the crosshair turns green when something is grabbable). Release the button to let go.
 - **W / A / S / D while hanging**: climb up / sideways / down. Your hands slide along the wall with you, so you climb continuously with no re-grabbing. Near a flat ledge, keep holding W and you pull yourself over it.
-- **Space while hanging**: lunge in the direction you are looking (jump between holds). Space on the ground: jump. Shift: run. E: use nearby item. Esc: menu.
+- **Space while hanging**: lunge in the direction you are looking (jump between holds). Space on the ground: jump. Shift: run. E: pick up / open a nearby item; with no item in reach, E interacts with a nearby campfire. Esc: menu.
 - **Angle matters.** Climbing is fastest on slabs (leaning back), normal on vertical walls, and slow and tiring on overhangs and ceilings. Walking is slower uphill (much slower on steep slopes) and faster downhill.
 - **Ragdoll.** Hard landings and long falls send you limp: a physics skeleton tumbles down the rock with a third-person camera, and you take the same fall damage as a standing landing from the same height (one shared formula, so ragdolling is no longer safer), and lava and rockfall hurt while you are limp too. Get up with Space (or C) once you stop moving. Press **C** any time to go limp on purpose.
 - Pulling over a ledge (mantle) needs a ledge within hand reach, costs stamina and takes a moment. You can't mantle off a steep overhang.
-- Hanging drains stamina. Rest on ledges, flat ground and by campfires to recover.
+- Hanging drains stamina. Rest on ledges or flat ground to recover. At a campfire, press **E** while standing safely nearby: a Mushroom in your pack is roasted into a **Roasted mushroom**; otherwise you take a 6.5-second breather that restores stamina and warmth. Use the roasted mushroom from an item slot for a larger meal.
+
+## PEAK-style polish (v1.6)
+Selected expeditions now include **mountain rams**. They lower their horns before charging; keep distance and be ready to dodge. Campfires are also interactive: press **E** nearby while carrying a Mushroom to roast it, or press **E** without a raw Mushroom to take a short rest. A roasted mushroom gives a larger food, stamina and warmth boost when eaten. The scout rig has extra idle fidgets, a more weighted walk and visible body movement while climbing; impact spin makes ragdoll falls tumble more naturally. Environmental wind and fire ambience now adjust to weather, distance and the ambience slider.
 
 ## One summit
 The game is one long climb through six mountains. Mountains 1–5 end in a broad **flat top** (a mesa-like plateau with the campfire in the middle); only mountain 6, the Skyline Summit, ends in a real peak. Each mountain has a campfire on a ledge just below its top. Reach it and fog rolls in, the next mountain is built behind it, and the fog clears to reveal it. You keep your pack, hunger and health. In multiplayer the host leads and the whole room moves on together. The last mountain ends at its fire, with no screen or text (unless you turn on **Settings > Game > Summit celebration**, see below).
@@ -142,13 +134,13 @@ These live in their own files and only use the terrain's public API (`sdf`, `gra
 | File | What it adds |
 |---|---|
 | `core.js` | event bus `Evt`, storage `Store`, crash-isolating `Sys.run`, difficulty tiers, `Zone` (which ambience family is at a height on the current level) |
-| `audio.js` | procedural Web Audio: wind by altitude, per-surface footsteps, grabs, slips, pebbles, breathing, birds, crickets, waterfalls (at your levels' `fall` features) and campfires in 3D, thunder, generative music per zone with a summit build |
+| `audio.js` | procedural Web Audio: per-surface footsteps, grabs, slips, pebbles, breathing, birds, crickets, waterfalls, thunder and generative zone music; distance-aware wind and campfire ambience, plus cooking / camp rest / ram encounter cues |
 | `weather.js` | ambient weather (clear / fog / rain / snow / wind / storm) that never duplicates a map's own signature event: each map swaps the states that clash with it. Height fog, wet and snowy terrain, lightning, tree sway |
 | `daynight.js` | optional dusk-to-night (Settings > Game > time of day), moon, aurora, headlamp / lantern with battery (**L**), real sun shadows (Settings > Graphics) |
-| `life.js` | bird flocks, leaves, fireflies, dust, flakes, grass, wildlife (by level), real rockfall, puffs |
-| `anim.js` | pose engine on the hiker rig (hands IK onto holds, feet plant on rock, fall / land / slip / cheer / sit / carry / emotes), cosmetics, first-person camera feel, finger-by-finger gloves |
+| `life.js` | bird flocks, leaves, fireflies, dust, flakes, grass, wildlife (by level), charging mountain rams on selected expeditions, real rockfall and puffs |
+| `anim.js` | pose engine on the hiker rig (hands IK onto holds, feet plant on rock, fall / land / slip / cheer / sit / carry / emotes), weighted gait and climbing shifts, idle fidgets, cosmetics and finger-by-finger gloves |
 | `social.js` | emote wheel (**G**), pings (**X**), rope (**F**), help / revive (**T**), high-five, proximity voice (**V**), name tags |
-| `gear.js` | pitons (shared with teammates, catch falls), ice axe vs icy rock, crumbling holds, per-hand forearm pump, fire cooking and team rest, gifts (**Y**), knocked-out and revive in multiplayer, twin-plate co-op puzzle |
+| `gear.js` | pitons (shared with teammates, catch falls), ice axe vs icy rock, crumbling holds, per-hand forearm pump, explicit campfire cooking and timed rests, gifts (**Y**), knocked-out and revive in multiplayer, twin-plate co-op puzzle |
 | `intro.js` | the lore intro: a ~30 s skippable cinematic over the live world (storm over the sea, the wreck, six mountains in the fog, the summit fire, title card), with captions, thunder and a low drone |
 | `expedition.js` | per-mountain run tracking, minimap and map (**M**), hidden cairns, badges and cosmetic unlocks, optional challenges, personal rankings, group photo (**P**), optional summit celebration |
 
@@ -172,7 +164,7 @@ One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show a
 - **Rescue claw** (new item, found in suitcases): aim and press **H**. Rock: reel to it (land standing on flat ground, latch on steep rock). Teammate: reel to them, or haul them in if they are stuck (ragdolled, hanging, down). 5 s recharge, 8 stamina. Touch menu has a Claw button.
 - **Suitcase rarities:** white (basic) = 1-2 common items; orange (rare) = 2-3 better items and a light beam; ancient (dark stone, glowing runes, tall beam) = ONE powerful relic. Odds are roughly 66 / 28 / 6 % and improve higher up the mountain; cave cases are always rare (40% ancient). Each tier has its own opening animation (quick pop / shake + light burst / long rumble, slow lid, shockwave, relic floats out). New relics: **Golden elixir** (full health, stamina, food, warmth) and **Feather charm** (no fall damage for 90 s); they only come from ancient cases. Loot tables are `CASE_LOOT` and odds are `rollRarity` in `src/main.js`.
 - **Menus:** grouped, two-column controls list; 3D-look menu (wooden plank buttons, slab cards; static so buttons never move under the cursor).
-- Missing from this zip because they were never uploaded: `src/audio.js`, `src/anim.js` (keep your originals). The duplicate `scenery_1.js` / `social_1.js` uploads were left out.
+- The current package includes `src/audio.js` and `src/anim.js`; do not replace them with older copies. Duplicate `scenery_1.js` / `social_1.js` files are not used.
 
 
 ## Anti-cheat ban
@@ -184,7 +176,7 @@ Confirmed tampering (repeated within 60 s) bans the device: `src/ban.js` saves t
 - **3D lobby** (`src/lobby.js`): hosting or joining a room puts you in a cargo plane high above the island. Everyone's scout stands in the aisle with a name tag; use the emote buttons, guests press Ready. **Start the game by clicking the jump door (or press E).** The host can open it any time; guests can once the host has started. The old Start buttons are hidden while you are in the lobby (the door presses them).
 
 ## Anti-cheat v2: protected build
-- `node tools/build.js` writes `dist/game.js`: every game file wrapped in ONE closure. Upload it next to `index.html`; `boot.js` loads it directly on GitHub Pages; local `file://` testing still loads the separate `src/` files. Rebuild after every change to `src/`. The build refuses to run if a file listed in `boot.js` is missing.
+- `node tools/build.js` writes `dist/game.js`: every game file wrapped in ONE closure. Upload it next to `index.html`; `boot.js` uses it automatically, otherwise it loads the separate `src/` files (development). Rebuild after every change to `src/`. The build refuses to run if a file listed in `boot.js` is missing.
 - In the bundle, `P`, `Ctx`, `Game`, `Net`, `S`, `Gear`... no longer exist for outside code (console, bookmarklets, a remote-debugged browser). Decoys sit under those names: reading them adds suspicion, writing to them is a near-instant ban.
 - `src/ban.js` keeps one shared suspicion score (ban at 8): ScoutShield tamper hits, webdriver/headless flags (4), replaced browser functions (3), debugger/DevTools attached (2), decoy writes (8). Weak signals alone never ban.
 
