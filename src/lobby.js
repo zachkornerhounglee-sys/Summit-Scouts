@@ -1,8 +1,10 @@
 // Lobby: the jump plane you wait in while friends join. Global `Lobby`.
 //  - A little cargo-plane cabin is built once, high above the island (the island is right below the open door). The menu camera sits inside it while you
 //    are in a room (host: after "Host a game"; guest: once connected). Everyone's scout stands in the aisle with a name tag.
-//  - START THE GAME BY INTERACTING WITH THE DOOR: click it (or press E, or use the "Open the door" button). The host opens it and the climb begins;
-//    guests can use it once the host has started. The old Start climbing buttons are hidden while you are in the lobby (the door presses them).
+//  - WALK AROUND: click the cabin to capture the mouse, then WASD (Shift = run) to walk the plane. 1-5 emote, R = ready (guests), Esc = menu. Everyone sees
+//    everyone else walk (position + facing ride the lobby heartbeat). Touch devices keep the old fixed view.
+//  - THE DOOR IS THE RUN MENU: walk to the door and press E (or click it). The HOST gets a Run settings panel (expedition, daily/classic, difficulty,
+//    challenges, weekly) and a Jump button; the choices are mirrored to guests, who see them read-only. Guests can jump once the host has started. The old Start climbing buttons are hidden while you are in the lobby (the door presses them).
 //  - Each client broadcasts a small {t:'x',k:'lobby'} heartbeat (name, colours, cosmetics, ready, emote); the host's relay forwards it to the others.
 //  Uses Anim.mkAvatar/Anim.drive (the same calls the menu's scout preview uses) when available, and a simple built-in scout otherwise.
 const Lobby=(()=>{
@@ -10,6 +12,7 @@ const Lobby=(()=>{
  const W=2.7,HT=2.5,Z0=-7.5,Z1=7.5,ZD=1.4,DW=1.0;       // cabin half-width, height, ends; door centre z and half-width (door is on the RIGHT wall)
  let LG=null,CAB=null,base=null,doorSlide=null,doorHit=[],lamp=null,handle=null,prompt=null,promptKey='',clouds=[],screen=null,screenKey='',ui=null,fade=null,
   t=0,hb=0,fov0=75,rosterKey='',nonce=0,doorOpen=0,hover=false,ray=null,ndc=null,wired=false;
+ let walk={x:-1.25,z:5.6,yaw:-.13,pitch:-.05,vx:0,vz:0},lk={},locked=false,panel=null,hud=null,hudKey='',lastUnlock=0,posT=0,sent={x:0,z:0,yaw:0},own=null,nearDoor=false;
  const EMO=[['wave','\u{1F44B}','Wave'],['cheer','\u{1F64C}','Cheer'],['dance','\u{1F57A}','Dance'],['thumbs','\u{1F44D}','Thumbs up'],['sit','\u{1FA91}','Sit']];
  const DUR={wave:3.6,cheer:6,dance:9,thumbs:4,sit:1e9,point:4,clap:5};
  const rng=(s=>()=>{s|=0;s=s+0x6D2B79F5|0;let r=Math.imul(s^s>>>15,1|s);r=r+Math.imul(r^r>>>7,61|r)^r;return((r^r>>>14)>>>0)/4294967296})(90210);
@@ -78,10 +81,20 @@ const Lobby=(()=>{
   // door interaction: click the door / press E
   ray=new THREE.Raycaster();ndc=new THREE.Vector2();
   if(!wired){wired=true;
-   const skip=e=>e.target&&e.target.closest&&e.target.closest('.card,#lobbyui,.wrap,button,a,input,select,label,#note');
-   addEventListener('pointermove',e=>{if(!L.on||L.jump)return;setHover(!skip(e)&&pick(e))});
-   addEventListener('click',e=>{if(L.on&&!skip(e)&&pick(e))L.interact()});
-   addEventListener('keydown',e=>{if(L.on&&e.code==='KeyE'&&!e.repeat&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName||'')){e.preventDefault();L.interact()}})}}
+   const skip=e=>e.target&&e.target.closest&&e.target.closest('.card,#lobbyui,#lbrun,.wrap,button,a,input,select,label,#note');
+   const typing=e=>/INPUT|TEXTAREA|SELECT/.test(e.target.tagName||'');
+   addEventListener('pointermove',e=>{if(!L.on||L.jump||locked)return;setHover(!skip(e)&&pick(e))});
+   addEventListener('click',e=>{if(!L.on||L.jump||panelOpen())return;if(locked){if(pickCenter())L.interact();return}if(skip(e))return;if(pick(e))L.interact();else tryLock()});
+   addEventListener('mousemove',e=>{if(L.on&&locked&&!L.jump&&!panelOpen()){walk.yaw-=e.movementX*.0022*S.sens;walk.pitch=clamp(walk.pitch-e.movementY*.0022*S.sens,-1.3,1.3)}});
+   addEventListener('keydown',e=>{if(!L.on||typing(e))return;
+    if(e.code==='Escape'){if(panelOpen()){closePanel();e.stopImmediatePropagation();e.preventDefault()}else if(locked||performance.now()-lastUnlock<400){e.stopImmediatePropagation()}return}
+    lk[e.code]=1;if(e.repeat||L.jump)return;
+    if(e.code===S.keys.pickup&&!panelOpen()){e.preventDefault();if(locked&&!nearDoor&&!pickCenter())return;L.interact();return}
+    if(locked&&!panelOpen()){const di=['Digit1','Digit2','Digit3','Digit4','Digit5'].indexOf(e.code);if(di>=0){const em=EMO[di];L.emote={k:em[0],t0:performance.now(),n:++nonce};beat()}
+     else if(e.code==='KeyR'&&!host()){L.ready=!L.ready;beat()}}},true);
+   addEventListener('keyup',e=>{lk[e.code]=0});addEventListener('blur',()=>{lk={}})}}
+ function tryLock(){if(typeof TouchUI!=='undefined'&&TouchUI.on())return;try{Ctx.renderer.domElement.requestPointerLock()}catch(e){}}
+ function pickCenter(){const cam=Ctx.camera;ndc.set(0,0);cam.updateMatrixWorld(true);ray.setFromCamera(ndc,cam);const h=ray.intersectObjects(doorHit,false);return h.length>0&&h[0].distance<3.6}
  function pick(e){const cam=Ctx.camera,r=Ctx.renderer.domElement.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);cam.updateMatrixWorld(true);ray.setFromCamera(ndc,cam);return ray.intersectObjects(doorHit,false).length>0}
  function setHover(h){if(h===hover)return;hover=h;document.body.style.cursor=h?'pointer':''}
 
@@ -89,9 +102,9 @@ const Lobby=(()=>{
   if(!screen)return;const lv=(typeof LEVELS!=='undefined'&&LEVELS[(Net.level||1)-1])||null,key=(lv?lv.name:'')+'|'+(Net.code||'')+'|'+L.members.size;if(key===screenKey)return;screenKey=key;
   const c=screen.cv.getContext('2d'),w=512,h=224;c.fillStyle='#0f2a3a';c.fillRect(0,0,w,h);c.strokeStyle='#58c4ff';c.lineWidth=4;c.strokeRect(6,6,w-12,h-12);c.textAlign='center';c.fillStyle='#58c4ff';c.font='800 24px Arial';c.fillText('SUMMIT SCOUTS  \u00B7  JUMP FLIGHT',256,46);
   c.fillStyle='#f4ecd6';c.font='900 42px Arial';let n=lv?lv.name:'Expedition';while(c.measureText(n).width>470&&n.length>4)n=n.slice(0,-2);c.fillText(n,256,108);
-  c.fillStyle='#ffd23a';c.font='800 28px Arial';c.fillText((Net.code?'ROOM '+Net.code+'  \u00B7  ':'')+L.members.size+'/4 aboard',256,160);c.fillStyle='#8dff8d';c.font='700 20px Arial';c.fillText('Use the jump door to begin',256,198);screen.tex.needsUpdate=true}
+  c.fillStyle='#ffd23a';c.font='800 28px Arial';c.fillText((Net.code?'ROOM '+Net.code+'  \u00B7  ':'')+L.members.size+'/4 aboard',256,160);c.fillStyle='#8dff8d';c.font='700 20px Arial';c.fillText('Walk to the door to set up the run',256,198);screen.tex.needsUpdate=true}
  function drawPrompt(){
-  if(!prompt)return;const ok=canOpen(),txt=L.jump?'':ok?(host()?'E \u00B7 Open the door':'E \u00B7 Jump!'):(host()?'':'Waiting for the host\u2026'),key=txt;if(key===promptKey)return;promptKey=key;prompt.visible=!!txt;if(!txt)return;
+  if(!prompt)return;const ok=canOpen(),txt=L.jump?'':ok?(host()?'E \u00B7 Run settings':'E \u00B7 Jump!'):(host()?'':'Waiting for the host\u2026'),key=txt;if(key===promptKey)return;promptKey=key;prompt.visible=!!txt;if(!txt)return;
   const c=prompt.userData.cv.getContext('2d');c.clearRect(0,0,512,128);c.fillStyle=ok?'rgba(20,60,20,.85)':'rgba(40,30,20,.85)';c.beginPath();c.roundRect?c.roundRect(8,14,496,100,26):c.rect(8,14,496,100);c.fill();c.fillStyle=ok?'#8dff8d':'#f4ecd6';c.font='800 46px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(txt,256,66);prompt.userData.tex.needsUpdate=true}
 
  // ---------- people ----------
@@ -118,9 +131,11 @@ const Lobby=(()=>{
   if(!m.g||m.key!==key){m.key=key;if(m.g)CAB.remove(m.g);m.g=mkAv(m);CAB.add(m.g);if(!m.tag)m.tag=tagFor();m.g.add(m.tag);if(m.pos)m.g.position.copy(m.pos)}
   return m}
  function selfData(){return{n:S.name,c:S.col,h:S.hat,cs:cos(),ready:L.ready||host()}}
- function beat(){if(!Net.role||!(Net.open||host()))return;const d=selfData(),e=L.emote;Net.send({t:'x',k:'lobby',n:d.n,c:d.c,h:d.h,cs:d.cs,r:d.ready?1:0,em:e?e.k:0,et:e?e.n:0});hb=0}
+ function beat(){if(!Net.role||!(Net.open||host()))return;const d=selfData(),e=L.emote;const o={t:'x',k:'lobby',n:d.n,c:d.c,h:d.h,cs:d.cs,r:d.ready?1:0,em:e?e.k:0,et:e?e.n:0,p:[+walk.x.toFixed(2),+walk.z.toFixed(2)],yw:+walk.yaw.toFixed(2)};if(host())o.rs=runSettings();Net.send(o);sent={x:walk.x,z:walk.z,yaw:walk.yaw};hb=0}
  L.recv=m=>{if(!LG)return;const id=String(m.id);if(id===myKey())return;const x=upsert(id,{n:m.n,c:m.c,h:m.h,cs:m.cs,ready:!!m.r});
-  if(m.em&&m.et!==x.et)x.emote={k:m.em,t0:performance.now()};if(!m.em)x.emote=null;x.et=m.et};
+  if(m.em&&m.et!==x.et)x.emote={k:m.em,t0:performance.now()};if(!m.em)x.emote=null;x.et=m.et;
+  if(Array.isArray(m.p)&&Number.isFinite(m.p[0])&&Number.isFinite(m.p[1])){const q=clampW(m.p[0],m.p[1]);x.wp={x:q[0],z:q[1]};x.wyaw=Number.isFinite(m.yw)?m.yw:0}
+  if(m.rs&&id==='1'&&!host())applyRS(m.rs)};
  L.left=id=>{if(id==='*'){for(const k of [...L.members.keys()])if(k!==myKey())drop(k);return}drop(String(id))};
  function drop(k){const m=L.members.get(k);if(!m)return;if(m.g&&CAB)CAB.remove(m.g);L.members.delete(k)}
  Evt.on('netjoin',()=>beat());
@@ -138,12 +153,26 @@ const Lobby=(()=>{
  #lobbyui .lbb.on{background:linear-gradient(#8dff8d,#52c552)}#lobbyui .lbb.em{padding:6px 10px;font-size:18px;background:linear-gradient(#e6d9b4,#d3c394)}
  #lobbyui .lbb.door{flex:1 1 100%;text-align:center;font-size:17px;padding:10px;background:linear-gradient(#ffd23a,#f0a800);margin-bottom:4px}#lobbyui .lbb.door.off{background:linear-gradient(#bdb39a,#9a9078);opacity:.8;cursor:default}
  #lobbyui .hint{flex:1 1 100%;font-size:12px;opacity:.75;margin-top:2px;font-weight:600}
+ #menu.lobbywalk,#menu.runopen{display:none!important}#lobbyui.walking{display:none}
+ #lbhud{position:fixed;inset:0;z-index:3;pointer-events:none;font-family:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;color:#f4ecd6}#lbhud.hide{display:none}
+ #lbhud .xh{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px #0008;display:none}#lbhud.lk .xh{display:block}
+ #lbhud .tip{position:absolute;left:50%;transform:translateX(-50%);background:rgba(24,14,8,.78);border:2px solid #6b4423;border-radius:12px;padding:6px 14px;font-weight:700;font-size:14px;white-space:nowrap}
+ #lbhud .t1{top:3vh}#lbhud .t2{bottom:3vh}#lbhud .t3{top:58%;font-size:20px;background:rgba(30,80,30,.85);border-color:#8dff8d;color:#d9ffd9;display:none}#lbhud.near .t3{display:block}
+ #lbrun{position:fixed;inset:0;z-index:6;background:#0008;display:none;align-items:center;justify-content:center;font-family:"Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;flex-direction:column}
+ #lbrun>*{width:min(640px,94vw);box-sizing:border-box;background:rgba(36,22,12,.96);color:#f4ecd6;padding:8px 18px}
+ #lbrun .rh{display:flex;justify-content:space-between;align-items:baseline;border:3px solid #6b4423;border-bottom:0;border-radius:16px 16px 0 0;padding-top:14px}#lbrun .rh b{font-size:21px}#lbrun .rh span{font-size:13px;opacity:.8}
+ #lbrun .rs{border-left:3px solid #6b4423;border-right:3px solid #6b4423}#lbrun h5{margin:6px 0 4px;font-size:12px;letter-spacing:.08em;opacity:.7;text-transform:uppercase}
+ #lbrun .rg{display:flex;flex-wrap:wrap;gap:6px}
+ #lbrun .rb{cursor:pointer;user-select:none;padding:6px 11px;border-radius:10px;border:2px solid #6b4423;background:linear-gradient(#cf9a55,#b17a3c);color:#2b1a0e;font-weight:800;font-size:13px;box-shadow:0 3px 0 #3a230e}
+ #lbrun .rb:hover{filter:brightness(1.1)}#lbrun .rb.on{background:linear-gradient(#8dff8d,#52c552)}#lbrun .rb.dis{opacity:.45;cursor:default}
+ #lbrun .rf{display:flex;gap:8px;justify-content:flex-end;border:3px solid #6b4423;border-top:0;border-radius:0 0 16px 16px;padding-bottom:14px;padding-top:10px}
+ #lbrun .rb.go{background:linear-gradient(#ffd23a,#f0a800);font-size:16px;padding:9px 18px}
  #lbfade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4;transition:opacity .7s ease}
  @media(max-width:900px){#lobbyui{left:3vw;right:3vw;width:auto;bottom:2vh}}`;document.head.appendChild(s)}
  function buildUI(){
   css();ui=document.createElement('div');ui.id='lobbyui';ui.className='hide';
   ui.innerHTML='<div class="lh"><b>Jump plane</b><span id="lbsub"></span></div><div class="lr" id="lbr"></div><div class="lb"><div class="lbb door" id="lbdoor" role="button" tabindex="0">Open the door</div><div class="lbb" id="lbready" role="button" tabindex="0">Ready</div>'+EMO.map(e=>'<div class="lbb em" role="button" tabindex="0" data-e="'+e[0]+'" title="'+e[2]+'">'+e[1]+'</div>').join('')+'</div><div class="hint" id="lbhint"></div>';
-  document.body.appendChild(ui);fade=document.createElement('div');fade.id='lbfade';document.body.appendChild(fade);
+  document.body.appendChild(ui);hud=document.createElement('div');hud.id='lbhud';hud.className='hide';hud.innerHTML='<div class="xh"></div><div class="tip t1"></div><div class="tip t2"></div><div class="tip t3"></div>';document.body.appendChild(hud);fade=document.createElement('div');fade.id='lbfade';document.body.appendChild(fade);
   for(const b of ui.querySelectorAll('.lbb')){b.addEventListener('mousedown',e=>e.stopPropagation());b.addEventListener('click',()=>{
    if(b.id==='lbdoor'){L.interact();return}
    if(b.id==='lbready'){L.ready=!L.ready;beat();return}
@@ -154,16 +183,49 @@ const Lobby=(()=>{
   ui.querySelector('#lbsub').textContent=(lv?lv.name+' \u00B7 ':'')+arr.length+'/4 scouts'+(Net.code?' \u00B7 room '+Net.code:'');
   ui.querySelector('#lbr').innerHTML=arr.map(m=>'<div class="lc"><i style="background:'+esc(m.c)+'"></i>'+esc(m.n)+'<em>'+(m.host?'\u{1F451}':m.ready?'\u2714':'')+'</em></div>').join('');
   const rb=ui.querySelector('#lbready');rb.style.display=h?'none':'';rb.classList.toggle('on',L.ready);rb.textContent=L.ready?'Ready \u2714':'Ready';
-  const db=ui.querySelector('#lbdoor');db.classList.toggle('off',!ok||!!L.jump);db.textContent=L.jump?'Jumping\u2026':ok?(h?'\u{1F6AA} Open the door and jump':'\u{1F6AA} Jump!'):'\u{1F6AA} Waiting for the host to open the door';
-  const ready=arr.filter(m=>m.ready||m.host).length;ui.querySelector('#lbhint').textContent=h?(arr.length<2?'Waiting for friends. Share the room code shown on the screen.':ready+' of '+arr.length+' ready. Click the door (or press E) when everyone is set.'):'The host opens the door. Press Ready so they know you are set.'}
+  const db=ui.querySelector('#lbdoor');db.classList.toggle('off',!ok||!!L.jump);db.textContent=L.jump?'Jumping\u2026':ok?(h?'\u{1F6AA} Run settings & jump':'\u{1F6AA} Jump!'):'\u{1F6AA} Waiting for the host to open the door';
+  const ready=arr.filter(m=>m.ready||m.host).length;ui.querySelector('#lbhint').textContent=(h?'':'')+(h?(arr.length<2?'Waiting for friends. Share the room code shown on the screen.':ready+' of '+arr.length+' ready. Walk to the door and press E for run settings (or click the door).'):'The host opens the door. Press Ready so they know you are set.')+'  Click the cabin to walk around.'}
 
  // ---------- door interaction + start sequence ----------
  L.interact=()=>{
   if(!L.on||L.jump)return;
+  if(host()){openPanel();return}
+  L.start()};
+ L.start=()=>{
+  if(!L.on||L.jump)return;
   if(!canOpen()){if(typeof Game!=='undefined')Game.msg('Only the host can open the door. You can jump once they have started.',3);return}
   const b=document.getElementById(host()?'hstart':'jstart');
   if(!b||b.disabled){if(typeof Game!=='undefined')Game.msg(host()?'The expedition is still loading, try again in a moment.':'Still connecting\u2026',2.5);return}
-  setHover(false);L.jump={t:0,pressed:false};rosterKey='';if(fade)fade.style.background='#fff';cine(true)}
+  closePanel();setHover(false);L.jump={t:0,pressed:false};rosterKey='';if(fade)fade.style.background='#fff';cine(true)}
+ // ---------- run settings (the door menu) ----------
+ const rvar=()=>Math.floor(Math.random()*9000)+1;
+ function runSettings(){return{d:DIFF.indexOf(Mod.d),m:Mode.kind,ch:Store.get('chall',[]),wk:!!Store.get('weeklyOn',false)}}
+ function applyRS(r){try{if(!r||P_on())return;if(DIFF[r.d])Mod.d=DIFF[r.d];if(r.m==='daily'||r.m==='classic')Mode.kind=r.m;L.rs=r;rosterKey='';if(panelOpen())renderPanel()}catch(e){}}
+ const P_on=()=>Ctx.P.on;
+ const panelOpen=()=>!!panel&&panel.style.display==='flex';
+ function openPanel(){if(!panel)buildPanel();renderPanel();panel.style.display='flex';try{document.exitPointerLock()}catch(e){}const m=document.getElementById('menu');if(m)m.classList.add('runopen');setHover(false)}
+ function closePanel(){if(!panel||!panelOpen())return;panel.style.display='none';const m=document.getElementById('menu');if(m)m.classList.remove('runopen')}
+ function buildPanel(){panel=document.createElement('div');panel.id='lbrun';panel.style.display='none';document.body.appendChild(panel);
+  panel.addEventListener('mousedown',e=>e.stopPropagation());
+  panel.addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('[data-a]');if(!b||b.classList.contains('dis'))return;const a=b.dataset.a,v=b.dataset.v;
+   if(a==='close'){closePanel();return}if(a==='jump'){L.start();return}if(!host())return;
+   if(a==='lvl'){const id=+v;if(typeof Prog!=='undefined'&&!Prog.isUnlocked(id)){return}Net.setLevel(id,Mode.daily?dailyVariant(id):rvar());screenKey=''}
+   else if(a==='mode'){Mode.kind=v;Store.set('mode',v);Net.setLevel(Net.level||1,Mode.daily?dailyVariant(Net.level||1):rvar());screenKey=''}
+   else if(a==='diff'){Mod.set(+v)}
+   else if(a==='ch'){const c=new Set(Store.get('chall',[]));c.has(v)?c.delete(v):c.add(v);Store.set('chall',[...c]);if(typeof Exped!=='undefined')Exped.selChall=[...c]}
+   else if(a==='wk'){Store.set('weeklyOn',!Store.get('weeklyOn',false))}
+   beat();renderPanel()})}
+ function renderPanel(){if(!panel)return;const h=host(),r=h?runSettings():(L.rs||runSettings()),cur=Net.level||1;
+  const btn=(a,v,txt,on,dis)=>'<div class="rb'+(on?' on':'')+(dis||!h?' dis':'')+'" role="button" data-a="'+a+'" data-v="'+esc(v)+'">'+txt+'</div>';
+  let H='<div class="rh"><b>\u{1F6AA} Run settings</b><span>'+(h?'You choose; everyone jumps with these':'Set by the host')+'</span></div>';
+  H+='<div class="rs"><h5>Expedition</h5><div class="rg">'+LEVELS.map((l,i)=>btn('lvl',String(i+1),(i+1)+'. '+esc(l.name),cur===i+1,typeof Prog!=='undefined'&&h&&!Prog.isUnlocked(i+1))).join('')+'</div></div>';
+  H+='<div class="rs"><h5>Mode</h5><div class="rg">'+btn('mode','classic','Classic',r.m!=='daily')+btn('mode','daily','\u{1F4C5} Daily (same route for everyone today)',r.m==='daily')+'</div></div>';
+  H+='<div class="rs"><h5>Difficulty'+(h?'':' (set by the host)')+'</h5><div class="rg">'+DIFF.map((d,i)=>btn('diff',String(i),esc(d.n)+' '+'\u2605'.repeat(d.stars),r.d===i)).join('')+'</div></div>';
+  if(typeof Exped!=='undefined'&&Exped.CHALL){H+='<div class="rs"><h5>Challenges'+(h?'':' (yours)')+'</h5><div class="rg">'+Exped.CHALL.map(c=>btn('ch',c.id,esc(c.n),(r.ch||[]).indexOf(c.id)>=0)).join('')+'</div></div>';
+   try{const wk=Exped.weekly();H+='<div class="rs"><div class="rg">'+btn('wk','1','Weekly challenge: '+esc(wk.n),!!r.wk)+'</div></div>'}catch(e){}}
+  const ok=canOpen();H+='<div class="rf"><div class="rb go'+(ok?'':' dis')+'" role="button" data-a="jump">'+(ok?'\u{1F6AA} Jump!':'Waiting for the host')+'</div><div class="rb" role="button" data-a="close" style="pointer-events:auto">Back to the plane</div></div>';
+  panel.innerHTML=H;for(const e of panel.querySelectorAll('.rb.dis'))if(e.dataset.a!=='jump')e.style.pointerEvents='none'}
+ function clampW(x,z){const door=Math.abs(z-ZD)<DW-.1;return[clamp(x,-W+1.0,door?W-.5:W-.9),clamp(z,Z0+.9,Z1-.7)]}
  function cine(on){const m=document.getElementById('menu');if(ui)ui.classList.toggle('hide',on);if(m)m.classList.toggle('cinematic-hidden',on)}
  function jumpStep(dt){
   const J=L.jump;J.t+=dt;doorOpen=sm(J.t/1.0);
@@ -179,9 +241,9 @@ const Lobby=(()=>{
  function toggle(on){
   const cam=Ctx.camera,menu=document.getElementById('menu');
   if(on){if(!LG){build();buildUI()}base=new THREE.Vector3(Ctx.PX,Ctx.PEAK+320,Ctx.PZ);LG.position.copy(base);LG.visible=true;ui.classList.remove('hide');fov0=cam.fov;cam.fov=66;cam.updateProjectionMatrix();
-   upsert(myKey(),selfData()).me=true;hb=9;rosterKey='';screenKey='';promptKey='';doorOpen=0;L.jump=null;
+   upsert(myKey(),selfData()).me=true;hb=9;rosterKey='';screenKey='';promptKey='';doorOpen=0;L.jump=null;walk={x:-1.25,z:5.6,yaw:-.13,pitch:-.05,vx:0,vz:0};lk={};L.rs=null;own={d:Mod.d,kind:Mode.kind};if(hud)hud.classList.remove('hide');
    if(fade){fade.style.background='#000';fade.style.transition='none';fade.style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{fade.style.transition='opacity .8s ease';fade.style.opacity=0}))}}
-  else{if(LG)LG.visible=false;if(ui)ui.classList.add('hide');cam.fov=fov0;cam.updateProjectionMatrix();setHover(false);for(const k of [...L.members.keys()])drop(k);L.ready=false;L.emote=null;L.jump=null;doorOpen=0;{const m=document.getElementById('menu');if(m)m.classList.remove('cinematic-hidden')}
+  else{if(LG)LG.visible=false;if(ui)ui.classList.add('hide');if(hud)hud.classList.add('hide');closePanel();locked=false;if(menu)menu.classList.remove('lobbywalk','runopen');if(own&&!Ctx.P.on&&!Net.started){Mod.d=own.d;Mode.kind=own.kind}own=null;cam.fov=fov0;cam.updateProjectionMatrix();setHover(false);for(const k of [...L.members.keys()])drop(k);L.ready=false;L.emote=null;L.jump=null;doorOpen=0;{const m=document.getElementById('menu');if(m)m.classList.remove('cinematic-hidden')}
    if(fade){fade.style.transition='opacity .9s ease';fade.style.opacity=0;setTimeout(()=>{if(fade&&!L.on)fade.style.background='#000'},1000)}}
   if(menu)menu.classList.toggle('lobby',on)}
  const _p=new THREE.Vector3(),_l=new THREE.Vector3();
@@ -193,27 +255,49 @@ const Lobby=(()=>{
   for(const [k,m] of [...L.members])if(!m.me&&now-m.seen>6000)drop(k);
   if(L.emote&&now-L.emote.t0>(DUR[L.emote.k]||5)*1000){L.emote=null;beat()}me.emote=L.emote?{k:L.emote.k,t0:L.emote.t0}:null;
   if(L.jump)jumpStep(dt);else doorOpen+=(0-doorOpen)*Math.min(1,dt*3);
-  // players stand in a row toward the front, facing the camera
+  // ---- walking (first person; only while the mouse is captured and no panel is open) ----
+  const lk0=locked;locked=document.pointerLockElement===Ctx.renderer.domElement&&!L.jump;if(lk0&&!locked)lastUnlock=now;
+  if(locked!==lk0){const mn=document.getElementById('menu');if(mn)mn.classList.toggle('lobbywalk',locked);ui.classList.toggle('walking',locked)}
+  const K=S.keys,can=locked&&!L.jump&&!panelOpen();let ix=0,iz=0;
+  if(can){const fx=-Math.sin(walk.yaw),fz=-Math.cos(walk.yaw),rx=Math.cos(walk.yaw),rz=-Math.sin(walk.yaw);
+   if(lk[K.fwd]){ix+=fx;iz+=fz}if(lk[K.back]){ix-=fx;iz-=fz}if(lk[K.right]){ix+=rx;iz+=rz}if(lk[K.left]){ix-=rx;iz-=rz}
+   const m=Math.hypot(ix,iz);if(m>0){const sp=lk[K.run]||lk.ShiftLeft?4.4:2.7;ix=ix/m*sp;iz=iz/m*sp}}
+  const ka=1-Math.exp(-dt*12);walk.vx+=(ix-walk.vx)*ka;walk.vz+=(iz-walk.vz)*ka;
+  {const q=clampW(walk.x+walk.vx*dt,walk.z+walk.vz*dt);walk.x=q[0];walk.z=q[1]}
+  posT+=dt;if(posT>.11&&(Math.abs(walk.x-sent.x)+Math.abs(walk.z-sent.z)>.02||Math.abs(walk.yaw-sent.yaw)>.03)){posT=0;beat()}
+  // ---- everybody stands where they are; people who have not moved yet use their slot in the row, facing the camera ----
   const arr=[...L.members.values()].sort((a,b)=>(+a.id)-(+b.id)),n=arr.length,asp=cam.aspect||1.6,wide=asp>1.25,cx=wide?-1.25:0,cz=5.6;
-  arr.forEach((m,i)=>{const x=(i-(n-1)/2)*1.15+(wide?.25:0),z=-1.9;
-   if(!m.pos)m.pos=new THREE.Vector3(x,0,z);else m.pos.lerp(_p.set(x,0,z),1-Math.exp(-dt*4));
-   m.g.position.copy(m.pos);m.g.rotation.y=Math.atan2(cx-m.pos.x,cz-m.pos.z)+Math.PI;drawTag(m);animate(m,dt,now)});
+  arr.forEach((m,i)=>{const walking=m.me||!!m.wp;let tx=(i-(n-1)/2)*1.15+(wide?.25:0),tz=-1.9;if(m.me){tx=walk.x;tz=walk.z}else if(m.wp){tx=m.wp.x;tz=m.wp.z}
+   const px=m.pos?m.pos.x:tx,pz=m.pos?m.pos.z:tz;
+   if(!m.pos)m.pos=new THREE.Vector3(tx,0,tz);else m.pos.lerp(_p.set(tx,0,tz),1-Math.exp(-dt*(walking?12:4)));
+   m.spd=(m.spd||0)+((Math.hypot(m.pos.x-px,m.pos.z-pz)/Math.max(dt,.001))-(m.spd||0))*(1-Math.exp(-dt*8));
+   m.g.position.copy(m.pos);
+   if(walking){const wy=m.me?walk.yaw:(m.wyaw||0);if(m.ry==null)m.ry=wy;const d=((wy-m.ry+Math.PI*3)%(Math.PI*2))-Math.PI;m.ry+=d*(1-Math.exp(-dt*10));m.g.rotation.y=m.ry}
+   else m.g.rotation.y=Math.atan2(cx-m.pos.x,cz-m.pos.z)+Math.PI;
+   m.g.visible=!m.me;drawTag(m);animate(m,dt,now)});
+  nearDoor=Math.hypot(walk.x-(W-.5),walk.z-ZD)<1.9;
   // plane: turbulence, door slide, jump lamp, outside clouds streaming past
   CAB.rotation.z=Math.sin(t*.9)*.006+Math.sin(t*2.3)*.003+doorOpen*Math.sin(t*17)*.004;CAB.position.y=Math.sin(t*1.7)*.02;
   doorSlide.position.z=-doorOpen*(DW*2-.1);
   const ok=canOpen();lamp.material.color.setHex(L.jump?0x39ff6a:ok?(Math.sin(t*4)>0?0x39ff6a:0x1f8a3a):0xff3b2b);handle.material.emissiveIntensity=hover?1.8:ok?.6+Math.sin(t*4)*.25:.15;
   const sp=(14+doorOpen*26)*dt;for(const c of clouds){c.position.z+=sp;if(c.position.z>Z1*4)c.position.z-=(Z1-Z0)*8}
   drawScreen();drawPrompt();refreshUI();
-  // camera: stands near the left, looking down the aisle (the door is on the right); the jump pushes it out of the door and tips it down at the island
-  _p.set(cx+Math.sin(t*.3)*.05,1.62+Math.sin(t*1.7)*.02,cz);_l.set(cx+1.0,1.3,-1.9);
+  // camera: first person at your walking position; the jump pushes it out of the door and tips it down at the island
+  const cp=Math.cos(walk.pitch);_p.set(walk.x,1.62+Math.sin(t*1.7)*.02+Math.hypot(walk.vx,walk.vz)*Math.sin(t*9)*.012,walk.z);_l.set(walk.x-Math.sin(walk.yaw)*cp*4,1.62+Math.sin(walk.pitch)*4,walk.z-Math.cos(walk.yaw)*cp*4);
   if(L.jump){const u=sm((L.jump.t-.6)/1.6),v=sm((L.jump.t-1.7)/1.1);_p.lerp(new THREE.Vector3(W-1.3,1.55,ZD),u);_l.lerp(new THREE.Vector3(W+10,1.0-v*9,ZD),u)}
   cam.position.set(base.x+_p.x,base.y+_p.y,base.z+_p.z);cam.lookAt(base.x+_l.x,base.y+_l.y,base.z+_l.z);
+  // HUD hints
+  {const near=nearDoor&&!L.jump&&!panelOpen(),hk=locked+'|'+near+'|'+host()+'|'+canOpen()+'|'+L.jump+'|'+panelOpen();if(hk!==hudKey&&hud){hudKey=hk;hud.classList.toggle('hide',!!L.jump);hud.classList.toggle('lk',locked);hud.classList.toggle('near',near&&locked);
+    const t1=hud.querySelector('.t1'),t2=hud.querySelector('.t2'),t3=hud.querySelector('.t3'),tc=typeof TouchUI!=='undefined'&&TouchUI.on();
+    t1.style.display=locked||tc?'none':'';t1.textContent='Click the plane to walk around \u00B7 click the door for run settings';
+    t2.style.display=locked?'':'none';t2.textContent=keyName(K.fwd)+keyName(K.left)+keyName(K.back)+keyName(K.right)+' walk \u00B7 '+keyName(K.run)+' run \u00B7 '+keyName(K.pickup)+' interact \u00B7 1-5 emote'+(host()?'':' \u00B7 R ready')+' \u00B7 Esc menu';
+    t3.textContent=host()?keyName(K.pickup)+' \u00B7 Run settings':(canOpen()?keyName(K.pickup)+' \u00B7 Jump!':'Waiting for the host\u2026')}}
   if(L.jump){const k=doorOpen*.012;cam.position.x+=Math.sin(t*41)*k;cam.position.y+=Math.sin(t*37)*k}
   return true};
  function animate(m,dt,now){
   const e=m.emote&&now-m.emote.t0<(DUR[m.emote.k]||5)*1000?m.emote.k:null;if(!e)m.emote=null;
   const hk=m.g.userData.hiker;
-  if(hk&&typeof Anim!=='undefined'&&Anim.drive){try{Anim.drive(hk,hk.g,{emote:e,hands:[null,null],rag:false,grounded:true,vy:0,speed:0,exert:0,load:0},dt);return}catch(err){}}
+  if(hk&&typeof Anim!=='undefined'&&Anim.drive){try{Anim.drive(hk,hk.g,{emote:e,hands:[null,null],rag:false,grounded:true,vy:0,speed:m.spd||0,exert:0,load:0},dt);return}catch(err){}}
   const b=m.g.userData.basic;if(!b)return;const ph=now/1000;b.body.position.y=1.0+Math.sin(ph*2+(+m.id))*.012;
   b.arms[0].rotation.z=.1;b.arms[1].rotation.z=-.1;b.arms[0].rotation.x=b.arms[1].rotation.x=0;
   if(e==='wave')b.arms[1].rotation.z=-2.4+Math.sin(ph*9)*.4;else if(e==='cheer'){b.arms[0].rotation.z=2.7;b.arms[1].rotation.z=-2.7;m.g.position.y=Math.abs(Math.sin(ph*6))*.18}

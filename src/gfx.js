@@ -177,7 +177,7 @@ void main(){vec3 col=texture2D(tS,vUv).rgb;if(dot(uMB,uMB)>1e-8){vec3 acc=vec3(0
  G.setAlt=(alt,peak)=>{const f=Math.max(0,Math.min(1,alt/peak));if(G.scene&&G.scene.fog){
 
 
-G.scene.fog.density=G.fogD0*(1-.38*f*(G.fogThin==null?1:G.fogThin))*(G.fogBoost||1)*(G.fogEvt||1)*G.fogMul;G.scene.fog.color.copy(COL.fog).lerp(G.fogHi,f*.55).lerp(MISTC,Math.min(1,((G.fogBoost||1)*(G.fogEvt||1)-1)/6)).lerp(G.fogTint,G.fogTintAmt)}
+G.scene.fog.density=G.fogD0*(1-.38*f*(G.fogThin==null?1:G.fogThin))*(G.fogBoost||1)*(G.fogEvt||1)*(G.fogHaz||1)*G.fogMul;G.scene.fog.color.copy(COL.fog).lerp(G.fogHi,f*.55).lerp(MISTC,Math.min(1,((G.fogBoost||1)*(G.fogEvt||1)*(G.fogHaz||1)-1)/6)).lerp(G.fogTint,G.fogTintAmt)}
 if(G.sky)G.sky.material.uniforms.uAlt.value=f;if(G.hemi)G.hemi.intensity=G.AMB_INT*(1-.12*f)*G.ambK;if(G.scene&&G.scene.fog&&G.nightAmt>0)G.scene.fog.color.lerp(G.nightFog,G.nightAmt*.92)}
 ;
  G.expMul=()=>(1+G.WX.flash.value*.35)*(1+G.nightAmt*.75);

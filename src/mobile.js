@@ -10,7 +10,7 @@ const Mobile=(()=>{
  const active=()=>TouchUI.on();
  // ---------- styles ----------
  const st=document.createElement('style');st.textContent=`
- #tc{position:fixed;inset:0;z-index:5;pointer-events:none;touch-action:none}
+ #touchroot{position:fixed;inset:0;z-index:5;pointer-events:none;touch-action:none}   /* NOT #tc: that id is the Settings > Controls panel */
  .tbtn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:3px solid var(--edge);background:linear-gradient(var(--wood),var(--wood2));color:var(--ink);font:700 11px/1.05 "Fredoka",system-ui,sans-serif;letter-spacing:.04em;text-transform:uppercase;box-shadow:0 4px 0 #0007;opacity:.86;pointer-events:auto;touch-action:none;-webkit-user-select:none;user-select:none;text-align:center}
  .tbtn b{font-size:1.9em;line-height:1;font-weight:400;text-transform:none}
  .tbtn.f{position:fixed;border-radius:50%}.tbtn.on{filter:brightness(1.3);transform:translateY(2px);box-shadow:0 2px 0 #0007}.tbtn.latched{outline:4px solid var(--note);outline-offset:1px}
@@ -34,7 +34,7 @@ const Mobile=(()=>{
  body.touch #cross{opacity:.8}
  `;document.head.appendChild(st);
  // ---------- DOM ----------
- const root=document.createElement('div');root.id='tc';root.className='hide';
+ const root=document.createElement('div');root.id='touchroot';root.className='hide';
  const mk=(cls,id,html,a,extra)=>{const d=document.createElement('div');d.className='tbtn '+cls;if(id)d.id=id;d.dataset.a=a;d.setAttribute('role','button');d.innerHTML=html;if(extra)Object.assign(d.dataset,extra);return d};
  const B={grab:mk('f','tgrab','<b>\u270A</b>GRAB','grab'),jump:mk('f','tjump','<b>\u2B06</b>JUMP','jump',{h:'1'}),pick:mk('f','tpick','<b>\u{1F9E4}</b>TAKE','pickup'),more:mk('f','tmore','<b>\u22EF</b>MORE','more'),menu:mk('f','tmenu','<b>\u2630</b>','menu'),zoomoff:mk('f hide','tzoomoff','<b>\u{1F52D}</b>OFF','latch',{k:'zoom'})};
  const stick=document.createElement('div');stick.id='tstick';const knob=document.createElement('div');knob.id='tknob';stick.appendChild(knob);
@@ -89,7 +89,7 @@ const Mobile=(()=>{
    case 'em':if(typeof Social!=='undefined')Social.setEmote(btn.dataset.e);closePanel();break;
    case 'latch':latch(btn.dataset.k);closePanel();break;
    case 'mode':slotMode=btn.dataset.m;closePanel();Ctx.msg('Tap an item slot to '+slotMode,2.2);break;
-   case 'stats':closePanel();down('Tab');setTimeout(()=>up('Tab'),3500);break;
+   case 'stats':{closePanel();const sc=S.keys.stats;down(sc);setTimeout(()=>up(sc),3500);break}
    case 'close':closePanel();break;
    default:{const code=S.keys[a];if(btn.dataset.h==='1')down(code);else tap(code);if(grid.contains(btn))closePanel()}}}
  function release(btn){btn.classList.remove('on');const a=btn.dataset.a;if(a==='grab')grabRelease();else if(btn.dataset.h==='1')up(S.keys[a])}

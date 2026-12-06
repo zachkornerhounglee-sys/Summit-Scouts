@@ -20,6 +20,51 @@ const Skydive=(()=>{
   if(typeof WATER!=='undefined'&&typeof WATER==='number')return WATER;return 0};
  const lerpA=(a,b,t)=>{let d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*t};
 
+
+ // ---------------------------------------------------------------- swim route planning
+ // The old swim was a straight line at water height, which cut straight through beaches, rocks and cliffs. Now a small A* search over a coarse grid finds a
+ // route from the splash point to the landing zone that stays in water or on ground you could wade / walk over (no steep steps, head clearance), and the
+ // camera follows the seabed / ground height along it. If no route is found the straight line is used, but lifted clear of the ground.
+ const CELL=2.5;let STEPK=1.6;       // largest height change per cell the route may use (it is a cutscene camera path, not a walkable slope test)
+ function planSwim(fromX,fromZ,wy){for(const sk of [1.6,4,8]){STEPK=sk;const r=planSwim1(fromX,fromZ,wy);if(r)return r}return null}
+ function planSwim1(fromX,fromZ,wy){const C=Ctx,SP=C.SPAWN,EYEH=C.EYE||1.55,yHi=Math.max(SP.y,wy)+16,cache=new Map();
+  const info=(ix,iz)=>{const key=(ix+2048)*4096+(iz+2048);let c=cache.get(key);if(c)return c;
+   const x=fromX+ix*CELL,z=fromZ+iz*CELL;let f=C.floorAt(x,z,yHi,wy-30),ok=true;
+   if(f===null){if(C.sdf(x,yHi,z)<0)ok=false;f=-99}
+   const k=f<=-90?0:clamp((f-(wy-1.3))/1.1,0,1),eye=Math.max(wy+.55,(f<=-90?-1e9:f+EYEH*k));
+   if(ok&&C.sdf(x,eye-.3,z)<.45)ok=false;
+   c={x,z,f,k,eye,ok};cache.set(key,c);return c};
+  const gx=Math.round((SP.x-fromX)/CELL),gz=Math.round((SP.z-fromZ)/CELL),sx=0,sz=0;
+  const open=[[0,sx,sz]],g=new Map(),from=new Map(),closed=new Set();const K=(a,b)=>(a+2048)*4096+(b+2048);g.set(K(sx,sz),0);
+  const push=n=>{open.push(n);let i=open.length-1;while(i>0){const p=(i-1)>>1;if(open[p][0]<=open[i][0])break;[open[p],open[i]]=[open[i],open[p]];i=p}};
+  const pop=()=>{const t=open[0],l=open.pop();if(open.length){open[0]=l;let i=0;for(;;){let a=i*2+1,b=a+1,m=i;if(a<open.length&&open[a][0]<open[m][0])m=a;if(b<open.length&&open[b][0]<open[m][0])m=b;if(m===i)break;[open[m],open[i]]=[open[i],open[m]];i=m}}return t};
+  let found=null,iter=0;const N8=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+  while(open.length&&iter++<9000){const[,cx,cz]=pop(),ck=K(cx,cz);if(closed.has(ck))continue;closed.add(ck);
+   if(Math.abs(cx-gx)<=1&&Math.abs(cz-gz)<=1){found=[cx,cz];break}
+   const a=info(cx,cz);
+   for(const[dx,dz]of N8){const nx=cx+dx,nz=cz+dz,nk=K(nx,nz);if(closed.has(nk))continue;if(Math.abs(nx)>60||Math.abs(nz)>60)continue;const b=info(nx,nz);if(!b.ok)continue;
+    const fa=Math.max(a.f,wy-3),fb=Math.max(b.f,wy-3),step=Math.abs(fb-fa),dist=Math.hypot(dx,dz)*CELL;
+    if((a.k>0||b.k>0)&&step>CELL*STEPK)continue;
+    if(b.f>SP.y+6)continue;
+    const ng=g.get(ck)+dist*(b.k>.5?1.5:1)+step*1.2;if(g.has(nk)&&g.get(nk)<=ng)continue;g.set(nk,ng);from.set(nk,ck);
+    push([ng+Math.hypot(gx-nx,gz-nz)*CELL,nx,nz])}}
+  if(!found)return null;
+  // rebuild the cell chain, then resample it along a smoothed polyline at ~1 m spacing
+  const chain=[];let k=K(found[0],found[1]);const toIZ=key=>[Math.floor(key/4096)-2048,key%4096-2048];while(k!==undefined){chain.push(toIZ(k));k=from.get(k)}chain.reverse();
+  let pts=chain.map(([ix,iz])=>[fromX+ix*CELL,fromZ+iz*CELL]);pts.push([SP.x,SP.z]);
+  for(let it=0;it<3;it++){pts=pts.map((p,i)=>i===0||i===pts.length-1?p:[(pts[i-1][0]+p[0]*2+pts[i+1][0])/4,(pts[i-1][1]+p[1]*2+pts[i+1][1])/4])}
+  const xs=[],zs=[];let L=0;for(let i=0;i<pts.length-1;i++){const dx=pts[i+1][0]-pts[i][0],dz=pts[i+1][1]-pts[i][1],d=Math.hypot(dx,dz),n=Math.max(1,Math.round(d));for(let j=0;j<n;j++){xs.push(pts[i][0]+dx*j/n);zs.push(pts[i][1]+dz*j/n)}}xs.push(SP.x);zs.push(SP.z);
+  const n=xs.length;let ys=new Array(n),ks=new Array(n);
+  for(let i=0;i<n;i++){let f=C.floorAt(xs[i],zs[i],yHi,wy-30);if(f===null)f=-99;const kk=f<=-90?0:clamp((f-(wy-1.3))/1.1,0,1);ks[i]=kk;ys[i]=Math.max(wy+.55,f<=-90?-1e9:f+EYEH*kk)}
+  {const o=ys.slice();for(let i=0;i<n;i++){let m=o[i];for(let j=Math.max(0,i-1);j<=Math.min(n-1,i+9);j++)m=Math.max(m,o[j]);ys[i]=m}}   // rise early: the camera glides up and over a cliff instead of meeting it
+  for(let pass=0;pass<3;pass++){const o=ys.slice();for(let i=0;i<n;i++){let a=0,c=0;for(let j=Math.max(0,i-4);j<=Math.min(n-1,i+4);j++){a+=o[j];c++}ys[i]=Math.max(a/c,wy+.55)}}
+  for(let i=0;i<n;i++){let t=0;while(t++<10&&C.sdf(xs[i],ys[i]-.3,zs[i])<.35)ys[i]+=.2}
+  // lengths
+  const cum=[0];for(let i=1;i<n;i++)cum.push(cum[i-1]+Math.hypot(xs[i]-xs[i-1],zs[i]-zs[i-1]));
+  return{xs,zs,ys,ks,cum,L:cum[n-1],n}}
+ function pathAt(pa,s){s=clamp(s,0,pa.L);let lo=0,hi=pa.n-1;while(hi-lo>1){const m=(lo+hi)>>1;if(pa.cum[m]<=s)lo=m;else hi=m}const d=pa.cum[hi]-pa.cum[lo]||1,u=(s-pa.cum[lo])/d;
+  return{x:lerp(pa.xs[lo],pa.xs[hi],u),z:lerp(pa.zs[lo],pa.zs[hi],u),y:lerp(pa.ys[lo],pa.ys[hi],u),k:lerp(pa.ks[lo],pa.ks[hi],u)}}
+
  // a new level was built: the next Game.start() may play the dive
  Evt.on('levelReady',()=>{D.armed=true});
 
@@ -147,13 +192,14 @@ const Skydive=(()=>{
   ripple(P.p.x,wy,P.p.z,1.6,2.2,.85);ripple(P.p.x,wy,P.p.z,1.1,1.5,.6);droplets(P.p.x,wy+.2,P.p.z,34);
   const dx=SP.x-P.p.x,dz=SP.z-P.p.z;st.sw={from:new V3(P.p.x,0,P.p.z),to:new V3(SP.x,0,SP.z),dist:Math.hypot(dx,dz),t:0,dur:Math.max(6,Math.min(16,Math.hypot(dx,dz)/SWIM_SPEED)),stroke:0,lastR:0};
   st.shoreYaw=Math.atan2(-dx,-dz);
+  try{const pa=planSwim(P.p.x,P.p.z,wy);if(pa){st.sw.path=pa;st.sw.dur=Math.max(6,Math.min(24,pa.L/3.0));st.sw.dist=pa.L}}catch(e){console.warn('swim route',e)}
   if(rig)rig.visible=false;
   if(typeof thump==='function')thump(60,.3,.5);if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump(90,.35,.4);
   C.msg(st.hits?'Splashdown!  '+st.hits+' hit'+(st.hits>1?'s':'')+' on the way down':'Splashdown! Not a scratch',2.4)}
 
  // splash + swim phases (cutscene: movement is automatic)
  function water(dt,jEdge){const C=Ctx,P=C.P,SP=C.SPAWN,wy=st.wy,cam=C.camera,sw=st.sw;
-  if(st.phase==='splash'){st.pt+=dt;const y=wy+.55-2.3*Math.exp(-Math.pow((st.pt-.4)/.5,2));P.p.y=y;
+  if(st.phase==='splash'){st.pt+=dt;let y=wy+.55-2.3*Math.exp(-Math.pow((st.pt-.4)/.5,2));{const fl=C.floorAt(P.p.x,P.p.z,wy+2,wy-30);if(fl!==null)y=Math.max(y,fl+.5)}P.p.y=y;
    q('#dvw').style.opacity=Math.max(0,Math.min(.8,(wy+.15-y)*.7));
    P.yaw=lerpA(P.yaw,st.shoreYaw,Math.min(1,dt*2));P.pitch+=((st.pt<.8?-.55:.05)-P.pitch)*Math.min(1,dt*4);st.roll=Math.sin(st.pt*5)*.05;
    title('');q('#dvi').textContent='';q('#dvf').textContent='';
@@ -161,10 +207,17 @@ const Skydive=(()=>{
    return}
   // swim
   sw.t+=dt;sw.stroke+=dt*3.4;const u=Math.min(1,sw.t/sw.dur),e=(u*u*(3-2*u))*.3+u*.7;
-  P.p.x=sw.from.x+(sw.to.x-sw.from.x)*e;P.p.z=sw.from.z+(sw.to.z-sw.from.z)*e;
-  const bob=Math.sin(st.t*2.2)*.12+Math.sin(st.t*3.7)*.04,wade=u<.8?0:(u-.8)/.2,wadeE=wade*wade*(3-2*wade);
-  P.p.y=(wy+.55+bob)*(1-wadeE)+SP.y*wadeE;
-  P.yaw=lerpA(P.yaw,st.shoreYaw+Math.sin(sw.stroke*.5)*.07,Math.min(1,dt*4));P.pitch+=((-.04+Math.sin(sw.stroke)*.02)-P.pitch)*Math.min(1,dt*4);st.roll=Math.sin(sw.stroke*.5)*.05*(1-wadeE);
+  const bob=Math.sin(st.t*2.2)*.12+Math.sin(st.t*3.7)*.04;let wadeE=0;
+  if(sw.path){const pa=sw.path,pt=pathAt(pa,e*pa.L),ah=pathAt(pa,Math.min(pa.L,e*pa.L+5));
+   P.p.x=pt.x;P.p.z=pt.z;wadeE=pt.k*pt.k*(3-2*pt.k);P.p.y=pt.y+bob*(1-wadeE);
+   const dxs=ah.x-pt.x,dzs=ah.z-pt.z;if(dxs*dxs+dzs*dzs>.04)st.shoreYaw=Math.atan2(-dxs,-dzs);
+   // never let the eye end up inside rock
+   {let t=0;while(t++<8&&C.sdf(P.p.x,P.p.y-.3,P.p.z)<.3)P.p.y+=.15}}
+  else{      // fallback (no route found): straight line, but always above the ground and out of rock
+   P.p.x=sw.from.x+(sw.to.x-sw.from.x)*e;P.p.z=sw.from.z+(sw.to.z-sw.from.z)*e;
+   const fl=C.floorAt(P.p.x,P.p.z,Math.max(SP.y,wy)+16,wy-30),kk=fl===null?0:clamp((fl-(wy-1.3))/1.1,0,1);wadeE=kk*kk*(3-2*kk);
+   P.p.y=Math.max(wy+.55+bob*(1-wadeE),fl===null?-1e9:fl+(C.EYE||1.55)*kk);{let t=0;while(t++<12&&C.sdf(P.p.x,P.p.y-.3,P.p.z)<.3)P.p.y+=.2}}
+  P.yaw=lerpA(P.yaw,st.shoreYaw+Math.sin(sw.stroke*.5)*.07*(1-wadeE),Math.min(1,dt*4));P.pitch+=((-.04+Math.sin(sw.stroke)*.02)-P.pitch)*Math.min(1,dt*4);st.roll=Math.sin(sw.stroke*.5)*.05*(1-wadeE);
   // ripples at the hands, one per stroke
   if(sw.stroke-sw.lastR>Math.PI&&wadeE<.5){sw.lastR=sw.stroke;const side=(Math.round(sw.stroke/Math.PI)%2?1:-1),fx0=-Math.sin(P.yaw),fz0=-Math.cos(P.yaw);
    ripple(P.p.x+fx0*1.3-fz0*side*.5,wy,P.p.z+fz0*1.3+fx0*side*.5,.6,1.3,.55);if(Math.random()<.6)droplets(P.p.x+fx0*1.1,wy+.1,P.p.z+fz0*1.1,3)}

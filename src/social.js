@@ -35,7 +35,7 @@ const Social=(()=>{
   const slices=wheelEl.querySelectorAll('.sl2');sel=-1;if(Math.hypot(cur.x,cur.y)>40){const a=(Math.atan2(cur.y,cur.x)+1.5708+6.2832)%6.2832;sel=Math.round(a/6.2832*EM.length)%EM.length}slices.forEach((s,i)=>s.classList.toggle('on',i===sel));return true}
  // ---------- pings ----------
  function addPing(pos,id,name,col){const mine=X.pings.filter(p=>p.id===id);if(mine.length>=3){const o=mine[0];o.el.remove();X.pings.splice(X.pings.indexOf(o),1)}
-  const el=document.createElement('div');el.className='ping';el.innerHTML='<b style="color:'+col+'">\u25C6</b><span></span>';pingBox.appendChild(el);X.pings.push({pos,id,name,col,el,t:0});if(typeof Sfx!=='undefined')Sfx.ping(pos)}
+  const el=document.createElement('div');el.className='ping';const ps=typeof Access!=='undefined'?Access.pingStyle(id,col):{g:'\u25C6',c:col};el.innerHTML='<b style="color:'+ps.c+'">'+ps.g+'</b><span></span>';pingBox.appendChild(el);X.pings.push({pos,id,name,col,el,t:0});if(typeof Sfx!=='undefined')Sfx.ping(pos)}
  X.ping=()=>{const c=Ctx.camera,d=V(0,0,-1).transformDirection(c.matrixWorld),h=Ctx.march(c.position,d,500);if(!h){Ctx.msg('Nothing to ping there',1);return}
   const p=h.pt.clone().addScaledVector(h.n,.4);addPing(p,Net.myId,S.name,S.col);Net.open&&Net.send({t:'x',k:'ping',p:p.toArray().map(v=>+v.toFixed(1)),n:S.name,c:S.col});Evt.emit('ping',{pos:p})};
  const _p=V();
@@ -104,6 +104,7 @@ const Social=(()=>{
   }
   a.needsUpdate=true
  }
+ X.helpNearby=()=>{for(const [,p] of Ctx.peers){if(!p.dn&&(p.r||(p.h&&(p.h[0]||p.h[1])))&&p.g.position.distanceTo(Ctx.P.p)<3.6){X.help();return true}}return false};
  X.gripMul=()=>X.helpT>0?.5:1;
  // ---------- help & high five ----------
  X.help=()=>{const P=Ctx.P;let best=null,bd=3.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);const needs=!p.dn&&(p.r||(p.h&&(p.h[0]||p.h[1])));if(d<bd&&needs){bd=d;best=id}}
@@ -153,10 +154,11 @@ const Social=(()=>{
   if(!Net.open&&X.voiceOn)X.voiceStop();if(!Net.open&&X.rope)X.rope=null};
  // ---------- input ----------
  function key(e,down){const P=Ctx.P;if(!P||!P.on||e.repeat&&down)return;const K=S.keys,c=e.code;
-  if(c===K.emote){if(down){X.wheelOn=true;cur.set(0,0,0);sel=-1;wheelEl.classList.remove('hide');wheelEl.querySelectorAll('.sl2').forEach(s=>s.classList.remove('on'));const d=wheelEl.querySelector('.dot');d.style.left=d.style.top='150px'}
-   else if(X.wheelOn){X.wheelOn=false;wheelEl.classList.add('hide');if(sel>=0)X.setEmote(EM[sel][0]);else if(X.emote)X.setEmote(null)}}
+  if(c===K.emote){if(down){X._gT=performance.now();X.wheelOn=true;cur.set(0,0,0);sel=-1;wheelEl.classList.remove('hide');wheelEl.querySelectorAll('.sl2').forEach(s=>s.classList.remove('on'));const d=wheelEl.querySelector('.dot');d.style.left=d.style.top='150px'}
+   else if(X.wheelOn){X.wheelOn=false;wheelEl.classList.add('hide');if(sel>=0)X.setEmote(EM[sel][0]);else if(performance.now()-X._gT<300)X.ping();else if(X.emote)X.setEmote(null)}}
+  if(c===K.rope&&!down&&typeof Team!=='undefined')Team.ropeRelease();
   if(!down)return;
-  if(c===K.ping)X.ping();else if(c===K.rope)X.toggleRope();else if(c===K.help)X.help();
+  if(c===K.ping)X.ping();else if(c===K.rope){if(typeof Team!=='undefined')Team.ropePress();else X.toggleRope()}else if(c===K.help)X.help();
   if(c===K.voice&&S.voiceMode==='ptt'&&V2.stream){X.talking=true;V2.stream.getAudioTracks().forEach(t=>t.enabled=true);Net.open&&Net.send({t:'x',k:'talk',on:1})}}
  addEventListener('keydown',e=>key(e,true));
  addEventListener('keyup',e=>{key(e,false);if(e.code===S.keys.voice&&S.voiceMode==='ptt'&&V2.stream){X.talking=false;V2.stream.getAudioTracks().forEach(t=>t.enabled=false);Net.open&&Net.send({t:'x',k:'talk',on:0})}});

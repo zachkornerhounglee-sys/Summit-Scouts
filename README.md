@@ -47,6 +47,9 @@ The host's browser is the game server: friends connect to the host, and the host
 
 A short code can't find another computer by itself, so a free public PeerJS matchmaking service (loaded from jsDelivr / peerjs.com) is used only to look up the code and introduce the browsers. After that all game data goes directly between players over WebRTC; there is no game server to run. It needs internet for everyone, and strict school or corporate networks that block peer-to-peer traffic may fail to connect. If the lookup service is down, multiplayer says so (offline play is unaffected). Tied-in teammate ropes now use a damped spring response: they remain slack within their length, tighten progressively when stretched, and visually straighten under load. The host leaving ends the game for guests. Codes are only 4 digits, so anyone who guesses one while your room is open could join; close the room (Leave current game) once your friends are in.
 
+## Rebind keys (Settings > Controls > Rebind keys)
+Every control can be rebound: any keyboard key, **any mouse button** (left, right, middle, back/forward side buttons) or the **mouse wheel** (up / down). Click a control, then press the new input. **Esc** cancels, **Backspace** unbinds. If the input is already used by another control, the two are swapped. A changed control shows a reset arrow, and "Reset all to default" restores everything. Esc (pause menu), F5, F11, F12 and the Windows/Command key are reserved. Expedition stats (hold, default Tab) is now rebindable too. Settings are saved in the browser.
+
 ## Controls
 - Mouse: look. **Hold a grab button = grab with BOTH hands** (default: left or right mouse button; both grab buttons are rebindable under Settings > Rebind keys, to any key or any mouse button incl. middle and side buttons) (aim at rock within arm's reach; the crosshair turns green when something is grabbable). Release the button to let go.
 - **W / A / S / D while hanging**: climb up / sideways / down. Your hands slide along the wall with you, so you climb continuously with no re-grabbing. Near a flat ledge, keep holding W and you pull yourself over it.
@@ -142,6 +145,12 @@ These live in their own files and only use the terrain's public API (`sdf`, `gra
 | `social.js` | emote wheel (**G**), pings (**X**), rope (**F**), help / revive (**T**), high-five, proximity voice (**V**), name tags |
 | `gear.js` | pitons (shared with teammates, catch falls), ice axe vs icy rock, crumbling holds, per-hand forearm pump, explicit campfire cooking and timed rests, gifts (**Y**), knocked-out and revive in multiplayer, twin-plate co-op puzzle |
 | `intro.js` | the lore intro: a ~30 s skippable cinematic over the live world (storm over the sea, the wreck, six mountains in the fog, the summit fire, title card), with captions, thunder and a low drone |
+| `hazards.js` | gusts (announced early, rip hands off holds), icy rock slipperiness, whiteout fog |
+| `team.js` | rope swing from pitons, belaying a teammate |
+| `access.js` | colorblind-safe pings, text size, grab toggle, reduce motion, crosshair, pause on blur |
+| `photomode.js` | free camera, filters, frames, PNG save (K) |
+| `tutorial.js` | guided tutorial checklist on Mountain 1 |
+| `daily.js` | daily leaderboard (local, optional global via `server/leaderboard-worker.js`) |
 | `expedition.js` | per-mountain run tracking, minimap and map (**M**), hidden cairns, badges and cosmetic unlocks, optional challenges, personal rankings, group photo (**P**), optional summit celebration |
 
 **Intro.** A new run (Play, or the host starting a room on mountain 1) opens with a short lore cinematic: *the storm took the plane; four scouts, one island; six mountains rise through the fog, each crowned with a fire; reach the fire and the fog will carry you on.* Press Space, Enter, Escape or click to skip. Turn it off, or replay it, under Settings > Game. The text lives in `LINES` at the top of `src/intro.js` and the camera shots in `frame()`, so changing the story is a one-line edit.

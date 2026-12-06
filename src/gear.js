@@ -129,7 +129,7 @@ const Gear=(()=>{
   if(P.down){P.down.t+=dt;P.down.gu=(keys['Enter']||keys['NumpadEnter'])?(P.down.gu||0)+dt:0;if(P.down.gu>=2)P.down.giveUp=true;
    const mm=Math.floor(P.down.t/60),ss=String(Math.floor(P.down.t%60)).padStart(2,'0'),hk=typeof keyName==='function'?keyName(Ctx.K.help):'F';
    hud.d.classList.remove('hide');hud.d.innerHTML='KNOCKED OUT<small>A teammate can revive you: they hold '+hk+' next to you  ('+mm+':'+ss+')</small><small>Space: watch a teammate \u00B7 Hold Enter: give up'+(P.down.gu>0?'  ('+Math.max(0,Math.ceil(2-P.down.gu))+')':'')+'</small>'}else hud.d.classList.add('hide');
-  if(D.rv){const p=Ctx.peers.get(D.rv.id),held=keys[Ctx.K.help];if(!p||!p.dn||!held||p.g.position.distanceTo(P.p)>4){D.rv=null;hud.r.classList.add('hide')}else{D.rv.t+=dt;hud.r.classList.remove('hide');hud.r.firstChild.style.width=Math.min(100,D.rv.t/2.5*100)+'%';
+  if(D.rv){const p=Ctx.peers.get(D.rv.id),held=keys[Ctx.K.help]||keys[Ctx.K.pickup];if(!p||!p.dn||!held||p.g.position.distanceTo(P.p)>4){D.rv=null;hud.r.classList.add('hide')}else{D.rv.t+=dt;hud.r.classList.remove('hide');hud.r.firstChild.style.width=Math.min(100,D.rv.t/2.5*100)+'%';
     if(D.rv.t>=2.5){Net.send({t:'x',k:'revive',to:D.rv.id,n:S.name});Ctx.msg('You revived '+p.n+'!',2.5);Evt.emit('help',{id:D.rv.id});D.rv=null;hud.r.classList.add('hide')}}}else hud.r.classList.add('hide');
   // HUD: pump bars while climbing; lamp battery
   const showP=P.on&&(hang||D.pump[0]>.05||D.pump[1]>.05);hud.p.classList.toggle('hide',!showP);if(showP){const b=hud.p.querySelectorAll('b');b[0].style.height=Math.min(100,D.pump[0]*100)+'%';b[1].style.height=Math.min(100,D.pump[1]*100)+'%'}
@@ -147,5 +147,5 @@ const Gear=(()=>{
  // ---------- input ----------
  addEventListener('keydown',e=>{const P=Ctx.P;if(!P||!P.on||e.repeat)return;const K=S.keys;
   if(e.code===K.lamp&&typeof DayNight!=='undefined')DayNight.toggle();else if(e.code===K.give)D.give();else if(P.down&&e.code===K.jump)P.down.spec++;
-  else if(e.code===K.help)D.tryRevive()});
+  else if(e.code===K.help||(e.code===K.pickup&&!e.repeat))D.tryRevive()});
  return D})();

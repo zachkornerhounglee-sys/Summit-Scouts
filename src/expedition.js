@@ -129,7 +129,7 @@ X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not rec
   const done=ch.filter(c=>c.chk(r)).map(c=>c.n),wkOK=weeklyOn&&wk.chk(r);if(wkOK)award('weekly_'+Cal.week());
   const key=(Mode.daily?'daily'+Cal.day():'classic')+':'+d.id+':L'+Zone.level,arr=(X.best[key]||[]).concat(r.t).sort((a,b)=>a-b).slice(0,5),rank=arr.indexOf(r.t)+1;X.best[key]=arr;
   const hue=hash32(Cal.day()+'|'+r.t)%360,info={key:key+r.t,hue,time:fmt(r.t),stars:d.stars+done.length,label:Mode.daily?Cal.dayLabel().slice(5):d.n};
-  X.journal.unshift({t:r.t,date:Date.now(),diff:d.n,mode:Mode.kind,key:info.key,hue,stars:info.stars,label:info.label,done,falls:r.falls,slips:r.slips});X.journal=X.journal.slice(0,30);saveAll();
+  X.journal.unshift({t:r.t,date:Date.now(),diff:d.n,mode:Mode.kind,key:info.key,hue,stars:info.stars,label:info.label,done,falls:r.falls,slips:r.slips});X.journal=X.journal.slice(0,30);saveAll();Evt.emit('runDone',{daily:Mode.daily,level:Zone.level,diff:d.id,t:r.t,falls:r.falls,slips:r.slips,unrecorded:!!(typeof Game!=='undefined'&&Game.antiCheatInvalid)});
   r.summary={info,done,wkOK,wk,rank,best:arr[0],key};
   Net.open&&Net.send({t:'x',k:'summit',n:S.name,t:r.t,p:null,c:S.col});if(typeof Sfx!=='undefined')Sfx.summitLevel(0);
   if(!S.summitEvent)return;   // the base game ends a mountain at its fire with no screen or text; the celebration is opt-in (Settings > Game)
@@ -157,7 +157,7 @@ X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not rec
   const ph=X.photoState;if(ph){return photoCam(cam,dt,ph)}return false};
  // ---------- group photo ----------
  let avatar=null,blob=null;
- X.photo=()=>{const P=Ctx.P;if(X.photoState||X.cine)return;const dx=P.p.x-Ctx.PX,dz=P.p.z-Ctx.PZ;if(Math.hypot(dx,dz)>45||P.p.y<Ctx.PEAK-30){Ctx.msg('Group photos are taken near the summit',2.2);return}
+ X.photo=()=>{const P=Ctx.P;if(X.photoState||X.cine)return;const dx=P.p.x-Ctx.PX,dz=P.p.z-Ctx.PZ;if(Math.hypot(dx,dz)>45||P.p.y<Ctx.PEAK-30){if(typeof PhotoMode!=='undefined')PhotoMode.enter();else Ctx.msg('Group photos are taken near the summit',2.2);return}
   X.photoState={t:0,shot:false,cen:V(),cam:null,pos:P.p.clone()};Net.open&&Net.send({t:'x',k:'photo'});Evt.emit('photoStart')};
  Evt.on('photo',()=>{if(!X.photoState&&Ctx.P.on&&Math.hypot(Ctx.P.p.x-Ctx.PX,Ctx.P.p.z-Ctx.PZ)<45)X.photo()});
  function photoCam(cam,dt,ph){const P=Ctx.P;ph.t+=dt;P.p.copy(ph.pos);P.v.set(0,0,0);
@@ -208,8 +208,8 @@ X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not rec
  // ---------- input ----------
  addEventListener('keydown',e=>{const P=Ctx&&Ctx.P;if(!P||!P.on||e.repeat)return;const K=S.keys;
   if(e.code===K.map){X.openMap();e.preventDefault()}else if(e.code===K.photo)X.photo();else if(e.code===K.pickup&&R()&&R().done&&!X.cine&&Math.hypot(P.p.x-Ctx.PX,P.p.z-Ctx.PZ)<30&&!X._flagged){X._flagged=1;X.plantFlag()}
-  if(e.code==='Tab'){e.preventDefault();X.stats_(true)}});
- addEventListener('keyup',e=>{if(e.code==='Tab')X.stats_(false)});
+  if(e.code===K.stats){e.preventDefault();X.stats_(true)}});
+ addEventListener('keyup',e=>{if(e.code===S.keys.stats)X.stats_(false)});
  X.stats_=on=>{if(!el.ov)return;if(!on){if(el.ov.dataset.k==='stats'){el.ov.className='ov hide';el.ov.dataset.k=''}return}if(el.ov.dataset.k&&el.ov.dataset.k!=='stats')return;const r=R();if(!r)return;const s=X.stats;
   el.ov.className='ov clear';el.ov.dataset.k='stats';el.ov.innerHTML='<div class="panel" style="background:#f4ecd6ee"><h2>Expedition</h2><table><tr><td>Time</td><td>'+fmt(r.t)+'</td></tr><tr><td>Highest point</td><td>'+Math.round(r.maxAlt)+' m</td></tr><tr><td>Climbed (hands)</td><td>'+Math.round(r.ascent)+' m</td></tr><tr><td>Falls / slips</td><td>'+r.falls+' / '+r.slips+'</td></tr><tr><td>Camps / cairns / falls</td><td>'+r.visited.size+' / '+X.cairns.filter(c=>c.found).length+' / '+r.falls_seen.size+'</td></tr><tr><td>Lifetime summits</td><td>'+s.summits+'</td></tr><tr><td>Badges</td><td>'+Object.keys(X.badges).filter(k=>BADGES.some(b=>b[0]===k)).length+' / '+BADGES.length+'</td></tr></table></div>'};
  X.buildWorld=()=>{X.cairns.length=0;flags.length=0;if(X.started){X.run=fresh();X.run.start=Date.now()}X._flagged=0;Sys.run('exp-map',buildMap);Sys.run('exp-cairns',buildCairns)};

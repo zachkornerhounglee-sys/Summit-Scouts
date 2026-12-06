@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: wss: stun: turn:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="theme-color" content="#1a1030"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Summit Scouts</title>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"><noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"></noscript>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><link rel="preload" as="script" href="dist/game.js"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"><noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--ink:#2b1a0e;--cream:#f4ecd6;--wood:#cf9a55;--wood2:#b17a3c;--edge:#6b4423;--note:#f7d95e}
 *{box-sizing:border-box}
@@ -127,6 +127,7 @@ label{display:block;font-size:13px}
 @keyframes slidein{from{opacity:0;transform:translateX(-120px)}}
 .card{animation:cardin .35s cubic-bezier(.2,1.2,.4,1) both}@keyframes cardin{from{opacity:0;transform:translateY(24px) scale(.96)}}
 
+.card button.kb.chg{filter:brightness(1.12)}.card button.kb.kbr{min-width:0;padding:7px 10px}.kr .kbw{display:flex;gap:6px;align-items:center;flex:none}
 .card.wide{width:min(94vw,640px)}
 #menu{display:flex}.tabs{display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap}.tabs button{width:auto;margin:0;padding:7px 14px;font-size:13px;clip-path:none}.tabs button.on{filter:brightness(1.18)}
 .touchrow,.touchonly{display:none!important}body.touch .touchrow{display:flex!important}body.touch p.touchonly{display:block!important}.tabp{display:none}.tabp.on{display:block}.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0}.row label{flex:1;margin:0}.row input[type=range],.row select{width:48%;margin:4px 0}.row input[type=checkbox]{width:22px;height:22px;margin:4px 0}
@@ -194,7 +195,6 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
 .lvc.on{box-shadow:0 1px 0 #b8741a,0 3px 0 #8a5a1a,0 6px 0 #0004}.xc.sel{box-shadow:0 0 0 3px #f7d95e,0 5px 0 #b8741a}
 #note{transform:rotate(1.2deg);box-shadow:0 2px 0 #c9a82a,0 4px 0 #8a6a14,0 16px 22px #0007;pointer-events:none}
 
-/* ---------- Controls (rebind) page: a fixed-height panel. Title + footer stay put, the list takes ALL the spare height and scrolls ---------- */
 #menu.keys,#menu.pause-mode.keys{align-items:center;justify-content:center;overflow:auto;padding:max(10px,env(safe-area-inset-top)) max(2vw,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(2vw,env(safe-area-inset-left))}
 #menu.keys .wrap,#menu.keys .wrap.wide,#menu.pause-mode.keys .wrap.wide{width:min(100%,860px);max-width:100%;margin:0;padding:0;flex:0 1 auto}
 #pkeys{display:flex;flex-direction:column;box-sizing:border-box;width:100%;padding:16px 20px;overflow:hidden;max-height:780px;
@@ -208,6 +208,16 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
 #menu.widepage #note{display:none}
 @media(max-height:560px){#pkeys{padding:10px 14px}#pkeys p{display:none}#pkeys h1{font-size:20px}#pkeys #kbl{margin:4px 0 8px}#pkeys .kfoot button{padding:8px 12px;font-size:15px}.kr{min-height:40px}}
 @media(max-width:560px){#pkeys{padding:14px 12px}#pkeys h1{font-size:24px}#pkeys .kfoot{gap:8px}#pkeys .kfoot button{padding:10px 8px;font-size:15px}.kr{gap:8px}.kr span{font-size:14px}}
+/* Rebind page: lay out naturally and scroll the whole page; the status line + buttons stay stuck to the bottom so nothing is squeezed on short / zoomed windows */
+#menu.keys,#menu.pause-mode.keys{align-items:flex-start}
+#menu.keys .wrap,#menu.keys .wrap.wide,#menu.pause-mode.keys .wrap.wide{margin:auto;width:min(100%,860px)}
+#pkeys{height:auto;max-height:none;overflow:visible;display:block}
+#pkeys p{display:block}
+#pkeys #kbl{display:grid;max-height:none;overflow:visible;margin:10px 0 0;padding:0}
+#pkeys .kbar{position:sticky;bottom:0;z-index:3;margin:10px 0 0;padding:8px 0 12px;background:var(--cream);border-top:3px solid var(--edge)}
+#pkeys #kbn{min-height:1.4em;margin:0 0 8px;font-weight:800;font-size:14px;color:#7a3b00}
+#pkeys .kfoot{display:flex;gap:12px}#pkeys .kfoot button{flex:1 1 0;width:auto;margin:0;min-width:0}
+#menu.keys,#menu.pause-mode.keys{padding-bottom:0}#pkeys{margin-bottom:10px}
 </style>
 <script src="src/ban.js"></script>
 <script src="src/boot.js"></script>
@@ -244,12 +254,16 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
  <div id="plog" class="card hide" style="max-height:88vh;overflow-y:auto"><h1>Update log</h1><div id="logbody"></div><button class="alt back">Back</button></div>
  <div id="pjournal" class="card wide hide"><h1>Expedition journal</h1><div id="jbody"></div><button class="alt back">Back</button></div>
  <div id="ppause" class="card hide"><h1>Paused</h1><p>Your expedition is paused.</p><button id="pauseResume">Resume</button><button id="pauseSettings" class="alt">Settings</button><button id="pauseMain" class="alt">Main Menu</button><p style="font-size:12px;opacity:.75;margin-top:16px">Press ESC to resume</p></div>
- <div id="pkeys" class="card hide"><h1>Controls</h1><p>Click a control, then press the new key, or click a mouse button (left, middle, right or side) on an empty part of this page. Anything already in use is swapped. Esc cancels.</p><div id="kbl"></div><div class="kfoot"><button id="kreset" class="alt">Reset to defaults</button><button id="kback" class="alt">Back</button></div></div>
 
  <div id="plevels" class="card hide"><h1>Choose your expedition</h1><div class="lvgrid"><div id="lvlist"></div><div id="lvdet"><canvas id="lvpv" width="640" height="360"></canvas><h2 id="lvname"></h2><p id="lvsub"></p><p id="lvdesc"></p><div id="lvstat" class="stats"></div><p id="lvwarn"></p><button id="lvgo">Start expedition</button><button id="lvback" class="alt">Back</button></div></div></div>
  <div id="presult" class="card hide"><h1 id="rtitle">Summit reached!</h1><p id="rlevel"></p><div id="rstat" class="stats"></div><p id="rmsg" style="font-size:16px"></p><button id="rnext">Next expedition</button><button id="rreplay" class="alt">Replay this expedition (new route variant)</button><button id="rkeep" class="alt">Keep exploring</button><button id="rmenu" class="alt">Main menu</button></div>
- <div id="pset" class="card wide hide"><h1>Settings</h1>
-  <div class="tabs"><button class="alt tab on" data-t="g">Game</button><button class="alt tab" data-t="v">Graphics</button><button class="alt tab" data-t="a">Audio</button><button class="alt tab" data-t="c">Controls</button></div>
+<div id="pkeys" class="card hide"><h1>Rebind keys</h1>
+  <p>Click a control, then press a key, click <b>any mouse button</b> (left, right, middle, side) or scroll the <b>mouse wheel</b>. <b>Esc</b> cancels, <b>Backspace</b> unbinds. A key already in use is swapped. <b>Esc</b> also always opens the pause menu.</p>
+  <div id="kbl"></div>
+  <div class="kbar"><p id="kbn" class="lockn"></p><div class="kfoot"><button id="kbreset" class="alt" type="button">Reset all to default</button><button id="kbback" type="button">Done</button></div></div></div>
+
+  <div id="pset" class="card wide hide"><h1>Settings</h1>
+  <div class="tabs"><button class="alt tab on" data-t="g">Game</button><button class="alt tab" data-t="v">Graphics</button><button class="alt tab" data-t="a">Audio</button><button class="alt tab" data-t="c">Controls</button><button class="alt tab" data-t="x">Access</button></div>
   <div class="tabp on" id="tg"><div class="row"><label>Mouse sensitivity</label><input data-s="sens" type="range" min="0.2" max="3" step="0.1"></div><div class="row"><label>Field of view</label><input data-s="fov" type="range" min="60" max="105" step="1"></div>
    <div class="row"><label>Touch controls</label><select data-s="touchUI"><option value="auto">Auto</option><option value="on">Always on</option><option value="off">Off</option></select></div>
    <div class="row touchrow"><label>Grab button</label><select data-s="tgrab"><option value="toggle">Tap to hold / tap to let go</option><option value="hold">Hold the button</option></select></div>
@@ -268,9 +282,21 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
    <p class="lockn">Quality low = direct render (no bloom / blur / god rays). Use particles, fog and view distance to claw back frames.</p></div>
   <div class="tabp" id="ta"><div class="row"><label>Master volume</label><input data-s="vol" type="range" min="0" max="1" step="0.05"></div><div class="row"><label>Music</label><input data-s="mus" type="range" min="0" max="1" step="0.05"></div>
    <div class="row"><label>Effects</label><input data-s="sfx" type="range" min="0" max="1" step="0.05"></div><div class="row"><label>Ambience (wind, wildlife, water)</label><input data-s="amb" type="range" min="0" max="1" step="0.05"></div><div class="row"><label>Voice chat</label><input data-s="voiceVol" type="range" min="0" max="1.5" step="0.05"></div></div>
-  <div class="tabp" id="tc"><button id="kbo" class="alt">Rebind keys</button>
-   <p class="touchonly" style="font-size:13px"><b>Touch:</b> left stick moves / climbs (push it all the way to run). Drag anywhere on the right to look. <b>GRAB</b> holds on (tap again to let go), <b>JUMP</b> jumps or lunges, tap the slots at the top to use items, and the <b>&hellip;</b> button has ping, rope, emotes, map and more.</p><p style="font-size:13px"><b>Hold a grab button</b> (default: either mouse button) to grab with both hands, then <b>W/A/S/D</b> to climb. <b>Space</b> while hanging: lunge. <b>Shift</b>: run. <b>E</b> pick up, <b>1-7</b> slots, <b>Q</b>/<b>R</b>+number drop/swap, <b>C</b> go limp. <b>G</b> (hold) emote wheel, <b>X</b> ping, <b>F</b> rope up, <b>T</b> give a hand, <b>M</b> map, <b>P</b> group photo, <b>V</b> voice, <b>Tab</b> stats. <b>Esc</b>: menu. Everything is rebindable.</p></div>
-  <button id="setback" class="alt">Back</button></div>
+  <div class="tabp" id="tc">   <p class="touchonly" style="font-size:13px"><b>Touch:</b> left stick moves / climbs (push it all the way to run). Drag anywhere on the right to look. <b>GRAB</b> holds on (tap again to let go), <b>JUMP</b> jumps or lunges, tap the slots at the top to use items, and the <b>&hellip;</b> button has ping, rope, emotes, map and more.</p><p style="font-size:13px"><b>Hold a grab button</b> to grab with both hands (aim at rock within reach), then use the move keys to climb. The jump key while hanging lunges toward where you look. Every control can be rebound to any key, <b>any mouse button</b> (left, right, middle, side buttons) or the <b>mouse wheel</b>.</p>
+   <div class="row"><label>Keyboard &amp; mouse bindings</label><button id="rebindb" class="alt" type="button" style="width:auto;margin:0">Rebind keys&hellip;</button></div></div>
+    <div class="tabp" id="tx">
+   <div class="row"><label>Colorblind-safe pings (shapes + safe colours)</label><input data-s="cb" type="checkbox"></div>
+   <div class="row"><label>Text size (messages, hints, labels)</label><input data-s="txt" type="range" min="0.9" max="1.8" step="0.1"></div>
+   <div class="row"><label>Grab: tap to hold, tap again to let go</label><input data-s="grabToggle" type="checkbox"></div>
+   <div class="row"><label>Reduce motion (no shake, bob, speed FOV, blur)</label><input data-s="reduceMotion" type="checkbox"></div>
+   <div class="row"><label>Crosshair size</label><input data-s="xh" type="range" min="0.6" max="3" step="0.2"></div>
+   <div class="row"><label>High-contrast crosshair</label><input data-s="xhHi" type="checkbox"></div>
+   <div class="row"><label>Show health, stamina and height as numbers</label><input data-s="nums" type="checkbox"></div>
+   <div class="row"><label>Pause when the window loses focus (offline)</label><input data-s="blurPause" type="checkbox"></div>
+   <div class="row"><label>Weather hazards (gusts, ice, whiteout)</label><input data-s="hazards" type="checkbox"></div>
+   <div class="row"><label>Tutorial climb (Mountain 1)</label><button id="tutb" class="alt" style="width:auto;margin:0">Start tutorial</button></div>
+   <p class="lockn">Hazards: gusts are announced a moment early and are weaker if you brace (hold back while hanging) or clip to a piton. Photo mode: P (free camera away from the summit). Rope key F: tap = tie in, hold = belay, in the air = swing. G: tap = ping, hold = emote wheel. E also revives and helps teammates. All rebindable under Controls.</p></div>
+<button id="setback" class="alt">Back</button></div>
 </div>
 <div id="note"><b>Tip</b>Weather rolls in, so watch the forecast. Hold G for emotes, X to ping a route, F to rope up. Pick an expedition, then climb: hold a grab button (default: a mouse button) to grab with both hands. Each mountain has an easy trail, harder routes and hidden caves. Camps have fires to rest by. Press E to pick things up, then use them from your slots (1-7). Health never regrows on its own: bandages and medkits only. Heavy loads drain stamina.</div></div>
 

@@ -1,19 +1,20 @@
 // Menu + settings + multiplayer pairing UI. Loaded BEFORE main.js so menus work even if the 3D world fails.
 const $=id=>document.getElementById(id);
-const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:0,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a',skinCol:'#ffa21c',hairCol:null,shirtCol:'#e9e0b4',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:0,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:0};
+const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:0,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a',skinCol:'#ffa21c',hairCol:null,shirtCol:'#e9e0b4',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:0,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:0,cb:false,txt:1,grabToggle:false,reduceMotion:false,xh:1,xhHi:false,blurPause:true,hazards:true,nums:false};
 // ---- rebindable keys (stored as KeyboardEvent.code). main.js reads S.keys live, so rebinding takes effect immediately.
 const ACTIONS=[['grab','Grab, both hands (hold)','Mouse0'],['grab2','Grab, alt (hold)','Mouse2'],['fwd','Forward / climb up','KeyW'],['back','Back / climb down','KeyS'],['left','Left','KeyA'],['right','Right','KeyD'],['run','Run','ShiftLeft'],['jump','Jump / lunge / get up','Space'],
- ['pickup','Pick up item','KeyE'],['limp','Go limp (ragdoll)','KeyC'],['zoom','Binocular zoom (hold)','KeyZ'],['drop','Drop: hold + slot key','KeyQ'],['swap','Swap hands/pack: hold + slot key','KeyR'],
+ ['pickup','Interact: pick up, open, revive, help','KeyE'],['limp','Go limp (ragdoll)','KeyC'],['zoom','Binocular zoom (hold)','KeyZ'],['drop','Drop: hold + slot key','KeyQ'],['swap','Swap hands/pack: hold + slot key','KeyR'],
  ...[1,2,3,4,5,6,7].map(n=>['s'+n,n<4?'Hand slot '+n:'Backpack slot '+(n-3),'Digit'+n]),
- ['emote','Emote wheel (hold)','KeyG'],['ping','Ping / mark a route','KeyX'],['rope','Tie in / untie rope','KeyF'],['help','Give a teammate a hand','KeyT'],['map','Expedition map','KeyM'],['photo','Group photo (near summit)','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY'],['claw','Fire rescue claw (needs the item)','KeyH']];
+ ['emote','Ping (tap) / Emote wheel (hold)','KeyG'],['ping','Ping (extra key, optional)',null],['rope','Rope: tie in (tap), belay (hold), swing (in air)','KeyF'],['help','Help teammate (extra key, optional; E does this)',null],['map','Expedition map','KeyM'],['photo','Photo: group photo at summit, free camera elsewhere','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY'],['claw','Fire rescue claw (needs the item)','KeyH'],['stats','Expedition stats (hold)','Tab'],['swing','Rope swing (extra key, optional)',null],['belay','Belay (extra key, optional)',null],['pmode','Photo mode (extra key, optional; P does this)',null]];
 const DEFAULT_KEYS=Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]]));
-const keyName=c=>/^Mouse\d/.test(c)?({Mouse0:'Left Click',Mouse1:'Middle Click',Mouse2:'Right Click',Mouse3:'Back Button',Mouse4:'Forward Button'}[c]||'Mouse '+(+c.slice(5)+1)):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',Tab:'Tab',Backquote:'`',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Enter',CapsLock:'Caps'}[c])||(/^Key/.test(c)?c.slice(3):/^Digit/.test(c)?c.slice(5):/^Numpad/.test(c)?'Num '+c.slice(6):c);
+const keyName=c=>c==null||c===''?'Unbound':/^Wheel/.test(c)?(c==='WheelUp'?'Wheel Up':'Wheel Down'):/^Mouse\d/.test(c)?({Mouse0:'Left Click',Mouse1:'Middle Click',Mouse2:'Right Click',Mouse3:'Back Button',Mouse4:'Forward Button'}[c]||'Mouse '+(+c.slice(5)+1)):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',Tab:'Tab',Backquote:'`',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Enter',CapsLock:'Caps',Backspace:'Backspace',Minus:'-',Equal:'=',Comma:',',Period:'.',Slash:'/',Backslash:'\\',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Insert:'Insert',Home:'Home',End:'End',PageUp:'Page Up',PageDown:'Page Down'}[c])||(/^Key/.test(c)?c.slice(3):/^Digit/.test(c)?c.slice(5):/^Numpad/.test(c)?'Num '+c.slice(6):c);
 // ---- touch devices: detected once; S.touchUI (auto | on | off) can override it. First launch on a phone starts on light graphics.
 const IS_TOUCH=(()=>{try{return matchMedia('(pointer:coarse)').matches||('ontouchstart' in window&&!matchMedia('(pointer:fine)').matches)}catch{return false}})();
 const TouchUI={on:()=>S.touchUI==='on'||(S.touchUI!=='off'&&IS_TOUCH)};
 {let first=true;try{first=!localStorage.ss}catch{}if(first&&IS_TOUCH)Object.assign(S,{gfx:'low',fx:1,vfog:0,mblur:0,bloom:false,godrays:false,view:.7,shake:.6,bob:.6,fovfx:false})}
 try{Object.assign(S,JSON.parse(localStorage.ss||'{}'))}catch{}
-S.keys=Object.assign({},DEFAULT_KEYS,S.keys||{});document.body.classList.toggle('touch',TouchUI.on());
+S.keys=Object.assign({},DEFAULT_KEYS,S.keys||{});
+if(S.ctlv!==2){const OLD={ping:'KeyX',help:'KeyT',swing:'KeyB',belay:'KeyN',pmode:'KeyK'};for(const id in OLD)if(S.keys[id]===OLD[id])S.keys[id]=null;S.ctlv=2}document.body.classList.toggle('touch',TouchUI.on());
 S.prog=Object.assign({unlocked:1,best:{},badges:{},done:{},runs:0},S.prog||{});S.lvl=S.lvl||1;
 const save=()=>{try{localStorage.ss=JSON.stringify(S)}catch{}};
 const Game={ready:false,error:null,start:null,applyGfx:null,msg:()=>{},level:0,variant:0,hash:'',played:false,showResult:()=>{},inGame:()=>false};
@@ -45,9 +46,8 @@ let pauseContext=false;
 let settingsReturn='home';
 const page=p=>{
 ['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal','plog','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
-const menu=$('menu');menu.classList.toggle('pause-mode',p==='ppause'||((p==='pset'||p==='pkeys')&&pauseContext));   // pkeys too, or opening Rebind from the pause menu fell back to the main-menu layout
-menu.classList.toggle('keys',p==='pkeys');
-document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');
+const menu=$('menu');menu.classList.toggle('pause-mode',p==='ppause'||((p==='pset'||p==='pkeys')&&pauseContext));menu.classList.toggle('keys',p==='pkeys');try{Rebind.stop();if(p==='pkeys')Rebind.render()}catch{}
+document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult'||p==='pset');
 $('menu').classList.toggle('widepage',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');   // the Tip note would sit on top of wide pages
 if(typeof Lobby!=='undefined')Lobby.page(p);   // the 3D lobby shows while you are on the room (host/join) pages
 try{Exped.preview(p==='pcust')}catch{}if(p==='pexp')buildExp();if(p==='pcust')buildCust();if(p==='pjournal')buildJournal()}
@@ -113,59 +113,6 @@ Net.onstart=async()=>{const L=LEVELS[(Net.level||1)-1];$('jst').textContent='The
 Net.onlevel=()=>{const L=LEVELS[(Net.level||1)-1];if(Net.role==='guest')$('jst').textContent='Host picked: '+(L?L.name:'')};
 Net.onstatus=t=>{if(Net.role==='host'){$('hst').textContent=t}else{$('jst').textContent=t}$('leaveb').classList.toggle('hide',!Net.role);if(Net.role==='guest'&&Net.open)$('jstart').disabled=false;Game.msg(t,3)};
 $('name').value=S.name;$('col').value=S.col;$('hat').value=S.hat;
-// ---- key rebinding page
-let listening=null;
-// Controls are shown in labelled groups (two columns on wide screens). Anything not listed here lands in "Other".
-const KEY_GROUPS=[['Movement',['fwd','back','left','right','run','jump']],['Grabbing & climbing',['grab','grab2','limp','pickup','zoom']],
- ['Items',['s1','s2','s3','s4','s5','s6','s7','drop','swap','give','lamp','claw']],['Team',['emote','ping','rope','help','voice','map','photo']]];
-function buildKeys(){
- const box=$('kbl'),keepTop=box.scrollTop;box.innerHTML='';   // keepTop: a rebuild must not throw the list back to the top
- const byId=Object.fromEntries(ACTIONS.map(a=>[a[0],a])),used=new Set(),groups=KEY_GROUPS.map(g=>[g[0],g[1].filter(i=>byId[i])]);
- groups.forEach(g=>g[1].forEach(i=>used.add(i)));
- const rest=ACTIONS.map(a=>a[0]).filter(i=>!used.has(i));if(rest.length)groups.push(['Other',rest]);
- for(const [gname,ids] of groups){
-  const h=document.createElement('div');h.className='kg';h.textContent=gname;box.appendChild(h);
-  for(const id of ids){
-   const label=byId[id][1],r=document.createElement('div');r.className='kr';
-   const t=document.createElement('span');t.textContent=label;
-   const b=document.createElement('button');b.className='kb';b.type='button';b.dataset.id=id;b.textContent=keyName(S.keys[id]);
-   b.setAttribute('aria-label','Rebind '+label);b.onclick=()=>listen(id);
-   r.append(t,b);box.appendChild(r);
-  }
- }
- box.scrollTop=keepTop;
-}
-function listen(id){
- listening={id};buildKeys();
- const b=$('kbl').querySelector('button[data-id="'+id+'"]');
- if(b){b.textContent='Press a key…';b.classList.add('wait');try{b.scrollIntoView({block:'nearest'})}catch(e){}}
-}
-function bindCode(code){
- if(!listening)return;
- const id=listening.id;listening=null;
- if(code!=='Escape'&&code){
-  // Swap an existing assignment instead of leaving two actions on the same input.
-  const old=S.keys[id];for(const k in S.keys)if(k!==id&&S.keys[k]===code)S.keys[k]=old;
-  S.keys[id]=code;save();
- }
- buildKeys();
-}
-// Capture before game controls and browser shortcuts. Escape cancels rebinding.
-addEventListener('keydown',e=>{
- if(!listening||!e.code)return;
- e.preventDefault();e.stopImmediatePropagation();
- if(!e.repeat)bindCode(e.code);
-},true);
-// After selecting an action, click an empty area to bind a mouse button.
-// Ignore buttons themselves so the initial click that arms rebinding is not captured.
-addEventListener('pointerdown',e=>{
- if(!listening||e.pointerType!=='mouse')return;
- if(e.target.closest&&e.target.closest('button,input,select,label,a'))return;
- e.preventDefault();e.stopImmediatePropagation();bindCode('Mouse'+e.button);
-},true);
-$('kbo').onclick=()=>{listening=null;buildKeys();page('pkeys')};
-$('kback').onclick=()=>{listening=null;page('pset')};
-$('kreset').onclick=()=>{Object.assign(S.keys,DEFAULT_KEYS);listening=null;save();buildKeys()};
 
 // ================= EXPEDITION SELECT (level select + previews + results) =================
 const prng=s=>{s=s>>>0;return()=>(s=(s*1664525+1013904223)>>>0)/4294967296};
@@ -234,6 +181,42 @@ document.querySelectorAll('[data-s]').forEach(e=>{const k=e.dataset.s,cb=e.type=
  e.addEventListener('input',()=>{S[k]=cb?e.checked:rg||num?+e.value:e.value;save();try{if(typeof Sfx!=='undefined'&&Sfx.vol)Sfx.vol()}catch{}Game.applyGfx&&Game.applyGfx();
   if(k==='voiceMode'){try{if(S.voiceMode==='off')Social.voiceStop();else if(Net.open)Social.voiceStart()}catch{}}});});
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.tabp').forEach(p=>p.classList.toggle('on',p.id==='t'+b.dataset.t))});
+// ---------- rebind keys (Settings > Controls): any keyboard key, any mouse button (left / right / middle / side) and the mouse wheel ----------
+// Bindings live in S.keys (same object every module reads), so changes apply instantly and are saved with the other settings. Always mutate S.keys in place.
+const KEY_GROUPS=[['Movement',['fwd','back','left','right','run','jump']],['Climbing & items',['grab','grab2','pickup','limp','zoom','drop','swap','claw']],['Inventory slots',['s1','s2','s3','s4','s5','s6','s7']],['Team & social',['emote','ping','rope','help','give','voice','photo']],['Interface',['map','lamp','stats']]];
+const KEY_RESERVED=new Set(['Escape','F5','F11','F12','MetaLeft','MetaRight','ContextMenu']);
+const Rebind=(()=>{const list=$('kbl'),note=$('kbn');if(!list)return{stop(){}};
+ const label=Object.fromEntries(ACTIONS.map(a=>[a[0],a[1]]));let listening=null,swallowClick=0;
+ const say=t=>{if(note)note.textContent=t||''};
+ function stop(){if(!listening)return;const l=listening;listening=null;removeEventListener('keydown',l.kd,true);removeEventListener('mousedown',l.md,true);removeEventListener('wheel',l.wh,true);removeEventListener('contextmenu',l.cm,true);l.btn.classList.remove('wait');l.btn.textContent=keyName(S.keys[l.id])}
+ function assign(id,code){const K=S.keys,old=K[id];let t;
+  if(code==null){K[id]=null;t='"'+label[id]+'" is now unbound'}
+  else{const other=Object.keys(K).find(k=>k!==id&&label[k]&&K[k]===code);K[id]=code;t=keyName(code)+'  \u2192  '+label[id];
+   if(other){K[other]=old==null?null:old;t+='   (swapped: "'+label[other]+'" now '+(old==null?'unbound':keyName(old))+')'}}
+  save();render();say(t)}
+ function listen(id,btn){if(listening){const same=listening.id===id;stop();if(same){say('');return}}
+  const done=(c,mouse)=>{stop();if(mouse)swallowClick=performance.now()+400;assign(id,c)},eat=e=>{e.preventDefault();e.stopImmediatePropagation()};
+  const l={id,btn,
+   kd:e=>{eat(e);if(e.repeat||!e.code)return;if(e.code==='Escape'){stop();say('Cancelled');return}
+    if(e.code==='Backspace'||e.code==='Delete'){done(null);return}
+    if(KEY_RESERVED.has(e.code)){say(keyName(e.code)+' is reserved. Pick another key.');return}done(e.code)},
+   md:e=>{eat(e);done('Mouse'+e.button,true)},
+   wh:e=>{eat(e);if(!e.deltaY)return;done(e.deltaY<0?'WheelUp':'WheelDown')},
+   cm:e=>eat(e)};
+  listening=l;addEventListener('keydown',l.kd,true);addEventListener('mousedown',l.md,true);addEventListener('wheel',l.wh,{capture:true,passive:false});addEventListener('contextmenu',l.cm,true);
+  btn.classList.add('wait');btn.textContent='Press a key\u2026';say('Press a key, click any mouse button, or scroll the wheel.   Esc = cancel   Backspace = unbind')}
+ function render(){list.innerHTML='';const seen=new Set(),groups=KEY_GROUPS.map(g=>[g[0],g[1].filter(i=>label[i])]);
+  groups.forEach(g=>g[1].forEach(i=>seen.add(i)));const rest=ACTIONS.map(a=>a[0]).filter(i=>!seen.has(i));if(rest.length)groups.push(['Other',rest]);
+  for(const[title,ids]of groups){const h=document.createElement('div');h.className='kg';h.textContent=title;list.appendChild(h);
+   for(const id of ids){const row=document.createElement('div');row.className='kr';const lb=document.createElement('span');lb.textContent=label[id];
+    const w=document.createElement('div');w.className='kbw';
+    const b=document.createElement('button');b.type='button';b.className='alt kb';b.textContent=keyName(S.keys[id]);b.title='Click, then press a key / mouse button / wheel';b.onclick=()=>listen(id,b);
+    if(S.keys[id]!==DEFAULT_KEYS[id]){b.classList.add('chg');const r=document.createElement('button');r.type='button';r.className='alt kb kbr';r.textContent='\u21BA';r.title='Reset to '+keyName(DEFAULT_KEYS[id]);r.onclick=()=>{stop();S.keys[id]=DEFAULT_KEYS[id];save();render();say('"'+label[id]+'" reset to '+keyName(DEFAULT_KEYS[id]))};w.append(r)}
+    w.append(b);row.append(lb,w);list.appendChild(row)}}}
+ list.addEventListener('click',e=>{if(swallowClick&&performance.now()<swallowClick){swallowClick=0;e.stopImmediatePropagation();e.preventDefault()}swallowClick=0},true);   // the click that finishes a mouse-button bind must not re-open the capture
+ const rs=$('kbreset');if(rs)rs.onclick=()=>{stop();Object.assign(S.keys,DEFAULT_KEYS);save();render();say('All controls reset to default')};
+ {const o=$('rebindb');if(o)o.onclick=()=>page('pkeys');const bk=$('kbback');if(bk)bk.onclick=()=>{stop();say('');page('pset')}}
+ render();return{stop,render}})();
 // ---------- expedition selection ----------
 const xsel={mode:Mode.kind,diff:DIFF.indexOf(Mod.d),ch:new Set(Store.get('chall',[])),weekly:Store.get('weeklyOn',false)};
 function buildExp(){const card=(on,html,fn)=>{const d=document.createElement('div');d.className='xc'+(on?' sel':'');d.innerHTML=html;d.onclick=fn;return d};
@@ -245,7 +228,7 @@ function buildExp(){const card=(on,html,fn)=>{const d=document.createElement('di
  $('xch').innerHTML=Exped.CHALL.map(c=>'<label class="chk"><input type="checkbox" data-c="'+c.id+'" '+(xsel.ch.has(c.id)?'checked':'')+'><span><b>'+c.n+'</b> <small>'+c.d+'</small></span></label>').join('');
  $('xch').querySelectorAll('input').forEach(i=>i.onchange=()=>{i.checked?xsel.ch.add(i.dataset.c):xsel.ch.delete(i.dataset.c)});
  const wk=Exped.weekly();$('xwk').innerHTML='<b>Weekly challenge: '+wk.n+'</b> <small>'+wk.d+(wk.wx?' (weather gets rough)':'')+'</small>';$('xweekly').checked=xsel.weekly;$('xweekly').onchange=e=>xsel.weekly=e.target.checked;
- $('xnote').textContent=xsel.mode==='daily'?'Daily: every mountain uses today\'s route variant, so everyone climbs the same routes today.':'';}
+ $('xnote').textContent=xsel.mode==='daily'?'Daily: every mountain uses today\'s route variant, so everyone climbs the same routes today.':'';if(typeof Daily!=='undefined'){Daily.attach($('xnote'));const lb=$('lbbtn');if(lb)lb.style.display=xsel.mode==='daily'?'':'none'}}
 $('xstart').onclick=()=>{Mod.set(xsel.diff);Store.set('chall',[...xsel.ch]);Exped.selChall=[...xsel.ch];Store.set('weeklyOn',xsel.weekly);
  Mode.kind=xsel.mode;Store.set('mode',Mode.kind);begin({id:1,campaign:true})};
 // ---------- customise (locked cosmetics show what unlocks them) ----------
@@ -263,7 +246,7 @@ function buildJournal(){const E=Exped,have=k=>!!E.badges[k],st=E.stats,B=$('jbod
  E.journal.slice(0,8).forEach(j=>{const r=document.createElement('div');r.className='jr';const c=document.createElement('canvas');c.width=c.height=108;r.appendChild(c);const t=document.createElement('div');t.textContent=new Date(j.date).toLocaleDateString()+' \u00B7 '+j.diff+' \u00B7 '+E.fmt(j.t)+' \u00B7 '+j.falls+' falls'+(j.done&&j.done.length?' \u00B7 '+j.done.join(', '):'');r.appendChild(t);$('jr').appendChild(r);E.badgeArt(c,{key:j.key,hue:j.hue,time:E.fmt(j.t),stars:j.stars,label:j.label})})}
 $('jour').onclick=()=>page('pjournal');
 // ---------- update log (newest first). To add an entry: put a new object at the TOP of UPDATE_LOG, and add the same text to CHANGELOG.md ----------
-const UPDATE_LOG=[{"v":"1.6","t":"Mountain life and camp cooking","n":["Campfires now have an interact action: press E nearby with a Mushroom in your pack to roast it, or rest to recover stamina and warmth.","Roasted mushrooms have their own eating animation and give a larger food, stamina and warmth boost.","Mountain rams now warn before charging; a hit can knock you into a ragdoll, so watch their horns.","Scouts have extra idle fidgets, weighted movement and more visible body shifts while climbing; falls now start with angular momentum for more natural tumbling.","Wind and campfire ambience respond to weather, distance and the ambience volume setting; cooking, resting and ram encounters have new sound cues."]}, {"v": "1.5", "t": "Rope physics", "n": ["Teammate ropes now tighten progressively under load instead of snapping into a sudden pull.", "The rope line has smoother 3D sag and straightens as it catches a fall.", "Tether tension is damped and capped for more controlled co-op climbing."]}, {"v": "1.4", "t": "Pitons", "n": ["Pitons are now handholds: hammer one into rock, look at it and press grab to hang on it.", "Hanging on a piton costs no stamina and recovers about 16 per second, and loose or slippery rock can't shake you off.", "Pitons still catch falls (3 catches each)."]}, {"v": "1.3", "t": "Rescue claw", "n": ["The rescue claw now has 3 uses; the last launch uses it up. Messages show how many are left.", "Fixed the claw showing as black blocks: the cord is now a visible tan rope and the head is no longer metallic.", "Shiny metal gear (piton, ice axe, claw item) no longer renders near-black."]}, {"v": "1.2", "t": "Custom scouts", "n": ["New scout look based on the orange bean character: hair bun, cream shirt, sash, shorts, white socks and boots.", "Customise > Scout > Look: skin, hair, shirt, shorts, socks and boots colours; hair style, sash, sleeves, legs and face options; Random and Reset buttons.", "Your look is shared with teammates, the lobby and the summit photo.", "New saves start without a hat."]}, {"v": "1.1", "t": "Skydive", "n": ["No more parachute: you free-fall all the way into the sea.", "A headwind wall stops you flying toward the island, so you always splash down and swim ashore."]}];
+const UPDATE_LOG=[{"v":"1.7.3","t":"Swim fix","n":["Swim cutscene no longer goes through the ground: a route is planned from the splash point to the landing zone that stays in water or over ground, the camera follows the seabed and shore height, and where the landing ledge is a cliff the camera glides up and over it instead of through it."]},{"v":"1.7.1","t":"Walkable lobby","n":["Walkable lobby: click the plane to capture the mouse, then WASD / Shift to walk the cabin. Everyone sees everyone else walk, with their facing and emotes. 1-5 emote, R ready (guests), Esc for the menu.", "The jump door is now the run menu: walk to it and press E (or click it). The host gets a Run settings panel (expedition, classic/daily, difficulty, challenges, weekly) and a Jump button.", "The host controls the difficulty and daily/classic mode for the whole room: it is sent with the start message, guests cannot change it while in a room, and their own saved setting returns when they leave."]},{"v": "1.7", "t": "Team moments, hazards and access", "n": ["Rope swing (B): clip a swing line to a piton above you (within 18 m), pump with W/A/S/D, Jump to let go with your speed, or grab rock to catch yourself. Teammates see your line. Each swing wears the piton.", "Belay (hold N): while you belay a nearby teammate their falls are damped into a soft catch; it costs you stamina. You need solid ground or a piton to belay.", "Weather hazards: gusts are announced about 1.5 s early and can rip a hand (or you) off the wall unless you brace (hold back) or clip to a piton; icy rock is slipperier in snow and cold; whiteouts close the fog in during blizzards. Turn off under Settings > Access.", "Daily leaderboard: daily summits are saved to a local board and can be sent to a global board (see server/leaderboard-worker.js). Open it from the Daily expedition card.", "Tutorial climb: a guided checklist on Mountain 1 (grab, climb, lunge, pitons, swing, rope, ping, emotes). Auto-starts on a first offline run; replay from Settings > Access.", "Photo mode (K): free camera anywhere, 8 filters, 5 frames, FOV zoom, hide HUD, saves a PNG.", "New Settings > Access tab: colorblind-safe pings (shapes + Okabe-Ito colours), text size, tap-to-hold grab, reduce motion, crosshair size and contrast, health/stamina numbers, pause on focus loss."]},{"v":"1.6","t":"Mountain life and camp cooking","n":["Campfires now have an interact action: press E nearby with a Mushroom in your pack to roast it, or rest to recover stamina and warmth.","Roasted mushrooms have their own eating animation and give a larger food, stamina and warmth boost.","Mountain rams now warn before charging; a hit can knock you into a ragdoll, so watch their horns.","Scouts have extra idle fidgets, weighted movement and more visible body shifts while climbing; falls now start with angular momentum for more natural tumbling.","Wind and campfire ambience respond to weather, distance and the ambience volume setting; cooking, resting and ram encounters have new sound cues."]}, {"v": "1.5", "t": "Rope physics", "n": ["Teammate ropes now tighten progressively under load instead of snapping into a sudden pull.", "The rope line has smoother 3D sag and straightens as it catches a fall.", "Tether tension is damped and capped for more controlled co-op climbing."]}, {"v": "1.4", "t": "Pitons", "n": ["Pitons are now handholds: hammer one into rock, look at it and press grab to hang on it.", "Hanging on a piton costs no stamina and recovers about 16 per second, and loose or slippery rock can't shake you off.", "Pitons still catch falls (3 catches each)."]}, {"v": "1.3", "t": "Rescue claw", "n": ["The rescue claw now has 3 uses; the last launch uses it up. Messages show how many are left.", "Fixed the claw showing as black blocks: the cord is now a visible tan rope and the head is no longer metallic.", "Shiny metal gear (piton, ice axe, claw item) no longer renders near-black."]}, {"v": "1.2", "t": "Custom scouts", "n": ["New scout look based on the orange bean character: hair bun, cream shirt, sash, shorts, white socks and boots.", "Customise > Scout > Look: skin, hair, shirt, shorts, socks and boots colours; hair style, sash, sleeves, legs and face options; Random and Reset buttons.", "Your look is shared with teammates, the lobby and the summit photo.", "New saves start without a hat."]}, {"v": "1.1", "t": "Skydive", "n": ["No more parachute: you free-fall all the way into the sea.", "A headwind wall stops you flying toward the island, so you always splash down and swim ashore."]}];
 function buildLog(){const b=$('logbody');b.innerHTML='';for(const e of UPDATE_LOG){const h=document.createElement('h2'),u=document.createElement('ul');h.style.margin='12px 0 4px';h.textContent='v'+e.v+' \u00B7 '+e.t;u.style.cssText='margin:0 0 6px;padding-left:20px;text-align:left;font-size:14px';for(const n of e.n){const li=document.createElement('li');li.textContent=n;u.appendChild(li)}b.append(h,u)}}
 $('logb').onclick=()=>{buildLog();page('plog')};
 // ---------- loading screen ----------
@@ -276,4 +259,5 @@ Game.loaded=()=>{if(Game.bootDone)return;Game.bootDone=true;const l=$('boot');Ga
 // something went wrong while booting: say so and uncover the menu (the red bar above explains) instead of hanging on the loading screen
 Game.failBoot=t=>{const l=$('boot');if(!l||Game.bootDone||l._failing)return;l._failing=1;const st=$('lstage');if(st)st.textContent='Something went wrong. The menu will open in a moment.';setTimeout(()=>{if(!Game.bootDone){Game.bootDone=true;l.classList.add('done');setTimeout(()=>l.remove(),900)}},2500)};
 {const TP=TouchUI.on()?TIPS_T:TIPS;let i=Math.floor(Math.random()*TP.length);$('ltip').textContent='Tip: '+TP[i];const iv=setInterval(()=>{if(!$('boot')||$('boot').classList.contains('done'))return clearInterval(iv);i=(i+1)%TP.length;$('ltip').textContent='Tip: '+TP[i]},3500)}
+{const tb=$('tutb');if(tb)tb.onclick=()=>{if(typeof Tutorial==='undefined')return;if(Game.inGame&&Game.inGame()){Tutorial.start()}else{Tutorial.pending=true;tb.textContent='Queued: starts on Mountain 1'}}}
 $('introb').onclick=async()=>{if(!Game.ready){banner('The world is still loading');return}await playIntroWithoutMenu()};

@@ -6,6 +6,7 @@
 // <<WORLDGEN
 const GX0=-140,GZ0=-140,GY0=-6,NX=281,NZ=281,NY=232,NXZ=NX*NZ,TOPY=216;
 const F=new Float32Array(NXZ*NY);
+const POLYC=new WeakMap();
 const ssm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 function hash3(x,y,z){let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1274126177);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
 function vn(x,y,z){const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z),fx=x-xi,fy=y-yi,fz=z-zi,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),w=fz*fz*(3-2*fz);
@@ -52,8 +53,13 @@ const W={vn,ssm,mix32,U,hash3,
  // distance to segment a->b; returns [dist, t(0..1)]
  seg:(px,pz,ax,az,bx,bz)=>{const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz||1e-9;let t=((px-ax)*dx+(pz-az)*dz)/l2;t=t<0?0:t>1?1:t;const qx=ax+dx*t-px,qz=az+dz*t-pz;return[Math.sqrt(qx*qx+qz*qz),t]},
  // distance to a polyline [[x,z],...]; returns [dist, t along whole line (0..1 by length), segment index]
- poly:(px,pz,pts)=>{let best=1e9,bt=0,bi=0,tot=0;const ls=[];for(let i=0;i<pts.length-1;i++){const l=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);ls.push(l);tot+=l}
-  let acc=0;for(let i=0;i<pts.length-1;i++){const r=W.seg(px,pz,pts[i][0],pts[i][1],pts[i+1][0],pts[i+1][1]);if(r[0]<best){best=r[0];bt=(acc+r[1]*ls[i])/tot;bi=i}acc+=ls[i]}return[best,bt,bi]},
+ // (speed: per-polyline lengths + segment bounding boxes are cached, and segments that cannot beat the best distance so far are skipped; results are bit-identical to the plain loop)
+ poly:(px,pz,pts)=>{const n=pts.length;let c=POLYC.get(pts);const sg=n>1?pts[0][0]+pts[n-1][1]*3+pts[n>>1][0]*7:0;
+  if(!c||c.n!==n||c.sg!==sg){const ls=[],ac=[],bb=new Float64Array(n*4);let tot=0;for(let i=0;i<n-1;i++){const l=Math.hypot(pts[i+1][0]-pts[i][0],pts[i+1][1]-pts[i][1]);ls.push(l);ac.push(tot);tot+=l;const a=pts[i],b=pts[i+1];bb[i*4]=Math.min(a[0],b[0]);bb[i*4+1]=Math.max(a[0],b[0]);bb[i*4+2]=Math.min(a[1],b[1]);bb[i*4+3]=Math.max(a[1],b[1])}c={n,sg,ls,ac,bb,tot};POLYC.set(pts,c)}
+  const {ls,ac,bb,tot}=c;let best=1e9,bt=0,bi=0;
+  for(let i=0;i<n-1;i++){const o=i*4,ex=px<bb[o]?bb[o]-px:px>bb[o+1]?px-bb[o+1]:0,ez=pz<bb[o+2]?bb[o+2]-pz:pz>bb[o+3]?pz-bb[o+3]:0,lb=best+1e-6;if(ex*ex+ez*ez>lb*lb)continue;
+   const a=pts[i],b=pts[i+1],ax=a[0],az=a[1],dx=b[0]-ax,dz=b[1]-az,l2=dx*dx+dz*dz||1e-9;let t=((px-ax)*dx+(pz-az)*dz)/l2;t=t<0?0:t>1?1:t;const qx=ax+dx*t-px,qz=az+dz*t-pz,d=Math.sqrt(qx*qx+qz*qz);
+   if(d<best){best=d;bt=(ac[i]+t*ls[i])/tot;bi=i}}return[best,bt,bi]},
  // ridge profile: height H(t) along a polyline, falling off with distance; returns height contribution
  spur:(px,pz,pts,H0,H1,w0,w1,pw=1.2,sh=1.6)=>{const[d,t]=W.poly(px,pz,pts),H=H0+(H1-H0)*Math.pow(t,pw),w=w0+(w1-w0)*t,q=d/w;return q>=1?0:H*(1-Math.pow(q,sh))},
  // terraces: bands of treads and cliffs that wander, merge and split. period p (m), cliff share c (0..1), strength m (0..1 blend)

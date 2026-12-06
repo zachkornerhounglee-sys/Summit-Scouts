@@ -1,4 +1,43 @@
-# Update log
+## v1.7.3: Swim fix
+- Swim cutscene no longer goes through the ground: a route is planned from the splash point to the landing zone that stays in water or over ground, the camera follows the seabed and shore height, and where the landing ledge is a cliff the camera glides up and over it instead of through it.
+
+## v1.7.1: Walkable lobby
+- Walkable lobby: click the plane to capture the mouse, then WASD / Shift to walk the cabin. Everyone sees everyone else walk, with their facing and emotes. 1-5 emote, R ready (guests), Esc for the menu.
+- The jump door is now the run menu: walk to it and press E (or click it). The host gets a Run settings panel (expedition, classic/daily, difficulty, challenges, weekly) and a Jump button.
+- The host controls the difficulty and daily/classic mode for the whole room: it is sent with the start message, guests cannot change it while in a room, and their own saved setting returns when they leave.
+
+## v1.7: Team moments, hazards and access
+- Rope swing (B): clip a swing line to a piton above you (within 18 m), pump with W/A/S/D, Jump to let go with your speed, or grab rock to catch yourself. Teammates see your line. Each swing wears the piton.
+- Belay (hold N): while you belay a nearby teammate their falls are damped into a soft catch; it costs you stamina. You need solid ground or a piton to belay.
+- Weather hazards: gusts are announced about 1.5 s early and can rip a hand (or you) off the wall unless you brace (hold back) or clip to a piton; icy rock is slipperier in snow and cold; whiteouts close the fog in during blizzards. Turn off under Settings > Access.
+- Daily leaderboard: daily summits are saved to a local board and can be sent to a global board (see server/leaderboard-worker.js). Open it from the Daily expedition card.
+- Tutorial climb: a guided checklist on Mountain 1 (grab, climb, lunge, pitons, swing, rope, ping, emotes). Auto-starts on a first offline run; replay from Settings > Access.
+- Photo mode (K): free camera anywhere, 8 filters, 5 frames, FOV zoom, hide HUD, saves a PNG.
+- New Settings > Access tab: colorblind-safe pings (shapes + Okabe-Ito colours), text size, tap-to-hold grab, reduce motion, crosshair size and contrast, health/stamina numbers, pause on focus loss.
+- Pitons were already shared anchor points for the whole team; swing and belay build on them.
+
+## Fix: Settings > Controls overlapping
+- The touch-controls overlay and the Settings > Controls panel both used the id `tc`, so the overlay's `position:fixed;inset:0` rule yanked the Controls panel out of the card and over the heading. The overlay is now `#touchroot`.
+
+## Suitcase skins by rarity
+- Basic: woven canvas with stitched leather trim, leather straps and travel stickers (cream and grey variants).
+- Rare: glossy orange hard-shell with ribbing, gold frame, star badge, lock plate and rear wheels, red velvet lining.
+- Ancient: cracked mossy stone with glowing cyan runes (emissive map), stone feet and lid crystals.
+- Skins are painted procedurally on canvas once per rarity and cached, so there are no new asset files.
+
+## Rebind keys menu
+- New Settings > Controls > Rebind keys page: rebind every action to any key, any mouse button (left, right, middle, side) or the mouse wheel, with swap-on-conflict, unbind, per-row and global reset.
+- Mouse wheel is now a bindable input (WheelUp / WheelDown).
+- Expedition stats (was hard-coded Tab), lobby door interaction and the touch Stats button now follow the bindings.
+
+## Fix: downed players sunk into the floor + faster loading
+- Teammates now see a downed/ragdolled player lying ON the ground. The network position is the head, so the model pivot used to land ~1.4 m below the floor (head minus eye height); it is now lifted onto the surface using a throttled floor probe. The knocked-out ragdoll physics themselves are unchanged.
+- Getting up/reviving can no longer spawn you inside rock if the pelvis was buried.
+- Loading: world generation is ~15-40% faster (cached polyline lengths + bounding-box pruning in `poly`; every level's generated terrain is bit-identical, verified by checksum).
+- Loading: 3D model parsing and texture decoding now start before the terrain build so the browser decodes images on other threads in parallel instead of afterwards.
+- Loading: the page now preloads three.js and `dist/game.js` straight from the HTML head instead of waiting for boot.js to discover them.
+- Team HUD only touches the DOM when its text changes.
+- Removed the "Rebind keys" button and its Controls page; default key bindings are unchanged.
 
 ## v1.6: Mountain life and camp cooking
 - Campfires now have a direct interaction: press **E** nearby with a Mushroom in your pack to roast it, or rest beside the fire to recover stamina and warmth.

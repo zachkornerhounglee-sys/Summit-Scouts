@@ -185,21 +185,63 @@ const CASE_LOOT={
  ancient:[['Golden elixir',4],['Feather charm',4],['Rescue claw',2],['Medkit',2]]};
 const _caseMats={};
 let _cg=null;
-function caseParts(){if(_cg)return _cg;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);return _cg={base:B(.92,.2,.6),lid:B(.92,.14,.6),band:B(.94,.04,.62),latch:B(.07,.06,.03),cap:B(.09,.09,.09),hA:B(.04,.1,.04),hB:B(.3,.04,.05)}}
+function caseParts(){if(_cg)return _cg;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);return _cg={base:B(.92,.2,.6),lid:B(.92,.14,.6),band:B(.94,.04,.62),latch:B(.07,.06,.03),cap:B(.09,.09,.09),hA:B(.04,.1,.04),hB:B(.3,.04,.05),strapB:B(.07,.205,.63),strapL:B(.07,.145,.63),plate:B(.17,.11,.025),wheel:new THREE.CylinderGeometry(.055,.055,.05,12).rotateZ(Math.PI/2),foot:B(.14,.08,.14),lining:B(.84,.022,.52),gem:new THREE.OctahedronGeometry(.085),crys:new THREE.OctahedronGeometry(.06).scale(1,2.4,1)}}
 function caseMat(c,r=.7,m=0){const k=c+'_'+r+'_'+m;return _caseMats[k]||(_caseMats[k]=new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m,flatShading:true}))}
 function emMat(c,e,ei,r=.5,m=.2){const k='e'+c+'_'+e+'_'+ei;return _caseMats[k]||(_caseMats[k]=new THREE.MeshStandardMaterial({color:c,emissive:e,emissiveIntensity:ei,roughness:r,metalness:m,flatShading:true}))}
 function rollRarity(p){const u=hash32(Math.round(p.x*10)+','+Math.round(p.z*10))/4294967296,fr=clamp(p.y/Math.max(40,PEAK),0,1),a=.035+.04*fr,r=.22+.14*fr;return u<a?'ancient':u<a+r?'rare':'basic'}
-function mkCaseMesh(col,rar='basic'){const G=caseParts(),A=rar==='ancient',R=rar==='rare',
- body=A?caseMat(0x3b342c,.95,.1):caseMat(col),trim=A?caseMat(0x1d1a16,.9):R?caseMat(0x3a2410,.7):caseMat(0x2a2320,.8),
+// ---- case skins: every rarity has its own procedurally painted look (canvas textures, built once and cached) ----
+//  basic   = woven canvas suitcase: stitched leather trim, straps and travel stickers (cream / grey variants)
+//  rare    = glossy orange hard-shell: ribbing, gold frame, star badge, lock plate, rear wheels
+//  ancient = cracked mossy stone: glowing cyan runes (emissive map), stone feet, crystals on the lid
+const _skinC={},SKIN_SZ={top:[256,168],front:[256,64],side:[168,64]};
+function skinRng(s){let a=s>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function skinTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+function skinStar(x,cx,cy,r,r2){x.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?r2:r;x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath()}
+function skinPaint(x,w,h,rar,col,face,rnd){
+ if(rar==='ancient'){
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#52493d');g.addColorStop(1,'#2b261f');x.fillStyle=g;x.fillRect(0,0,w,h);
+  for(let i=0;i<w*h/12;i++){const v=28+rnd()*52|0;x.fillStyle=`rgba(${v},${v-4},${v-10},${.12+rnd()*.25})`;x.fillRect(rnd()*w,rnd()*h,1+rnd()*3,1+rnd()*3)}
+  x.fillStyle='rgba(78,112,64,.22)';for(let i=0;i<5;i++){x.beginPath();x.arc(rnd()*w,rnd()*h,4+rnd()*h*.18,0,6.3);x.fill()}   // moss
+  x.strokeStyle='rgba(0,0,0,.6)';x.lineWidth=1.6;for(let i=0;i<4;i++){x.beginPath();let px=rnd()*w,py=rnd()*h;x.moveTo(px,py);for(let k=0;k<6;k++){px+=(rnd()-.5)*w*.18;py+=(rnd()-.3)*h*.3;x.lineTo(px,py)}x.stroke()}   // cracks
+  const b=Math.max(3,h*.05);x.strokeStyle='rgba(255,255,255,.14)';x.lineWidth=b;x.strokeRect(b/2,b/2,w-b,h-b);x.strokeStyle='rgba(0,0,0,.5)';x.lineWidth=2;x.strokeRect(b+1,b+1,w-2*b-2,h-2*b-2);
+ }else if(rar==='rare'){
+  const g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,'#f28c2e');g.addColorStop(1,'#b0500e');x.fillStyle=g;x.fillRect(0,0,w,h);
+  for(let i=6;i<w;i+=face==='top'?16:14){x.fillStyle='rgba(0,0,0,.2)';x.fillRect(i,0,3,h);x.fillStyle='rgba(255,230,190,.16)';x.fillRect(i+3,0,2,h)}   // hard-shell ribs
+  const gl=x.createLinearGradient(0,0,w,h);gl.addColorStop(0,'rgba(255,255,255,0)');gl.addColorStop(.42,'rgba(255,255,255,.3)');gl.addColorStop(.58,'rgba(255,255,255,0)');x.fillStyle=gl;x.fillRect(0,0,w,h);   // gloss
+  const b=Math.max(4,h*.05);x.strokeStyle='#ffc23d';x.lineWidth=b;x.strokeRect(b/2,b/2,w-b,h-b);x.strokeStyle='rgba(80,35,0,.55)';x.lineWidth=1.5;x.strokeRect(b+2,b+2,w-2*b-4,h-2*b-4);
+  if(face==='top'){x.fillStyle='#ffc23d';x.beginPath();x.arc(w/2,h/2,h*.21,0,6.3);x.fill();x.fillStyle='#7a3b00';skinStar(x,w/2,h/2+1,h*.16,h*.07);x.fill()}
+ }else{
+  x.fillStyle='#'+col.toString(16).padStart(6,'0');x.fillRect(0,0,w,h);
+  x.globalAlpha=.08;x.fillStyle='#000';for(let i=0;i<w;i+=3)x.fillRect(i,0,1,h);for(let j=0;j<h;j+=3)x.fillRect(0,j,w,1);x.globalAlpha=1;   // canvas weave
+  for(let i=0;i<w*h/80;i++){x.fillStyle=rnd()<.5?'rgba(0,0,0,.05)':'rgba(255,255,255,.09)';x.fillRect(rnd()*w,rnd()*h,2,2)}
+  const lw=Math.max(5,h*.07);x.strokeStyle='#6b4a2b';x.lineWidth=lw;x.strokeRect(lw/2,lw/2,w-lw,h-lw);x.setLineDash([6,5]);x.strokeStyle='#ead9aa';x.lineWidth=1.5;x.strokeRect(lw+3,lw+3,w-2*lw-6,h-2*lw-6);x.setLineDash([]);   // stitched leather edge
+  if(face==='top'){const C=['#d9433b','#3b7dd9','#3fae5a','#e8b82e'];for(let i=0;i<4;i++){const r=h*(.08+rnd()*.05);x.save();x.translate(w*(.18+rnd()*.64),h*(.24+rnd()*.52));x.rotate(rnd()*1.2-.6);x.fillStyle=C[i];if(i%2)x.fillRect(-r*1.5,-r,r*3,r*2);else{x.beginPath();x.arc(0,0,r*1.2,0,6.3);x.fill()}x.fillStyle='rgba(255,255,255,.88)';skinStar(x,0,0,r*.75,r*.32);x.fill();x.restore()}}   // travel stickers
+ }}
+function skinGlyphs(x,w,h,face,rnd){x.fillStyle='#000';x.fillRect(0,0,w,h);x.strokeStyle='#8ff5e8';x.shadowColor='#30d8c8';x.shadowBlur=9;x.lineCap='round';x.lineWidth=Math.max(2,h*.024);
+ const rune=(cx,cy,s)=>{const gx=s*.3,gy=s*.34;x.beginPath();x.moveTo(cx,cy-gy*1.5);x.lineTo(cx,cy+gy*1.5);for(let i=0;i<3;i++){const y=cy+(rnd()*3-1.5)*gy,dx=(rnd()<.5?-1:1)*gx*(.6+rnd());x.moveTo(cx,y);x.lineTo(cx+dx,y+(rnd()-.5)*gy*1.4)}x.stroke()};
+ x.globalAlpha=.55;x.strokeRect(7,7,w-14,h-14);x.globalAlpha=1;
+ if(face==='top'){const cx=w/2,cy=h/2,R=h*.34;x.beginPath();x.arc(cx,cy,R,0,6.3);x.stroke();x.beginPath();x.moveTo(cx,cy-R*.45);x.lineTo(cx+R*.45,cy);x.lineTo(cx,cy+R*.45);x.lineTo(cx-R*.45,cy);x.closePath();x.stroke();for(let i=0;i<8;i++){const a=i*Math.PI/4;rune(cx+Math.cos(a)*R*1.45,cy+Math.sin(a)*R*1.45,h*.17)}}
+ else{const n=face==='front'?5:3;for(let i=0;i<n;i++)rune(w*(i+.5)/n,h/2,h*.5)}}
+function caseSkin(rar,col){const k=rar+col;if(_skinC[k])return _skinC[k];
+ const F={},E={};for(const f of ['top','front','side']){const[w,h]=SKIN_SZ[f],seed=(col*31+f.length*977+rar.length*13)>>>0;
+  F[f]=skinTex(w,h,x=>skinPaint(x,w,h,rar,col,f,skinRng(seed)));if(rar==='ancient')E[f]=skinTex(w,h,x=>skinGlyphs(x,w,h,f,skinRng(seed+7)))}
+ const mat=f=>new THREE.MeshStandardMaterial(Object.assign({map:F[f],flatShading:true,roughness:rar==='rare'?.3:rar==='ancient'?.95:.9,metalness:rar==='rare'?.35:0},rar==='ancient'?{emissive:0xffffff,emissiveMap:E[f],emissiveIntensity:1.6}:{})),
+  M={top:mat('top'),front:mat('front'),side:mat('side')};
+ return _skinC[k]={body:[M.side,M.side,M.top,M.front,M.front,M.front]}}   // BoxGeometry face order: +x -x +y -y +z -z
+function mkCaseMesh(col,rar='basic'){const G=caseParts(),A=rar==='ancient',R=rar==='rare',body=caseSkin(rar,col).body,
+ leather=caseMat(0x6b4a2b,.9),trim=A?caseMat(0x1d1a16,.9):R?caseMat(0x3a2410,.7):leather,
  gold=A?emMat(0x40e0d0,0x30d8c8,1.6,.3,.4):R?caseMat(0xffc040,.35,.7):caseMat(0xd9b24a,.4,.6),
- band=A?emMat(0x7ff0e0,0x30d8c8,1.2,.4,.2):R?caseMat(0xffc040,.4,.6):trim,g=new THREE.Group();
+ band=A?emMat(0x7ff0e0,0x30d8c8,.9,.4,.2):R?caseMat(0xffc040,.4,.6):leather,g=new THREE.Group();
  const put=(geo,m,x,y,z,par=g)=>{const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);par.add(o);return o};
- put(G.base,body,0,.1,0);put(G.band,band,0,.2,0);
+ put(G.base,body,0,.1,0);put(G.band,band,0,.2,0);put(G.lining,A?emMat(0x0c1110,0x30d8c8,.16,.95,0):R?caseMat(0x4a0d12,.95):caseMat(0x6e5538,.95),0,.224,0);   // interior lining, seen when the case is open
  const lid=new THREE.Group();lid.position.set(0,.2,-.3);g.add(lid);put(G.lid,body,0,.07,.3,lid);
  put(G.latch,gold,-.22,.2,.31);put(G.latch,gold,.22,.2,.31);
  for(const sx of [-1,1])for(const sz of [-1,1])put(G.cap,A||R?gold:trim,sx*.45,.1,sz*.29);
  put(G.hA,trim,-.13,.3,.3,lid);put(G.hA,trim,.13,.3,.3,lid);put(G.hB,trim,0,.36,.3,lid);
- if(A)for(let i=-1;i<=1;i++)put(G.cap,gold,i*.26,.16,.3,lid);      // glowing runes on the lid
+ if(!A&&!R)for(const sx of [-.28,.28]){put(G.strapB,leather,sx,.1,0);put(G.strapL,leather,sx,.07,.3,lid)}   // basic: leather straps
+ if(R){put(G.plate,gold,0,.2,.315);for(const sx of [-.36,.36])put(G.wheel,caseMat(0x222222,.6),sx,.05,-.3)}   // rare: lock plate + rear wheels
+ if(A){const gm=emMat(0x7ff0e0,0x30d8c8,2,.2,.2);for(const sx of [-1,1])for(const sz of [-1,1])put(G.foot,trim,sx*.43,.04,sz*.26);   // ancient: stone feet, lid gem + crystals
+  put(G.gem,gm,0,.2,.3,lid);for(const sx of [-.36,.36])put(G.crys,gm,sx,.2,.1,lid)}
  if(A||R)g.scale.setScalar(A?1.15:1.05);
  g.userData.lid=lid;return g}
 // contents: optional list of item NAMES (forces a basic look unless rar is given); otherwise rolled from the rarity's loot table when opened
@@ -258,7 +300,7 @@ const CaseFx=(()=>{const F={list:[],pops:[]};
  return F})();
 
 // ---- everything that needs the GLB models (async: textures decode first), per level
-let glbReady=false;
+let glbReady=false,glbJob=null;   // glbJob: model unpacking started early (see setLevel) so texture decoding overlaps the terrain build
 function makeCamp(p,lit){const yaw=rnd()*6.28,grp=new THREE.Group();worldGroup.add(grp);grp.userData.c=p.clone();CAMPS.push(grp);
  const at=(name,size,ang,dist,rot)=>{for(let k=0;k<12;k++){const a=ang+Math.ceil(k/2)*.55*(k%2?-1:1),d=dist+(k>>2)*.7,o=prop(name,size,p.x+Math.cos(a)*d,p.z+Math.sin(a)*d,p.y,rot,1.3);if(o){worldGroup.remove(o);grp.add(o);return o}}return null};
  at('tent',4.4,yaw,0,yaw+1.57);
@@ -271,7 +313,7 @@ function mkBadge(f){const m=new THREE.Mesh(new THREE.OctahedronGeometry(.42,0),n
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:0xffc040,transparent:true,opacity:.75,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));sp.scale.set(3.2,3.2,1);
  const g=new THREE.Group();g.add(m);g.add(sp);g.position.set(f.x,f.y+.2,f.z);worldGroup.add(g);BADGES.push({g,m,got:false,ph:f.x*.3+f.z})}
 async function buildProps(){
- if(!glbReady){loadPg(.66,'Unpacking 3D models…');await nextFrame();await GLB.loadAll();glbReady=true}
+ if(!glbReady){loadPg(.66,'Unpacking 3D models…');await nextFrame();await(glbJob||(glbJob=GLB.loadAll()));glbReady=true}
  loadPg(.8,'Placing camps, trees and rocks…');await nextFrame();
  const H={L:LEVEL,group:worldGroup,FEAT,spots,compose,rnd,V,flat};
  Scenery.build(H);LAVA=H.lava||[];
@@ -313,6 +355,7 @@ async function setLevel(id,variant,say,keep){
  LV.busy=true;const L=LEVELS[id-1],ld=$('loading'),lt=$('lt'),say2=(t,f)=>{lt.textContent=t;say&&say(t);loadPg(f,t)};if(!keep){ld.classList.remove('hide');$('lname').textContent=L.name}
  try{
   say2('Shaping the mountain…',.02);await nextFrame();clearWorld();
+  if(!glbReady&&!glbJob)glbJob=GLB.loadAll();   // starts model parsing + async texture decoding now: the images decode on other threads while buildWorld() hogs this one
   buildWorld(L,variant);
   say2('Lighting the rock…',.4);await nextFrame();bakeShade();loadPg(.55,'Building the terrain mesh…');
   const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(MESH.pos,3));geo.setAttribute('aCol',new THREE.BufferAttribute(MESH.col,3));geo.setAttribute('aShade',new THREE.BufferAttribute(MESH.shade,2));geo.setAttribute('aGlow',new THREE.BufferAttribute(MESH.glow,1));geo.setIndex(new THREE.BufferAttribute(MESH.idx,1));geo.computeBoundingSphere();
@@ -473,19 +516,24 @@ function mkAvatar(col,hat,cos){const h=makeHiker(col,hat,cos);if(!h)return mkAva
 try{const d0=Anim.dress;if(typeof d0==='function'&&!d0.__lk){const f=function(h,c){const r=d0.apply(this,arguments);try{if(h&&h.look)h.look(c)}catch(e){}return r};f.__lk=1;Anim.dress=f}}catch(e){}   // every dress() call (menu preview, lobby, summit pose) also applies the customised look
 function tag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 36px sans-serif';x.textAlign='center';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=6;x.strokeText(name,128,44);x.fillText(name,128,44);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:(()=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})(),depthTest:false,fog:false}));s.scale.set(2.4,.6,1);s.position.y=2.5;return s}
-Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>Social.recv(m));return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);peers.set(m.id,p)}
+Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>{if(!Team.recv(m))Social.recv(m)});return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);peers.set(m.id,p)}
  p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=m.y;p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H){Anim.dress(H,m.cs);H.look(m.cs)}}}};
 Net.onleft=id=>{if(typeof Lobby!=='undefined')Lobby.left(id);const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
 let sendT=0,pkN=0;function net(dt){sendT+=dt;if(!Net.open||sendT<.066)return;sendT=0;
  Net.send({t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+P.yaw.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0,...((pkN++%15===0)?{cs:Exped.cos(),md:Mode.kind}:{})})}
 const UP=V(0,1,0);
+let teamTxt='';
 function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=performance.now();
  for(const [id,p] of peers)if(p.seen&&nowT-p.seen>6000){scene.remove(p.g);peers.delete(id)}
- for(const p of peers.values()){const prev=p.g.position.clone();p.g.position.lerp(p.tp,k);p.g.rotation.y+=(p.ty-p.g.rotation.y)*k;p.g.rotation.order='YXZ';p.g.rotation.x+=((p.r?-1.45:0)-p.g.rotation.x)*k;const H=p.g.userData.hiker;
+ for(const p of peers.values()){
+  // lying bodies: network position is the HEAD, so head-minus-EYE puts the model's pivot ~1.4 m below the floor. Lift it onto the surface (floor probe throttled per peer).
+  if(p.r||p.dn){p._fc=(p._fc||0)-dt;if(p._fc<=0){p._fc=.12+Math.random()*.06;let f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+.35,p.tp.y-3);if(f===null)f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+1.6,p.tp.y-3);p._fl=f}
+   if(p._fl!=null&&p.tp.y<p._fl+.3)p.tp.y=p._fl+.3}else p._fl=null;
+  p.g.position.lerp(p.tp,k);p.g.rotation.y+=(p.ty-p.g.rotation.y)*k;p.g.rotation.order='YXZ';p.g.rotation.x+=((p.r?-1.45:0)-p.g.rotation.x)*k;const H=p.g.userData.hiker;
   if(H){Sys.run('peeranim',()=>Anim.peer(p,dt))}
   else p.g.userData.hands.forEach((h,i)=>{if(p.h[i])h.position.copy(V(...p.h[i])).sub(p.g.position).applyAxisAngle(UP,-p.g.rotation.y);else h.position.set(i?.55:-.55,1.1+Math.sin(performance.now()/300+i)*.05,-.3)});
   if(p.tag)Social.tag(p,p.tag);txt+=`${p.n}: ${p.hp} hp<br>`}
- $('team').innerHTML=txt}
+ if(txt!==teamTxt){teamTxt=txt;$('team').innerHTML=txt}}
 // ================= WORLD LIFE: fires, light, NPCs, items, first-person arms, compass =================
 const FL=[0,1].map(()=>{const l=new THREE.PointLight(0xff9a50,0,30,2);scene.add(l);return l});
 const _m=new THREE.Matrix4(),_a=V(),_b=V(),_c=V(),_X=V(),_Y=V(),_Z=V();
@@ -654,11 +702,11 @@ const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADG
  net(dt);updatePeers(dt)}
 let it_near=null,last=performance.now();
 let frameDt=.016;const gripX=()=>(typeof Gear!=='undefined'?Gear.gripMul():1)*(typeof Weather!=='undefined'?Weather.gripMul():1)*(typeof Social!=='undefined'?Social.gripMul():1)*Mod.d.stam;
-function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt))}
+function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt));Sys.run('hazards',()=>Hazards.update(dt));Sys.run('team',()=>Team.update(dt));Sys.run('access',()=>Access.update(dt));Sys.run('tutorial',()=>Tutorial.update(dt))}
 let pRy=0,pRx=0,fpsN=0,fpsT=0,fpsEl=null;
 function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;Gfx.time.value=now/1000;Props.time.value=now/1000;
  ScoutShield.verify();
- if(P.on){if(typeof Lobby!=='undefined'&&Lobby.on)Lobby.leave();update(dt);Sys.run('expcam',()=>{if(typeof Death!=='undefined'&&Death.camera(camera,dt))return;if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro!=='undefined'&&Intro.camera&&Intro.camera(camera,dt))return;if(typeof Lobby!=='undefined'&&Lobby.camera(camera,dt))return;Exped.menuCam(camera,dt)})}
+ if(P.on){if(typeof Lobby!=='undefined'&&Lobby.on)Lobby.leave();update(dt);Sys.run('expcam',()=>{if(typeof Death!=='undefined'&&Death.camera(camera,dt))return;if(typeof PhotoMode!=='undefined'&&PhotoMode.camera(camera,dt))return;if(!Exped.camera(camera,dt))Gear.camera(camera,dt)})}else if(P.paused){updatePeers(dt);net(dt)}else{updatePeers(dt);net(dt);Sys.run('menucam',()=>{if(typeof Intro!=='undefined'&&Intro.camera&&Intro.camera(camera,dt))return;if(typeof Lobby!=='undefined'&&Lobby.camera(camera,dt))return;Exped.menuCam(camera,dt)})}
  updateWorld(dt);modules(dt);Gfx.sky.position.copy(camera.position);Props.cull(camera);
 
  // subtle motion blur from camera turn rate (post-processed quality only)
@@ -691,7 +739,7 @@ function dropSlot(i){const ki=P.bag[i];if(ki==null||P.rag)return;if(P.hand[0]||P
  const du=P.uses[i];P.bag[i]=null;P.uses[i]=null;invDirty=true;if(P.dig&&P.dig.slot===i)P.dig=null;if(P.use&&P.use.slot===i)cancelUse();mkItem(ki,V(fx,y,fz),du);msg('Dropped '+KINDS[ki].n,1.5);Evt.emit('item',{act:'drop'})}
 function moveSlot(i){if(P.rag||P.bag[i]==null)return;const lo=i<3?3:0,hi=i<3?7:3;let j=-1;for(let k=lo;k<hi;k++)if(P.bag[k]==null){j=k;break}
  if(j<0)j=lo;[P.bag[i],P.bag[j]]=[P.bag[j],P.bag[i]];[P.uses[i],P.uses[j]]=[P.uses[j],P.uses[i]];P.dig=null;cancelUse();invDirty=true;msg(i<3?'Moved to backpack':'Moved to hands',1.2)}
-function pickup(){const it=it_near;if(!it){if(typeof Gear!=='undefined'&&Gear.interactFire&&Gear.interactFire())return;return}const k=it.userData.k;
+function pickup(){const it=it_near;if(!it){if(typeof Gear!=='undefined'&&Gear.interactFire&&Gear.interactFire())return;if(typeof Gear!=='undefined'&&Gear.tryRevive&&Gear.tryRevive())return;if(typeof Social!=='undefined'&&Social.helpNearby&&Social.helpNearby())return;return}const k=it.userData.k;
  if(k.use==='case'){items.splice(items.indexOf(it),1);it_near=null;openCase(it);msg(k.msg,2.4);Evt.emit('item',{act:'pickup'});return}
  const slot=freeSlot();if(slot<0){msg(`Inventory full. Drop something: hold ${keyName(K.drop)} and press its slot key`,2.2);return}
  P.bag[slot]=it.userData.ki;P.uses[slot]=it.userData.uses==null?null:it.userData.uses;invDirty=true;it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
@@ -731,7 +779,7 @@ function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos
  P.rag={t:0,min:minT,cd:.2,y0:P.yaw,q:null};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;cancelUse(true);P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
  RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));{let c={};try{c=Exped.cos().lk||{}}catch(e){}RM.body.color.set(c.sh||'#e9e0b4');RM.limb.color.set(c.sk||'#ffa21c');RM.hand.color.set(c.sk||'#ffa21c')}RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
-function getUp(){if(P.down||P.death)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=floorAt(pel.x,pel.z,pel.y+1.2,pel.y-3);P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
+function getUp(){if(P.down||P.death)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=(()=>{for(const up of [1.2,2.4,4]){const f=floorAt(pel.x,pel.z,pel.y+up,pel.y-3);if(f!==null)return f}return null})();P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);if(fy===null){const d=sdf(P.p.x,P.p.y-EYE,P.p.z);if(d<.5){const g=grad(P.p.x,P.p.y-EYE,P.p.z);P.p.x+=g[0]*(.6-d);P.p.y+=g[1]*(.6-d);P.p.z+=g[2]*(.6-d)}}P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
 // first-person ragdoll camera: welded to the bean's head, so it tumbles, rolls and slams with the body. Mouse still looks around (clamped) on top.
 const _cu=V(),_cr=V(),_cf=V(),_cm=new THREE.Matrix4(),_cq=new THREE.Quaternion(),_cl=new THREE.Quaternion(),_ce=new THREE.Euler();
 function ragCam(dt){const R=P.rag;_cu.copy(rp[0]).sub(rp[2]).normalize();_cr.copy(rp[4]).sub(rp[3]);_cr.addScaledVector(_cu,-_cr.dot(_cu));if(_cr.lengthSq()<1e-6)_cr.set(Math.cos(P.yaw),0,-Math.sin(P.yaw));_cr.normalize();_cf.crossVectors(_cu,_cr);
@@ -782,11 +830,11 @@ function fallFx(dt,hang){
  lowSt-=dt;lowHp-=dt;
  if(P.st<20&&hang&&lowSt<=0){msg('Low stamina: find a ledge to rest',2);lowSt=12}
  if(P.hp<30&&P.hp>0&&lowHp<=0){msg('Low health: use a bandage or medkit',2.5);lowHp=20}}
-function onInput(code,rep){keys[code]=1;if(P.death)return;if(runLatched&&!S.runToggle){runLatched=false;keys[K.run]=0}if(code==='Escape'){runLatched=false;keys[K.run]=0}if(code===K.run&&S.runToggle&&!rep&&P.on){if(runLatched){runLatched=false;keys[code]=0}else runLatched=true}if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if((code==K.grab||code==K.grab2)&&!rep)gripDown(code);if(code==K.pickup&&!rep)pickup();
+function onInput(code,rep){keys[code]=1;if(P.death)return;if(runLatched&&!S.runToggle){runLatched=false;keys[K.run]=0}if(code==='Escape'){runLatched=false;keys[K.run]=0}if(code===K.run&&S.runToggle&&!rep&&P.on){if(runLatched){runLatched=false;keys[code]=0}else runLatched=true}if(code==='Escape'&&!rep){if(P.on){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu()}else if(Game.handlePauseEscape)Game.handlePauseEscape();return}if(!P.on)return;if(typeof PhotoMode!=='undefined'&&PhotoMode.input(code))return;Sys.run('team-in',()=>{Team.input(code,rep);Tutorial.input(code)});if((code==K.grab||code==K.grab2)&&!rep){const lc=Access.grabPress(code);if(lc!==null){onRelease(lc,true);return}gripDown(code)}if(code==K.pickup&&!rep)pickup();
  const si=[1,2,3,4,5,6,7].findIndex(n=>code===K['s'+n]);if(si>=0&&!rep){const i=si;if(keys[K.drop])dropSlot(i);else if(keys[K.swap])moveSlot(i);else beginUse(i)}
  if(code==K.limp&&!rep){if(!P.rag&&!P.mantle)startRag(P.v.clone(),1.2)}
  if(code==K.jump&&!rep){if(P.rag){if(P.rag.t>.8&&P.rag.spd<4){keys[K.jump]=0;getUp()}}else if(P.hand[0]||P.hand[1]){if(P.st>22)dyno();else msg('Too tired to lunge',.8)}}}
-function onRelease(code){if(code===K.run&&S.runToggle&&runLatched)return;keys[code]=0;if(code==K.grab||code==K.grab2){gripH[code]=0;if(!gripH[K.grab]&&!gripH[K.grab2]){P.grip=false;P.hand=[null,null];P.handLost=[0,0]}}}
+function onRelease(code,force){if(code===K.run&&S.runToggle&&runLatched)return;keys[code]=0;if(typeof PhotoMode!=='undefined')PhotoMode.release(code);if(typeof Team!=='undefined')Team.release(code);if((code==K.grab||code==K.grab2)&&!force&&Access.grabRelease(code))return;if(code==K.grab||code==K.grab2){gripH[code]=0;if(!gripH[K.grab]&&!gripH[K.grab2]){P.grip=false;P.hand=[null,null];P.handLost=[0,0]}}}
 addEventListener('keydown',e=>onInput(e.code,e.repeat));
 addEventListener('keyup',e=>onRelease(e.code));
 const clearKeys=()=>{for(const k in keys)keys[k]=0;runLatched=false};addEventListener('blur',clearKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()});
@@ -797,6 +845,8 @@ function fireMouseKey(type,code){try{window.dispatchEvent(new KeyboardEvent(type
 addEventListener('mousedown',e=>{if(!P.on||P.death)return;if(!document.pointerLockElement)renderer.domElement.requestPointerLock();e.preventDefault();fireMouseKey('keydown','Mouse'+e.button)});
 addEventListener('mouseup',e=>fireMouseKey('keyup','Mouse'+e.button));
 addEventListener('auxclick',e=>e.preventDefault());
+// Mouse wheel is bindable too: a notch fires a short press of 'WheelUp' / 'WheelDown' through the same key events.
+{let wt=0;addEventListener('wheel',e=>{if(!P.on||P.death||!e.deltaY)return;e.preventDefault();const t=performance.now();if(t-wt<120)return;wt=t;const c=e.deltaY<0?'WheelUp':'WheelDown';fireMouseKey('keydown',c);setTimeout(()=>fireMouseKey('keyup',c),90)},{passive:false})}
 addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('pointerlockerror',()=>msg('Click the game view to capture the mouse',3));
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&P.on&&!P.death){P.on=false;P.paused=true;show();if(Game.openPauseMenu)Game.openPauseMenu();return}show()});

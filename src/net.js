@@ -29,12 +29,15 @@ const Net={
     if(this.slots.filter(s=>!s.gone).length>=3){conn.on('open',()=>{conn.send({t:'full'});setTimeout(()=>conn.close(),400)});return}
     const slot={id:this.nextId++,conn,gone:false};this.slots.push(slot);
     const others=()=>this.slots.filter(o=>o!==slot&&!o.gone&&o.conn.open);
-    conn.on('open',()=>{conn.send({t:'welcome',id:slot.id,go:this.started,lvl:this.level,var:this.variant,hash:this.hash});this.onstatus('Player '+slot.id+' joined ('+this.count+'/3 friends)');if(typeof Evt!=='undefined')Evt.emit('netjoin',{id:slot.id})});
+    conn.on('open',()=>{conn.send({t:'welcome',id:slot.id,go:this.started,lvl:this.level,var:this.variant,hash:this.hash,dif:this.hostDiff(),mode:this.hostMode()});this.onstatus('Player '+slot.id+' joined ('+this.count+'/3 friends)');if(typeof Evt!=='undefined')Evt.emit('netjoin',{id:slot.id})});
     conn.on('data',m=>{if(!m||(m.t!=='s'&&m.t!=='x'))return;m.id=slot.id;for(const o of others())o.conn.send(m);this.onmsg(m)}); // host relays to the other guests
     const gone=()=>{if(slot.gone)return;slot.gone=true;for(const o of others())o.conn.send({t:'left',id:slot.id});this.onleft(slot.id);this.onstatus('Player '+slot.id+' left')};
     conn.on('close',gone);conn.on('error',gone)},
   // HOST: tell everyone the climb has started
-  startGame(info){if(this.role!=='host')return;if(info){this.level=info.lvl;this.variant=info.var;this.hash=info.hash||''}this.started=true;for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'go',lvl:this.level,var:this.variant,hash:this.hash})},
+  startGame(info){if(this.role!=='host')return;if(info){this.level=info.lvl;this.variant=info.var;this.hash=info.hash||''}this.started=true;for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'go',lvl:this.level,var:this.variant,hash:this.hash,dif:this.hostDiff(),mode:this.hostMode()})},
+  // the HOST decides the difficulty and daily/classic mode for the whole room; guests adopt them (in memory only, their saved choice comes back on leaving)
+  hostDiff(){return typeof DIFF!=='undefined'&&typeof Mod!=='undefined'?DIFF.indexOf(Mod.d):1},hostMode(){return typeof Mode!=='undefined'?Mode.kind:'classic'},
+  adoptHost(m){try{if(typeof DIFF!=='undefined'&&m.dif!=null&&DIFF[m.dif])Mod.d=DIFF[m.dif];if(m.mode==='daily'||m.mode==='classic')Mode.kind=m.mode}catch(e){}},
   // HOST: pick the expedition (level + variant) while friends are still in the lobby; guests are told straight away
   setLevel(lvl,variant){if(this.role!=='host')return;this.level=lvl;this.variant=variant;this.hash='';for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'lvl',lvl,var:variant})},
   // GUEST: join a room by its 4-digit code
@@ -45,8 +48,8 @@ const Net={
       p.on('error',e=>done?this.onstatus('Connection problem: '+((e&&e.type)||e)):fail(e));
       p.on('open',()=>{const c=p.connect(this.PFX+code,{reliable:true,serialization:'json'});this.conn=c;
         c.on('data',m=>{if(!m)return;
-          if(m.t==='welcome'){this.myId=m.id;if(m.lvl){this.level=m.lvl;this.variant=m.var;this.hash=m.hash||'';this.onlevel()}if(!done){done=true;clearTimeout(to);this.code=code;this.onstatus('Connected to host!');res()}if(m.go){this.started=true;this.onstart()}}
-          else if(m.t==='go'){if(m.lvl){this.level=m.lvl;this.variant=m.var;this.hash=m.hash||''}this.started=true;this.onstart()}
+          if(m.t==='welcome'){this.myId=m.id;this.adoptHost(m);if(m.lvl){this.level=m.lvl;this.variant=m.var;this.hash=m.hash||'';this.onlevel()}if(!done){done=true;clearTimeout(to);this.code=code;this.onstatus('Connected to host!');res()}if(m.go){this.started=true;this.onstart()}}
+          else if(m.t==='go'){this.adoptHost(m);if(m.lvl){this.level=m.lvl;this.variant=m.var;this.hash=m.hash||''}this.started=true;this.onstart()}
           else if(m.t==='lvl'){this.level=m.lvl;this.variant=m.var;this.hash='';this.onlevel()}
           else if(m.t==='full'){this.full=true;fail(new Error('That game is full (4 players max).'))}
           else if(m.t==='left')this.onleft(m.id);else if(m.t==='s'||m.t==='x')this.onmsg(m)});
@@ -54,7 +57,7 @@ const Net={
         c.on('error',e=>fail(e))})})},
   leave(){const was=this.role;for(const s of this.slots)try{s.conn.close()}catch{}
     try{this.conn&&this.conn.close()}catch{}try{this.peer&&this.peer.destroy()}catch{}
-    this.slots=[];this.peer=null;this.conn=null;this.role=null;this.code=null;this.started=false;this.hash='';this.nextId=2;this.myId=1;if(was)this.onleft('*')},
+    this.slots=[];this.peer=null;this.conn=null;this.role=null;this.code=null;this.started=false;this.hash='';this.nextId=2;this.myId=1;if(was){try{Mod.restore()}catch(e){}this.onleft('*')}},
   send(obj){obj.id=this.myId;
     if(this.role==='host'){for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send(obj)}
     else if(this.conn&&this.conn.open)this.conn.send(obj)}
