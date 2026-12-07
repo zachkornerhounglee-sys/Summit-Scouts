@@ -8,7 +8,7 @@
 //  tags     : name tags with health, a mic icon when someone is talking, and a rope icon
 // All traffic uses the generic {t:'x',k:kind,...} message (host relays it). Position/pose state still rides the regular 's' packet.
 const Social=(()=>{
- const X={emote:null,rope:null,helpT:0,pings:[],ropeLine:null,wheelOn:false,talking:false,voiceOn:false};
+ const X={emote:null,rope:null,helpT:0,helpCd:0,helpRx:0,pings:[],ropeLine:null,wheelOn:false,talking:false,voiceOn:false};
  const EM=[['wave','\u{1F44B}','Wave'],['cheer','\u{1F64C}','Cheer'],['point','\u{1F449}','Point'],['clap','\u{1F44F}','Clap'],['dance','\u{1F57A}','Dance'],['highfive','\u270B','High five'],['thumbs','\u{1F44D}','Thumbs up'],['sit','\u{1FA91}','Sit'],];
  const DUR={reach:2,wave:3.6,cheer:6,point:4,clap:5,dance:9,highfive:6,thumbs:4,sit:600,look:5};
  const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);let wheelEl,pingBox,sel=-1,cur=V(),root;
@@ -105,10 +105,11 @@ const Social=(()=>{
   a.needsUpdate=true
  }
  X.helpNearby=()=>{for(const [,p] of Ctx.peers){if(!p.dn&&(p.r||(p.h&&(p.h[0]||p.h[1])))&&p.g.position.distanceTo(Ctx.P.p)<3.6){X.help();return true}}return false};
- X.gripMul=()=>X.helpT>0?.5:1;
+ X.gripMul=()=>X.helpT>0?.2:1;   // a teammate's hand takes most of the strain off your grip
+ X.steady=()=>X.helpT>0;        // 'steadied' by a teammate: gusts can't rip you off, ice/rain barely slips you (see hazards.js / weather.js)
  // ---------- help & high five ----------
- X.help=()=>{const P=Ctx.P;let best=null,bd=3.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);const needs=!p.dn&&(p.r||(p.h&&(p.h[0]||p.h[1])));if(d<bd&&needs){bd=d;best=id}}
-  if(best===null){Ctx.msg('No one nearby needs a hand',1.6);return}if(P.st<10){Ctx.msg('Too tired to help',1.5);return}P.st-=5;Net.send({t:'x',k:'help',to:best,n:S.name});X.setEmote('reach');X.emote.k='reach';setTimeout(()=>{if(X.emote&&X.emote.k==='reach')X.emote=null},1300);Ctx.msg('You reach out a hand',1.5);Evt.emit('help',{id:best})};
+ X.help=()=>{const P=Ctx.P;if(X.helpCd>0)return;let best=null,bd=3.6;for(const [id,p] of Ctx.peers){const d=p.g.position.distanceTo(P.p);const needs=!p.dn&&(p.r||(p.h&&(p.h[0]||p.h[1])));if(d<bd&&needs){bd=d;best=id}}
+  if(best===null){Ctx.msg('No one nearby needs a hand',1.6);return}if(P.st<10){Ctx.msg('Too tired to help',1.5);return}P.st-=6;X.helpCd=1.5;Net.send({t:'x',k:'help',to:best,n:S.name});X.setEmote('reach');X.emote.k='reach';setTimeout(()=>{if(X.emote&&X.emote.k==='reach')X.emote=null},1300);Ctx.msg('You reach out a hand',1.5);Evt.emit('help',{id:best})};
  // ---------- voice ----------
  const V2={calls:new Map(),roster:[],stream:null};
  X.voiceStart=async()=>{if(X.voiceOn||!Net.open)return;if(typeof S.voiceMode==='undefined'||S.voiceMode==='off')return;
@@ -132,7 +133,13 @@ const Social=(()=>{
   switch(m.k){
    case 'ping':addPing(V(...m.p),m.id,m.n||'Scout',m.c||'#ffd27a');Ctx.msg((m.n||'Scout')+' pinged a spot',1.4);break;
    case 'rope':if(m.to===Net.myId){if(m.on){X.rope={id:m.id};Ctx.msg('Roped to '+(m.n||'a teammate'),2);if(typeof Sfx!=='undefined')Sfx.rope('click')}else if(X.rope&&X.rope.id===m.id){X.rope=null;Ctx.msg('Rope untied',1.5)}}break;
-   case 'help':if(m.to===Net.myId){P.st=Math.min(P.stMax,P.st+18);X.helpT=5;Ctx.msg((m.n||'A teammate')+' gives you a hand!',2.5);Evt.emit('helped',{});if(P.rag&&Ctx.getUp)Ctx.getUp()}break;
+   case 'help':if(m.to===Net.myId){
+    // A real boost: the refill scales with how spent you are (+30 when fresh .. +65 when empty), grip drain drops to 20% and you are 'steadied' for 12 s.
+    // A second hand within 10 s of the last is only a small top-up, so two friends can't pass free stamina back and forth forever.
+    const fresh=X.helpRx<=0,gain=fresh?30+Math.max(0,1-P.st/P.stMax)*35:8;
+    P.st=Math.min(P.stMax,P.st+gain);
+    if(fresh){X.helpT=12;X.helpRx=10;P.slipT=0;P.handLost=[0,0];if(!P.rag)P.regrab=0}else X.helpT=Math.max(X.helpT,4);
+    Ctx.msg((m.n||'A teammate')+' gives you a hand! +'+Math.round(gain)+' stamina'+(fresh?', steady grip for 12 s':''),3);Evt.emit('helped',{});if(P.rag&&Ctx.getUp)Ctx.getUp()}break;
    case 'talk':if(peer)peer.talk=!!m.on;break;
    case 'roster':V2.roster=m.list;if(X.voiceOn)callAll();break;
    case 'summit':Evt.emit('peerSummit',m);break;
@@ -141,7 +148,7 @@ const Social=(()=>{
    default:if(typeof Gear!=='undefined')Gear.recv(m)
   }};
  // ---------- per frame ----------
- X.update=dt=>{if(!wheelEl)ui();const P=Ctx.P;X.helpT=Math.max(0,X.helpT-dt);
+ X.update=dt=>{if(!wheelEl)ui();const P=Ctx.P;X.helpT=Math.max(0,X.helpT-dt);X.helpCd=Math.max(0,X.helpCd-dt);X.helpRx=Math.max(0,X.helpRx-dt);
   if(P.on){const e=X.emote;if(e&&e.k!=='reach'){const moved=P.groundT<=0||P.hand[0]||P.hand[1]||P.rag||(typeof keys!=='undefined'&&(keys[S.keys.fwd]||keys[S.keys.back]||keys[S.keys.left]||keys[S.keys.right]))&&e.k!=='dance'&&e.k!=='clap';if(moved&&performance.now()-e.t0>400)X.emote=null}
    X.curEmote();updatePings(dt);stepRope(dt)}
   else if(X.ropeLine)X.ropeLine.visible=false;

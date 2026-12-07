@@ -36,7 +36,8 @@ const Hazards=(()=>{
  function windiness(){const W=typeof Weather!=='undefined'?Weather:null;if(!W)return 0;const P=Ctx.P,ex=clamp(P.p.y/Math.max(60,Ctx.PEAK||150),.15,1);
   let w=W.st.wind*.8+W.st.storm*.5;if(Zone.level===6)w+=.35;if(Zone.level===2&&W.state==='wind')w+=.2;return clamp(w*(.45+.55*ex),0,1)*(typeof Mod!=='undefined'?clamp(.5+Mod.d.wx*.35,.5,1.4):1)}
  H.enabled=()=>(typeof S!=='undefined'?S.hazards!==false:true)&&!(typeof Tutorial!=='undefined'&&Tutorial.on);
- H.braced=()=>{const K=S.keys;return !!(Ctx&&Ctx.keys&&Ctx.keys[K.back])};
+ const steady=()=>typeof Social!=='undefined'&&Social.steady&&Social.steady();   // a teammate just gave you a hand
+ H.braced=()=>{const K=S.keys;return steady()||!!(Ctx&&Ctx.keys&&Ctx.keys[K.back])};
  // ---- ice: how slippery is the rock under your hands? 0..1 ----
  function iceAmount(){const W=typeof Weather!=='undefined'?Weather:null,G=typeof Gear!=='undefined'?Gear:null;if(!W||!G||!G.icy)return 0;      // Gear decides WHICH rock is icy
   const frost=clamp((W.snowAmt||0)*.6+W.st.cold/22*.4+(Zone.level===3?.2:0),0,1);return clamp(.45+frost*.55,0,1)}                          // weather decides how bad
@@ -62,7 +63,7 @@ const Hazards=(()=>{
   if(H.gust>.05&&!roofed){const brace=H.braced()?.5:1,k=H.gust*brace;
    if(hang){
     P.st-=(two?3:7)*k*dt;                                              // clinging against the wind costs effort
-    if(k>.42&&performance.now()/1000-lastGust>1.1&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){   // pitons are a safe place to sit out a gust
+    if(k>.42&&performance.now()/1000-lastGust>1.1&&!steady()&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){   // pitons are a safe place to sit out a gust
      const idx=two?(Math.random()<.5?0:1):(P.hand[0]?0:1);
      if(two){if(k>.62){P.hand[idx]=null;P.handLost[idx]=0;P.hl=P.hl||[0,0];P.hl[idx]=.7;P.v.x+=H.dirX*1.4;P.v.z+=H.dirZ*1.4;lastGust=performance.now()/1000;Ctx.msg('A gust tears a hand off the hold!',1.5);if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump(220,.12,.3)}}
      else{P.hand=[null,null];P.handLost=[0,0];P.regrab=.5;P.v.x+=H.dirX*2.4;P.v.z+=H.dirZ*2.4;P.v.y-=1;lastGust=performance.now()/1000;Ctx.msg('The gust rips you off the wall!',1.8);Evt.emit('slip')}
@@ -70,7 +71,7 @@ const Hazards=(()=>{
    }else if(!P.mantle){P.v.x+=H.dirX*k*5.2*dt;P.v.z+=H.dirZ*k*5.2*dt}   // on the ground or in the air a gust just shoves
   }
   // ice
-  const iceT=hang?iceAmount():0;H.ice+=(iceT-H.ice)*Math.min(1,dt*2);
+  const iceT=hang&&!steady()?iceAmount():0;H.ice+=(iceT-H.ice)*Math.min(1,dt*2);
   if(hang&&H.ice>.25&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){
    const axe=typeof Gear!=='undefined'&&!!Gear.axe;P.st-=H.ice*(axe?.35:1.1)*dt;
    if(P.st>4&&Math.random()<H.ice*(axe?.004:.022)*(two?.5:1)*dt*60*.12){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;Ctx.msg('Ice! Your hands slip!',1.2);Evt.emit('slip')}}

@@ -516,11 +516,17 @@ function mkAvatar(col,hat,cos){const h=makeHiker(col,hat,cos);if(!h)return mkAva
 try{const d0=Anim.dress;if(typeof d0==='function'&&!d0.__lk){const f=function(h,c){const r=d0.apply(this,arguments);try{if(h&&h.look)h.look(c)}catch(e){}return r};f.__lk=1;Anim.dress=f}}catch(e){}   // every dress() call (menu preview, lobby, summit pose) also applies the customised look
 function tag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 36px sans-serif';x.textAlign='center';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=6;x.strokeText(name,128,44);x.fillText(name,128,44);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:(()=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})(),depthTest:false,fog:false}));s.scale.set(2.4,.6,1);s.position.y=2.5;return s}
-Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>{if(!Team.recv(m))Social.recv(m)});return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);peers.set(m.id,p)}
- p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=m.y;p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H){Anim.dress(H,m.cs);H.look(m.cs)}}}};
+Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>{if(!Team.recv(m))Social.recv(m)});return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);g.rotation.y=wrapA(m.y);p.ty=g.rotation.y;peers.set(m.id,p)}
+ p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=wrapA(m.y);p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H){Anim.dress(H,m.cs);H.look(m.cs)}}}};
 Net.onleft=id=>{if(typeof Lobby!=='undefined')Lobby.left(id);const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
-let sendT=0,pkN=0;function net(dt){sendT+=dt;if(!Net.open||sendT<.066)return;sendT=0;
- Net.send({t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+P.yaw.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0,...((pkN++%15===0)?{cs:Exped.cos(),md:Mode.kind}:{})})}
+let sendT=0,pkN=0,netYawV=0;
+// heading other players see. Normally the camera yaw (wrapped). While ragdolled the camera yaw is just mouse-look on top of a tumbling camera (it swings around y0 +/- 1.5 rad),
+// so use the direction the body is actually lying (pelvis -> head, flattened), low-passed so a tumble can't flick everyone else's view of you around.
+function netYaw(dt){if(P.rag&&typeof rp!=='undefined'&&rp[0]&&rp[2]){const hx=rp[0].x-rp[2].x,hz=rp[0].z-rp[2].z;if(P.rag.hy===undefined)P.rag.hy=wrapA(P.rag.y0!==undefined?P.rag.y0:P.yaw);
+  if(Math.hypot(hx,hz)>.35){const t=Math.atan2(-hx,-hz);P.rag.hy=wrapA(P.rag.hy+wrapA(t-P.rag.hy)*(1-Math.exp(-4*dt)))}netYawV=P.rag.hy;return netYawV}
+ netYawV=wrapA(P.yaw);return netYawV}
+function net(dt){sendT+=dt;const ny=netYaw(dt);if(!Net.open||sendT<.066)return;sendT=0;
+ Net.send({t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+ny.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0,...((pkN++%15===0)?{cs:Exped.cos(),md:Mode.kind}:{})})}
 const UP=V(0,1,0);
 let teamTxt='';
 function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=performance.now();
@@ -529,7 +535,7 @@ function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=perfor
   // lying bodies: network position is the HEAD, so head-minus-EYE puts the model's pivot ~1.4 m below the floor. Lift it onto the surface (floor probe throttled per peer).
   if(p.r||p.dn){p._fc=(p._fc||0)-dt;if(p._fc<=0){p._fc=.12+Math.random()*.06;let f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+.35,p.tp.y-3);if(f===null)f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+1.6,p.tp.y-3);p._fl=f}
    if(p._fl!=null&&p.tp.y<p._fl+.3)p.tp.y=p._fl+.3}else p._fl=null;
-  p.g.position.lerp(p.tp,k);p.g.rotation.y+=(p.ty-p.g.rotation.y)*k;p.g.rotation.order='YXZ';p.g.rotation.x+=((p.r?-1.45:0)-p.g.rotation.x)*k;const H=p.g.userData.hiker;
+  p.g.position.lerp(p.tp,k);{const dyw=wrapA(p.ty-p.g.rotation.y),mx=(p.r?5:22)*dt;p.g.rotation.y=wrapA(p.g.rotation.y+clamp(dyw*(p.r?1-Math.exp(-6*dt):k),-mx,mx))}p.g.rotation.order='YXZ';p.g.rotation.x+=((p.r?-1.45:0)-p.g.rotation.x)*k;const H=p.g.userData.hiker;
   if(H){Sys.run('peeranim',()=>Anim.peer(p,dt))}
   else p.g.userData.hands.forEach((h,i)=>{if(p.h[i])h.position.copy(V(...p.h[i])).sub(p.g.position).applyAxisAngle(UP,-p.g.rotation.y);else h.position.set(i?.55:-.55,1.1+Math.sin(performance.now()/300+i)*.05,-.3)});
   if(p.tag)Social.tag(p,p.tag);txt+=`${p.n}: ${p.hp} hp<br>`}

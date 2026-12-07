@@ -47,7 +47,7 @@ const Weather=(()=>{
  const _f={x:0,z:0};
  W.gust=(dt,hang)=>{const P=Ctx.P,ex=clamp(P.p.y/(PEAK||150),.1,1),g=Math.max(0,Math.sin(tAcc*.8)*Math.sin(tAcc*1.9+1)),k=W.st.wind*W.st.wind*(3.2+4*W.st.storm)*(.35+.65*ex)*(.5+g)*(hang?.35:1);
   _f.x=Math.cos(windDir)*k;_f.z=Math.sin(windDir)*k;return _f};
- W.slip=(dt,two)=>{const P=Ctx.P,s=W.st,d=typeof Mod!=='undefined'?Mod.d:{stam:1};const wetness=W.wetAmt*.9+W.snowAmt*.35+s.storm*.15,low=1+Math.max(0,1-P.st/60)*2.4,rate=wetness*.045*low*(two?.55:1.2)*(d.stam||1)*(typeof Gear!=='undefined'?Gear.slipMul():1);
+ W.slip=(dt,two)=>{const P=Ctx.P,s=W.st,d=typeof Mod!=='undefined'?Mod.d:{stam:1};const wetness=W.wetAmt*.9+W.snowAmt*.35+s.storm*.15,low=1+Math.max(0,1-P.st/60)*2.4,rate=wetness*.045*low*(two?.55:1.2)*(d.stam||1)*(typeof Gear!=='undefined'?Gear.slipMul():1)*(typeof Social!=='undefined'&&Social.steady&&Social.steady()?.12:1);
   if(P.st<4||(wetness<.12&&!(typeof Gear!=='undefined'&&Gear.icy)))return false;return Math.random()<rate*dt};
  W.visibility=()=>clamp(1-W.st.fog*.7-W.st.storm*.25-W.st.snow*.3-W.st.rain*.1,.15,1);
  W.set=s=>{W.forced=s&&PRE[s]?s:null};

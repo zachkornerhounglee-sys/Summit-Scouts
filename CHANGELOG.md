@@ -1,3 +1,12 @@
+## v1.7.5: Stronger helping hand
+- Giving a teammate a hand is now a real boost. It refills 30 to 65 stamina depending on how spent they are (was a flat 18): the emptier they are, the more it gives.
+- The helped player's grip drain drops to 20% for 12 s (was 50% for 5 s) and they are steadied for that time: gusts can't rip them off the wall, icy and wet rock barely slips them, and they can regrab straight away.
+- To stop two friends passing free stamina back and forth, a second hand within 10 s of the last is only a small top-up. Giving a hand costs 6 stamina and has a short cooldown.
+
+## v1.7.4: Multiplayer spin fix
+- Fixed other players spinning around rapidly in multiplayer: facing angles are now wrapped and smoothed the short way round, so turning across the +/-180 degree seam, getting up from a ragdoll, or joining a game after the host has turned a lot no longer makes a teammate whirl.
+- Fixed ragdolled teammates looking like they spin: a downed scout now lies in the direction the body is actually lying (smoothed) instead of following the player's free mouse-look, and turns more gently.
+
 ## v1.7.3: Swim fix
 - Swim cutscene no longer goes through the ground: a route is planned from the splash point to the landing zone that stays in water or over ground, the camera follows the seabed and shore height, and where the landing ledge is a cliff the camera glides up and over it instead of through it.
 

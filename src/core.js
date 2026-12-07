@@ -8,6 +8,7 @@ const Sys={off:{},err:{},run(n,f){if(this.off[n])return;try{f()}catch(e){this.er
 const RNG=seed=>{let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}};
 const hash32=str=>{let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
 const clamp=(x,a,b)=>x<a?a:x>b?b:x,lerp=(a,b,t)=>a+(b-a)*t,sstep=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const wrapA=a=>{a=+a;return isFinite(a)?a-Math.PI*2*Math.floor((a+Math.PI)/(Math.PI*2)):0};   // any angle -> (-PI, PI]; use for yaw that is sent over the network or lerped
 const Cal={
   day(){const d=new Date();return d.getUTCFullYear()*10000+(d.getUTCMonth()+1)*100+d.getUTCDate()},
   week(){const d=new Date(),t=Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()),y=Date.UTC(d.getUTCFullYear(),0,1);return d.getUTCFullYear()*100+Math.floor((t-y)/6048e5)},
