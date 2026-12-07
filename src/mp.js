@@ -4,8 +4,7 @@
 //  player list: hold Tab for the room code, everybody's altitude, health and ping
 //  markers   : teammates who are off-screen get an edge arrow with their name and distance
 //  invite    : opening the game with ?room=1234 fills in (and joins) that room
-// `main.js` starts its animation loop before this optional UI module is loaded.
-// Use `var` so early `typeof MP` guards are safe during startup (no const TDZ).
+// Load this module before main.js; var also keeps early optional checks safe if a partial loader is used.
 var MP=(()=>{
  const X={};let box,logEl,inp,listEl,markEl,btn,typing=false,lastSent=0,pingT=0,listT=0,showList=false,joinedNote=0;
  const rtt=new Map(),held=new Set(),mk=new Map(),rate=new Map(),lines=[];

@@ -113,3 +113,9 @@ Newest first. The same entries appear in the game under **Update log** (main men
 - No more parachute: you free-fall all the way into the sea.
 - A headwind wall stops you flying toward the island, so you always splash down and swim ashore.
 
+
+
+## Startup fix — 8 December 2026
+- Load the multiplayer UI module before `main.js`, so the animation loop cannot call it before initialization.
+- Declare `MP` with `var` as an additional startup-safety measure for fallback / partial script loading.
+- Rebuilt `dist/game.js` from the corrected source order.
