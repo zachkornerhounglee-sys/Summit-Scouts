@@ -340,7 +340,9 @@ async function buildProps(){
  for(const f of FEAT)if(f.k==='badge')mkBadge(f);
  // the campfire at the very top
  {const sf=FEAT.find(f=>f.k==='summitfire');SUMFIRE=null;if(sf){const y=floorAt(sf.x,sf.z,sf.y+3,sf.y-4);if(y!==null){const o=prop('campfire',2.1,sf.x,sf.z,y,rnd()*6.28,1.5),fl=[];if(o)o.traverse(c=>{if(c.isMesh&&/flame/.test(c.name))fl.push(c)});const py=o?o.position.y:y,sp=Props.sparks(26,0xffa050);sp.position.set(sf.x,py,sf.z);worldGroup.add(sp);
-   const fr={pos:new THREE.Vector3(sf.x,py+.2,sf.z),flames:fl,sparks:sp,ph:rnd()*6};FIRES.push(fr);SUMFIRE=fr}}}
+   const fr={pos:new THREE.Vector3(sf.x,py+.2,sf.z),flames:fl,sparks:sp,ph:rnd()*6};
+   if(LEVEL.id<LEVELS.length){fr.cold=true;fl.forEach(m=>{m.visible=false});sp.visible=false}   // the summit beacon is UNLIT: the whole team has to be up here, then someone lights it to move on (last level: no next map, it stays lit)
+   FIRES.push(fr);SUMFIRE=fr}}}
 }
 function clearWorld(){P.down=null;if(typeof Death!=='undefined')Death.abort();endRag&&P&&endRag(true);for(const o of [...worldGroup.children]){worldGroup.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose()})}
  Props.chunks.length=0;items.length=0;FIRES.length=0;CAMPS.length=0;BADGES.length=0;LAVA=[];terrainMesh=null;Scenery.upd=null;SUMFIRE=null;it_near=null;
@@ -369,6 +371,8 @@ async function setLevel(id,variant,say,keep){
   Evt.emit('levelReady',{id,variant});
   if(keep)Object.assign(P,{hp:Math.max(P.hp,75),st:100,te:100,tumble:0,mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0});   // one continuous run: you keep your pack, hunger and most of your health
   else Object.assign(P,{inv:[],hp:100,st:100,hu:100,te:100,tumble:0,hand:[null,null],mantle:null,summit:false,time:0,badges:0,cp:null,compass:0,rope:0,bag:new Array(7).fill(null),uses:new Array(7).fill(null),cd:{}});P.dig=null;P.p.copy(SPAWN);P.v.set(0,0,0);invDirty=true;if(typeof ScoutShield!=='undefined')ScoutShield.reset();
+  if(keep){P.yaw=Math.atan2(-(PX-SPAWN.x),-(PZ-SPAWN.z));P.pitch=0}   // continuing the run: you arrive facing the next mountain, as if it rose out of the mist in front of you
+  if(typeof Summit!=='undefined')Summit.reset();
   menuCam();
  }catch(e){console.error(e);Game.error=String(e&&e.message||e);banner('Level failed to build: '+Game.error);LV.busy=false;ld.classList.add('hide');return false}
  loadPg(.98,'Ready');LV.busy=false;ld.classList.add('hide');return true}
@@ -503,6 +507,23 @@ function refreshHands(dt){const[u,r]=wallBasis(),n0=V();let cnt=0;
   else if(old&&!blocked){P.handLost[i]=(P.handLost[i]||0)+dt;if(P.handLost[i]<.4){n0.add(old.n);cnt++}else{P.hand[i]=null;P.handLost[i]=0}}
   else{P.hand[i]=null;P.handLost[i]=0}}
  if(cnt&&n0.lengthSq()>.001)P.wn.lerp(n0.normalize(),1-Math.exp(-dt*13)).normalize()}
+// ---- mantle (pull up onto a ledge) ----
+// A ledge counts if its top is STANDABLE (same limit the ground uses, WALK_NY=.5; MANTLE_NY a touch above it). Flatness is measured from four floor probes around the spot instead of one
+// noisy sdf gradient, and the old "must be flatter than 32 degrees" rule is gone, so sloped, lumpy grass lips and shallow shelves work. It also probes along the look direction and a
+// little to each side of the wall direction, because the wall normal is noisy where a grassy lip meets the rock.
+const MANTLE_NY=.56;
+function mantleSpot(ax,az,feet,hiY){
+ const lh=floorAt(ax,az,hiY,feet-.3);if(lh===null||lh<feet+.2||lh>feet+EYE+.4)return null;      // top within reach: from the knees to a little above the eyes
+ const r=.32,hs=[];for(const o of [[r,0],[-r,0],[0,r],[0,-r]]){const h=floorAt(ax+o[0],az+o[1],lh+.8,lh-.8);if(h===null)return null;hs.push(h)}   // solid on all sides = not a spike or the very edge of a drop
+ const gx=(hs[0]-hs[1])/(2*r),gz=(hs[2]-hs[3])/(2*r);if(1/Math.sqrt(1+gx*gx+gz*gz)<MANTLE_NY)return null;   // upward normal of the top
+ if(sdf(ax,lh+.85,az)<.35||sdf(ax,lh+1.7,az)<.35)return null;                                      // room for a body
+ return lh}
+function findMantle(){
+ let wx=-P.wn.x,wz=-P.wn.z;const L=Math.hypot(wx,wz);if(L<.25){wx=-Math.sin(P.yaw);wz=-Math.cos(P.yaw)}else{wx/=L;wz/=L}
+ const lx=-Math.sin(P.yaw),lz=-Math.cos(P.yaw),feet=P.p.y-EYE,hi=P.p.y+.5,dirs=[[wx,wz]];if(Math.hypot(wx-lx,wz-lz)>.35)dirs.push([lx,lz]);
+ for(const d of dirs)for(const side of [0,.45,-.45])for(let dd=.45;dd<=2.2;dd+=.2){
+  const ax=P.p.x+d[0]*dd-d[1]*side,az=P.p.z+d[1]*dd+d[0]*side,lh=mantleSpot(ax,az,feet,hi);if(lh!==null)return{x:ax,y:lh,z:az}}
+ return null}
 function dyno(){const dir=look(P.yaw,P.pitch);P.hand=[null,null];P.handLost=[0,0];P.regrab=.45;P.st-=19*FX.D*(1+P.W*.03);P.v.set(dir.x*6.5,5.5+Math.max(0,dir.y)*4,dir.z*6.5);Evt.emit('dyno')}
 function respawn(){P.down=null;endRag(true);P.dig=null;cancelUse(true);Object.assign(P,{hp:100,st:100,hu:Math.max(P.hu,60),te:100,tumble:0,hand:[null,null],mantle:null});
 P.p.copy(Mod.d.id==='expert'?SPAWN:(P.cp||SPAWN));P.v.set(0,0,0);if(typeof ScoutShield!=='undefined')ScoutShield.reset();Evt.emit('respawn')}   // back to the last campfire you rested at
@@ -516,9 +537,9 @@ function mkAvatar(col,hat,cos){const h=makeHiker(col,hat,cos);if(!h)return mkAva
 try{const d0=Anim.dress;if(typeof d0==='function'&&!d0.__lk){const f=function(h,c){const r=d0.apply(this,arguments);try{if(h&&h.look)h.look(c)}catch(e){}return r};f.__lk=1;Anim.dress=f}}catch(e){}   // every dress() call (menu preview, lobby, summit pose) also applies the customised look
 function tag(name){const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.font='bold 36px sans-serif';x.textAlign='center';x.fillStyle='#fff';x.strokeStyle='#000';x.lineWidth=6;x.strokeText(name,128,44);x.fillText(name,128,44);
  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:(()=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})(),depthTest:false,fog:false}));s.scale.set(2.4,.6,1);s.position.y=2.5;return s}
-Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}Sys.run('social-recv',()=>{if(!Team.recv(m))Social.recv(m)});return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);g.rotation.y=wrapA(m.y);p.ty=g.rotation.y;peers.set(m.id,p)}
+Net.onmsg=m=>{if(m.t==='x'){if(m.k==='lobby'){if(typeof Lobby!=='undefined')Lobby.recv(m);return}if(m.k==='sumask'||m.k==='sumlit'||m.k==='sumno'){if(typeof Summit!=='undefined')Summit.recv(m);return}if(typeof m.k==='string'&&m.k[0]==='$'){if(typeof MP!=='undefined')MP.recv(m);return}Sys.run('social-recv',()=>{if(!Team.recv(m))Social.recv(m)});return}let p=peers.get(m.id);if(!p){const g=mkAvatar(new THREE.Color(m.c),new THREE.Color(m.k),m.cs);const tg=Social.makeTag(m.n);g.add(tg);p={g,tag:tg,tp:V(),ty:0,h:[null,null],n:m.n,c:m.c,hp:100,csKey:m.cs?JSON.stringify(m.cs):''};g.position.set(m.p[0],m.p[1]-EYE,m.p[2]);g.rotation.y=wrapA(m.y);p.ty=g.rotation.y;peers.set(m.id,p);if(typeof MP!=='undefined')MP.joined(p)}
  p.seen=performance.now();p.tp.set(m.p[0],m.p[1]-EYE,m.p[2]);p.ty=wrapA(m.y);p.h=m.h;p.hp=m.hp;p.n=m.n;p.r=m.r;p.dn=m.dn||0;p.lm=m.lm||0;p.a=m.a||null;p.s=m.s;p.w=m.w;p.gd=m.gd;if(m.sl)p.slipHint=true;if(m.cs){const k=JSON.stringify(m.cs);if(k!==p.csKey){p.csKey=k;const H=p.g.userData.hiker;if(H){Anim.dress(H,m.cs);H.look(m.cs)}}}};
-Net.onleft=id=>{if(typeof Lobby!=='undefined')Lobby.left(id);const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
+Net.onleft=id=>{if(typeof Lobby!=='undefined')Lobby.left(id);const kill=i=>{const p=peers.get(i);if(p){scene.remove(p.g);peers.delete(i);if(id!=='*'&&typeof MP!=='undefined')MP.left(p.n)}};if(id==='*')[...peers.keys()].forEach(kill);else kill(id)};
 let sendT=0,pkN=0,netYawV=0;
 // heading other players see. Normally the camera yaw (wrapped). While ragdolled the camera yaw is just mouse-look on top of a tumbling camera (it swings around y0 +/- 1.5 rad),
 // so use the direction the body is actually lying (pelvis -> head, flattened), low-passed so a tumble can't flick everyone else's view of you around.
@@ -530,7 +551,8 @@ function net(dt){sendT+=dt;const ny=netYaw(dt);if(!Net.open||sendT<.066)return;s
 const UP=V(0,1,0);
 let teamTxt='';
 function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=performance.now();
- for(const [id,p] of peers)if(p.seen&&nowT-p.seen>6000){scene.remove(p.g);peers.delete(id)}
+ for(const [id,p] of peers)if(p.seen&&nowT-p.seen>6000){scene.remove(p.g);peers.delete(id);if(typeof MP!=='undefined')MP.left(p.n,'lost connection')}
+ if(typeof MP!=='undefined')MP.frame(dt);
  for(const p of peers.values()){
   // lying bodies: network position is the HEAD, so head-minus-EYE puts the model's pivot ~1.4 m below the floor. Lift it onto the surface (floor probe throttled per peer).
   if(p.r||p.dn){p._fc=(p._fc||0)-dt;if(p._fc<=0){p._fc=.12+Math.random()*.06;let f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+.35,p.tp.y-3);if(f===null)f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+1.6,p.tp.y-3);p._fl=f}
@@ -605,8 +627,8 @@ function updateWorld(dt){const cp=camera.position,T=Props.time.value;if(FX.k==='
  for(const b of BADGES){if(b.got)continue;b.g.rotation.y+=dt*1.6;b.g.position.y+=Math.sin(T*2.2+b.ph)*.004;if(P.on&&b.g.position.distanceToSquared(P.p)<2.6*2.6){b.got=true;b.g.visible=false;P.badges++;Prog.badge(LV.id,P.badges,BADGES.length);msg(`Scout badge collected! ${P.badges}/${BADGES.length}`,2.5);thump(520,.18,.25)}}
  for(const it of items){const fr=it.userData.far||150,vis=it.position.distanceToSquared(cp)<fr*fr;it.visible=vis;if(vis&&it.userData.k.use!=='case'){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
  for(const c of CAMPS)c.visible=c.userData.c.distanceToSquared(cp)<230*230;
- for(const f of FIRES){const near=f.pos.distanceToSquared(cp)<95*95;f.sparks.visible=near;if(near){f.sparks.userData.update(dt);f.flames.forEach((m,i)=>{const s=1+Math.sin(T*14+f.ph+i*2)*.14+Math.sin(T*23+i*1.7)*.08;m.scale.set(1+(s-1)*.45,s,1+(s-1)*.45);m.rotation.y=Math.sin(T*3+i)*.25})}}
- const cand=FIRES.map(f=>({f,d:f.pos.distanceToSquared(cp)})).filter(c=>c.d<85*85).sort((x,y)=>x.d-y.d);
+ for(const f of FIRES){if(f.cold){f.sparks.visible=false;continue}const near=f.pos.distanceToSquared(cp)<95*95;f.sparks.visible=near;if(near){f.sparks.userData.update(dt);f.flames.forEach((m,i)=>{const s=1+Math.sin(T*14+f.ph+i*2)*.14+Math.sin(T*23+i*1.7)*.08;m.scale.set(1+(s-1)*.45,s,1+(s-1)*.45);m.rotation.y=Math.sin(T*3+i)*.25})}}
+ const cand=FIRES.map(f=>({f,d:f.pos.distanceToSquared(cp)})).filter(c=>!c.f.cold&&c.d<85*85).sort((x,y)=>x.d-y.d);
  const UPL=Gfx.terrainMat.uniforms.uPL.value;
  FL.forEach((l,i)=>{const c=cand[i];if(c){l.position.set(c.f.pos.x,c.f.pos.y+1.1,c.f.pos.z);l.intensity=6*(1+Math.sin(T*17+i*3)*.12+Math.sin(T*31+c.f.ph)*.08)*Math.min(1,(85-Math.sqrt(c.d))/35);UPL[i].set(l.position.x,l.position.y,l.position.z,l.intensity*.6)}else{l.intensity=0;UPL[i].set(0,-999,0,0)}});
 
@@ -632,11 +654,9 @@ function update(dt){tAcc+=dt;frame++;
  if(P.grip&&!P.mantle&&!P.rag&&P.regrab<=0&&P.st>=3){if(P.hand[0]||P.hand[1])refreshHands(dt);else if(frame%2==0)tryGrip()}
  if(!P.grip&&(P.hand[0]||P.hand[1]))P.hand=[null,null];
  if(P.hand[0]||P.hand[1])P.hangT=.3;else P.hangT-=dt;
- // mantle: climbing up with a flat ledge just ahead & below eye level -> pull yourself over it
- if(P.grip&&P.hangT>0&&!P.mantle&&!P.rag&&keys[K.fwd]&&!Claw.st&&P.st>=12&&P.wn.y>-.3){let dx=-P.wn.x,dz=-P.wn.z;const L=Math.hypot(dx,dz);if(L<.25){dx=-Math.sin(P.yaw);dz=-Math.cos(P.yaw)}else{dx/=L;dz/=L}
-  for(let dd=.5;dd<=2;dd+=.2){const ax=P.p.x+dx*dd,az=P.p.z+dz*dd,feet=P.p.y-EYE,lh=floorAt(ax,az,P.p.y+.4,feet-.3);
-   if(lh!==null&&lh>feet+.2&&lh<feet+1.6&&sdf(ax,lh+.9,az)>.5&&sdf(ax,lh+1.7,az)>.5&&grad(ax,lh-.05,az)[1]>.85){const l2=floorAt(ax+dx*.5,az+dz*.5,lh+.6,lh-.6);
-    if(l2!==null){P.mantle={t:0,f:P.p.clone(),t2:V(ax,lh+EYE+.15,az)};P.hand=[null,null];P.handLost=[0,0];P.regrab=1.1;P.st-=14*(1+P.W*.04);P.v.set(0,0,0);msg('Pull up!',.8);Evt.emit('mantle');break}}}}
+ // mantle: pressing forward while hanging with a standable ledge just ahead -> pull yourself over it (detection: findMantle, above)
+ if(P.grip&&P.hangT>0&&!P.mantle&&!P.rag&&keys[K.fwd]&&!Claw.st&&P.st>=12&&P.wn.y>-.3&&(frame&1)===0){const mt=findMantle();
+  if(mt){P.mantle={t:0,f:P.p.clone(),t2:V(mt.x,mt.y+EYE+.15,mt.z)};P.hand=[null,null];P.handLost=[0,0];P.regrab=1.1;P.st-=14*(1+P.W*.04);P.v.set(0,0,0);msg('Pull up!',.8);Evt.emit('mantle')}}
  const hang=!!(P.hand[0]||P.hand[1]),two=!!(P.hand[0]&&P.hand[1]),moving=!!(keys[K.fwd]||keys[K.back]||keys[K.left]||keys[K.right]);
  const sub=4,sdt=dt/sub;let impact=0,lv=0;
  if(P.rag)stepRag(dt);
@@ -687,9 +707,10 @@ const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(co
  else{ScoutShield.audit(dt);
   if(Gear.dead()&&(typeof Death==='undefined'||!Death.begin(Gear.kind))){msg('You fell… back to camp.',4);respawn()}}
  if(!P.summit&&((SUMFIRE&&P.p.distanceToSquared(SUMFIRE.pos)<22)||alt>PEAK-4)){P.summit=true;
-const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=!ScoutShield.invalid&&LV.id<LEVELS.length&&(!Net.role||Net.role==='host');Evt.emit('summit',{camp:adv,res});
-  if(adv)setTimeout(()=>{if(P.on)advanceCampaign()}
-,1400)}
+const res=ScoutShield.invalid?null:Prog.complete(LV.id,P.time*1000,P.badges,BADGES.length),adv=!ScoutShield.invalid&&LV.id<LEVELS.length;   // everyone now waits at the beacon for the next map, so nobody gets the full celebration screen in the way
+Evt.emit('summit',{camp:adv,res});
+  }
+ if(P.summit&&typeof Summit!=='undefined')Summit.tick(dt)
  // camera & hands
  if(P.rag)ragCam(dt);
  else{camera.position.set(P.p.x,P.p.y+(hang?Math.sin(tAcc*2)*.02:0),P.p.z);camera.rotation.set(P.pitch,P.yaw,hang?Math.sin(tAcc*1.7)*.015:0,'YXZ');updateArms(hang,moving)}
@@ -745,7 +766,7 @@ function dropSlot(i){const ki=P.bag[i];if(ki==null||P.rag)return;if(P.hand[0]||P
  const du=P.uses[i];P.bag[i]=null;P.uses[i]=null;invDirty=true;if(P.dig&&P.dig.slot===i)P.dig=null;if(P.use&&P.use.slot===i)cancelUse();mkItem(ki,V(fx,y,fz),du);msg('Dropped '+KINDS[ki].n,1.5);Evt.emit('item',{act:'drop'})}
 function moveSlot(i){if(P.rag||P.bag[i]==null)return;const lo=i<3?3:0,hi=i<3?7:3;let j=-1;for(let k=lo;k<hi;k++)if(P.bag[k]==null){j=k;break}
  if(j<0)j=lo;[P.bag[i],P.bag[j]]=[P.bag[j],P.bag[i]];[P.uses[i],P.uses[j]]=[P.uses[j],P.uses[i]];P.dig=null;cancelUse();invDirty=true;msg(i<3?'Moved to backpack':'Moved to hands',1.2)}
-function pickup(){const it=it_near;if(!it){if(typeof Gear!=='undefined'&&Gear.interactFire&&Gear.interactFire())return;if(typeof Gear!=='undefined'&&Gear.tryRevive&&Gear.tryRevive())return;if(typeof Social!=='undefined'&&Social.helpNearby&&Social.helpNearby())return;return}const k=it.userData.k;
+function pickup(){const it=it_near;if(!it){if(typeof Summit!=='undefined'&&Summit.tryLight())return;if(typeof Gear!=='undefined'&&Gear.interactFire&&Gear.interactFire())return;if(typeof Gear!=='undefined'&&Gear.tryRevive&&Gear.tryRevive())return;if(typeof Social!=='undefined'&&Social.helpNearby&&Social.helpNearby())return;return}const k=it.userData.k;
  if(k.use==='case'){items.splice(items.indexOf(it),1);it_near=null;openCase(it);msg(k.msg,2.4);Evt.emit('item',{act:'pickup'});return}
  const slot=freeSlot();if(slot<0){msg(`Inventory full. Drop something: hold ${keyName(K.drop)} and press its slot key`,2.2);return}
  P.bag[slot]=it.userData.ki;P.uses[slot]=it.userData.uses==null?null:it.userData.uses;invDirty=true;it.parent&&it.parent.remove(it);items.splice(items.indexOf(it),1);it_near=null;
@@ -958,6 +979,29 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fogSwap(job){if(swapping||LV.busy)return;swapping=true;const mist=$('mist');fogTo=14;mist.style.transition='opacity 3s ease-in';mist.style.opacity=1;await sleep(3100);
  let ok=false;try{ok=await job()}catch(e){console.error(e)}
  Gfx.fogBoost=ok?14:1;fogTo=1;mist.style.transition='opacity 7s ease-out';mist.style.opacity=0;swapping=false}
+// ===== SUMMIT BEACON: nobody is teleported when they reach the top. The whole team gathers at the unlit fire, then one of them lights it. =====
+// Lighting makes the mist roll in around the summit, the next mountain is built behind it, and the mist clears with that mountain in front of you.
+var Summit={lighting:false,hintT:0,R:11,
+ reset(){this.lighting=false;this.hintT=0},
+ // me + every connected teammate: are they all standing around the fire? (a knocked-out teammate does not hold the team up)
+ status(){const f=SUMFIRE;if(!f)return{here:0,total:1,ok:false};const near=(x,y,z)=>Math.hypot(x-f.pos.x,z-f.pos.z)<this.R&&Math.abs(y-f.pos.y)<7;
+  let total=1,here=near(P.p.x,P.p.y-EYE,P.p.z)?1:0;for(const p of peers.values()){if(p.dn)continue;total++;const q=p.g.position;if(near(q.x,q.y,q.z))here++}
+  return{here,total,ok:here===total}},
+ canLight(){return !!SUMFIRE&&!!SUMFIRE.cold&&!this.lighting&&!swapping&&!LV.busy&&LV.id<LEVELS.length},
+ tick(dt){if(!this.canLight())return;const f=SUMFIRE;if(f.pos.distanceToSquared(P.p)>14*14||msgT>0)return;this.hintT-=dt;if(this.hintT>0)return;this.hintT=.2;
+  const s=this.status();msg(s.ok?`${keyName(K.pickup)}: light the summit fire to continue`:`Wait for the whole team at the top (${s.here}/${s.total})`,.4)},
+ tryLight(){if(!this.canLight())return false;const f=SUMFIRE;if(f.pos.distanceToSquared(P.p)>4.2*4.2||P.rag||P.hand[0]||P.hand[1])return false;
+  const s=this.status();if(!s.ok){msg(`Everyone has to be at the top first (${s.here}/${s.total})`,2.4);return true}
+  if(Net.role==='guest'){Net.send({t:'x',k:'sumask'});msg('Lighting the summit fire…',2);return true}
+  this.start();return true},
+ // host / single player: light it for everyone, give the flames a moment, then build the next mountain
+ start(){if(!this.canLight())return;this.lighting=true;if(Net.role==='host')Net.send({t:'x',k:'sumlit'});this.ignite();setTimeout(()=>{if(LV.id<LEVELS.length)advanceCampaign()},2800)},
+ ignite(){const f=SUMFIRE;if(!f||!f.cold)return;f.cold=false;f.flames.forEach(m=>{m.visible=true});f.sparks.visible=true;this.lighting=true;
+  try{if(typeof Sfx!=='undefined'){if(Sfx.emitter)Sfx.emitter('fire'+FIRES.indexOf(f),f.pos,'fire',60);Sfx.thump(110,.4,.5)}}catch(e){}
+  msg('The summit fire is lit!',3)},
+ recv(m){if(m.k==='sumask'){if(Net.role!=='host'||!this.canLight())return;const s=this.status();if(s.ok)this.start();else Net.send({t:'x',k:'sumno',h:s.here,n:s.total})}
+  else if(m.k==='sumlit'){if(Net.role==='guest')this.ignite()}
+  else if(m.k==='sumno'){if(Net.role==='guest')msg(`Everyone has to be at the top first (${m.h}/${m.n})`,2.4)}}};
 async function advanceCampaign(){
 const id=LV.id+1;if(!LEVELS[id-1]||LV.busy||swapping)return;const v=Math.floor(Math.random()*9000)+1;
  if(Net.role==='host'){Net.level=id;Net.variant=v;Net.setLevel(id,v)}

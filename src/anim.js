@@ -15,7 +15,7 @@ const Anim=(()=>{
   for(const n in N){const b=N[n];H.bind[n]={q:relQ(b,root,new Q()),p:b.getWorldPosition(new V3()).applyMatrix4(inv)}}
   for(const a in CHILD){const c=CHILD[a];if(!H.bind[a]||!H.bind[c])continue;const d=H.bind[c].p.clone().sub(H.bind[a].p);H.len[a]=d.length();H.dir[a]=d.normalize()}
   H.aw={};H.ad={};H.fingerBase={};for(const n in N)if(/^(index|middle|ring|pinky|thumb)_0[1-3]_[LR]$/.test(n))H.fingerBase[n]=N[n].quaternion.clone();H.add={spine:new V3(),chest:new V3(),hips:new V3(),head:new V3(),neck:new V3()};H.hy=0;H.hz=0;H.t=Math.random()*9;H.plant={L:null,R:null};H.stepCd={L:0,R:0};H.landT=0;H.fingers=[.2,.2];H.mode='idle';H.sp=0;H.air=0;H.slip=0;H.lastY=0;H.emoteT=0;H.lastHang=false;H.cos=null;
-  H.baseHip=N.hips?N.hips.position.clone():new V3();return H};
+  H.baseHip=N.hips?N.hips.position.clone():new V3();H.lq={};for(const n of ['spine','chest','hips','head','neck'])if(N[n])H.lq[n]=N[n].quaternion.clone();return H};
  // aim a bone so that its child direction points along dirModel (absolute orientation), blended by w
  function aim(H,name,dir,w){const b=H.root.userData.nodes[name];if(!b||!H.dir[name]||w<.002)return;tv3.copy(dir).normalize();tq.setFromUnitVectors(H.dir[name],tv3).multiply(H.bind[name].q);
   relQ(b.parent,H.root,tq2).invert();tq2.multiply(tq);if(w>=.999)b.quaternion.copy(tq2);else b.quaternion.slerp(tq2,w)}
@@ -67,6 +67,8 @@ const Anim=(()=>{
   // clip selection (hanging/posed states hold the idle clip nearly still so the pose layer reads cleanly)
   const posed=!(mode==='idle'||mode==='carry'),want=posed&&clip==='idle'?'idle':clip;if(H.cur!==want&&H.acts[want]){const a=H.acts[want],b=H.acts[H.cur];a.reset().fadeIn(.25).play();if(b)b.fadeOut(.25);H.cur=want}
   if(H.acts.walk)H.acts.walk.timeScale=clamp(H.sp/1.6,.6,2.4);if(H.acts.idle)H.acts.idle.timeScale=posed?.15:1;
+  // addRot()/hips.y are ADDITIVE on top of whatever the clip wrote. Bones the clip does not key keep last frame's result, so the offsets piled up every frame (hips twisting/spinning while moving). Reset them to rest first; keyed bones are simply overwritten by the mixer.
+  {const N0=H.root.userData.nodes;for(const n in H.lq)if(N0[n])N0[n].quaternion.copy(H.lq[n]);if(N0.hips&&H.baseHip)N0.hips.position.copy(H.baseHip)}
   H.mixer.update(dt);H.mode=mode;
   // targets
   const k=Math.min(1,H.landT/.38),P=pose(mode==='hang2'?'':mode,t,{k:Math.sin(k*Math.PI*.5),hand:s.hands[0]?0:1});

@@ -1,3 +1,33 @@
+## v1.8: Multiplayer quality of life
+- Text chat: press Enter to talk to the team (works in the lobby too), Enter to send, Esc to cancel. Commands: /me action, /invite (copies a join link), /help. Phones get a chat button. Messages fade out after a few seconds and are rate-limited.
+- Notices in the feed when a teammate joins, leaves, loses connection, or goes down (with the revive key).
+- Hold Tab for the player list: room code, everyone's altitude, health, DOWN status and ping.
+- Teammates you can't see get an edge-of-screen marker with their name and distance (red with a warning sign when they're down).
+- Invite links: open the game with ?room=1234 and it fills in and joins that room. /invite copies one for your room.
+- Network sends no longer throw if a connection closes mid-send (one player dropping can't interrupt the others).
+
+## v1.7.9: Light the summit fire
+- No more automatic teleport at the top. When you reach the summit of expeditions 1-5 you stay on the plateau next to an unlit summit fire.
+- The fire can only be lit when the whole team is standing at the top (single player: just you). Standing at the fire shows how many of the team are up (for example 2/3); a knocked-out teammate does not hold the team up. In multiplayer any player at the fire can light it (press the pick-up / interact key), and everyone sees it blaze.
+- Lighting it rolls the mist in around the summit, the next mountain is built behind it, and you arrive facing the new summit as the mist clears. Your pack and most of your health carry over, as before.
+- The last expedition has no next map, so its summit fire is simply lit.
+- An unlit fire gives no warmth, no light and no crackle.
+
+## v1.7.8: Hip spin fix
+- Fixed players spinning/twisting rapidly while moving in multiplayer. The hips (and spine, chest, head, neck) get small procedural offsets on top of the animation clip; for bones the clip doesn't key, those offsets were added again every frame and piled up into a runaway rotation (worst while walking, when the hip-sway gait layer is active). These bones are now reset to rest before each animation update.
+
+## v1.7.7: No more walking path
+- The walking trails are gone. It's a climbing game, so there is no longer a carved, gravel-painted, bridged path up the mountain. In level 1 you used to be able to simply walk to the summit; now you stall in the foothills (about 95 m of 174) and the rest is climbed.
+- Levels 3, 4 and 5 lose their carved trail ramps, gravel/trodden paint, cleared headroom and trail bridges too. Level 2 keeps its canyons (they are the level's geography) but loses the cleared path through them.
+- Camps and the spawn stay where they were, now levelled into the natural slope instead of sitting on a trail. Giant trees in level 4 are kept clear of them. Level 5 keeps one bridge over the lava rift, since the rift splits the whole map.
+- Every summit and camp was re-checked as reachable by climbing, and flipping TRAILS back to true in levels.js restores the original trails exactly.
+
+## v1.7.6: Ledges and grass
+- Pulling up onto ledges is much more reliable, especially grassy ones. Any standable top now counts (the old rule needed it flatter than about 32 degrees, so green slopes almost never worked). Flatness is measured from four probes instead of one noisy reading, the game also looks in the direction you are facing and slightly to either side, and ledges a little above eye level work too.
+- New grass: tufts are now clumps of curved, tapered blades that run from dark roots to bright tips, with varied height, lean and shade, instead of crossed cards. Wildflower tufts get small flower heads. Ground tufts on gentle slopes are denser and use the same blades.
+- Grassy ground now has lush and sun-dried patches, clumps and fine blade streaks up close, fading with distance.
+- Smoother edges on the Medium graphics preset: a cheap FXAA pass now runs wherever MSAA isn't (High already had MSAA), which calms thin grass blades and distant ridgelines.
+
 ## v1.7.5: Stronger helping hand
 - Giving a teammate a hand is now a real boost. It refills 30 to 65 stamina depending on how spent they are (was a flat 18): the emptier they are, the more it gives.
 - The helped player's grip drain drops to 20% for 12 s (was 50% for 5 s) and they are steadied for that time: gusts can't rip them off the wall, icy and wet rock barely slips them, and they can regrab straight away.

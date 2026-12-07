@@ -133,7 +133,7 @@ X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not rec
   r.summary={info,done,wkOK,wk,rank,best:arr[0],key};
   Net.open&&Net.send({t:'x',k:'summit',n:S.name,t:r.t,p:null,c:S.col});if(typeof Sfx!=='undefined')Sfx.summitLevel(0);
   if(!S.summitEvent)return;   // the base game ends a mountain at its fire with no screen or text; the celebration is opt-in (Settings > Game)
-  if(quick){toast('\u{1F3D4}\uFE0F','Summit! '+fmt(r.t),'On to the next map');return}
+  if(quick){toast('\u{1F3D4}\uFE0F','Summit! '+fmt(r.t),'Gather the team and light the summit fire');return}
   if(S.cine===false){X.results();return}
   X.cine={t:0,pos:Ctx.P.p.clone(),a0:Math.atan2(Ctx.camera.position.z-Ctx.PZ,Ctx.camera.position.x-Ctx.PX)};el.ov.className='ov clear';el.ov.dataset.k='sum';el.ov.innerHTML='<div><div id="sumtxt">SUMMIT</div><div id="sumsub">'+fmt(r.t)+' \u00B7 '+Math.round(Ctx.PEAK)+' m \u00B7 '+Mod.d.n+'</div></div>'};
  X.results=()=>{const r=R(),s=r.summary;el.ov.className='ov';el.ov.dataset.k='res';if(document.pointerLockElement)document.exitPointerLock();

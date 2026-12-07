@@ -70,7 +70,7 @@ const Gear=(()=>{
    if(held&&hang&&!D.rest){f[i]+=dt*(other?.014:.036)*gripX()*(typeof Mod!=='undefined'?Mod.d.stam:1)}else f[i]=Math.max(0,f[i]-dt*(D.rest?.3:g?.35:.13));
    if(f[i]>=1&&held){P.hl[i]=4;P.hand[i]=null;f[i]=.8;Ctx.msg((i?'Right':'Left')+' forearm is pumped!',1.8);if(!P.hand[0]&&!P.hand[1])P.regrab=.6}}}
  // ---------- fire: hands-on cooking, warm rests and team recovery ----------
- D.nearFire=()=>{let b=null,bd=25;for(const f of Ctx.FIRES){const d=f.pos.distanceToSquared(Ctx.P.p);if(d<bd){bd=d;b=f}}return b};
+ D.nearFire=()=>{let b=null,bd=25;for(const f of Ctx.FIRES){if(f.cold)continue;const d=f.pos.distanceToSquared(Ctx.P.p);if(d<bd){bd=d;b=f}}return b};
  D.interactFire=()=>{const P=Ctx.P,f=D.nearFire();if(!f||f.pos.distanceToSquared(P.p)>3.6*3.6||P.rag||P.hand[0]||P.hand[1])return false;
   if(P.groundT<=0){Ctx.msg('Find a safe, flat spot beside the fire first',1.8);return true}
   const raw=Ctx.KINDS.findIndex(k=>k.n==='Mushroom'),cooked=Ctx.KINDS.findIndex(k=>k.n==='Roasted mushroom'),slot=P.bag.indexOf(raw);

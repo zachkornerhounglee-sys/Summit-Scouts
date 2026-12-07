@@ -30,8 +30,8 @@ const Net={
     const slot={id:this.nextId++,conn,gone:false};this.slots.push(slot);
     const others=()=>this.slots.filter(o=>o!==slot&&!o.gone&&o.conn.open);
     conn.on('open',()=>{conn.send({t:'welcome',id:slot.id,go:this.started,lvl:this.level,var:this.variant,hash:this.hash,dif:this.hostDiff(),mode:this.hostMode()});this.onstatus('Player '+slot.id+' joined ('+this.count+'/3 friends)');if(typeof Evt!=='undefined')Evt.emit('netjoin',{id:slot.id})});
-    conn.on('data',m=>{if(!m||(m.t!=='s'&&m.t!=='x'))return;m.id=slot.id;for(const o of others())o.conn.send(m);this.onmsg(m)}); // host relays to the other guests
-    const gone=()=>{if(slot.gone)return;slot.gone=true;for(const o of others())o.conn.send({t:'left',id:slot.id});this.onleft(slot.id);this.onstatus('Player '+slot.id+' left')};
+    conn.on('data',m=>{if(!m||(m.t!=='s'&&m.t!=='x'))return;m.id=slot.id;for(const o of others()){try{o.conn.send(m)}catch(e){}}this.onmsg(m)}); // host relays to the other guests
+    const gone=()=>{if(slot.gone)return;slot.gone=true;for(const o of others()){try{o.conn.send({t:'left',id:slot.id})}catch(e){}}this.onleft(slot.id);this.onstatus('Player '+slot.id+' left')};
     conn.on('close',gone);conn.on('error',gone)},
   // HOST: tell everyone the climb has started
   startGame(info){if(this.role!=='host')return;if(info){this.level=info.lvl;this.variant=info.var;this.hash=info.hash||''}this.started=true;for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'go',lvl:this.level,var:this.variant,hash:this.hash,dif:this.hostDiff(),mode:this.hostMode()})},
@@ -59,6 +59,6 @@ const Net={
     try{this.conn&&this.conn.close()}catch{}try{this.peer&&this.peer.destroy()}catch{}
     this.slots=[];this.peer=null;this.conn=null;this.role=null;this.code=null;this.started=false;this.hash='';this.nextId=2;this.myId=1;if(was){try{Mod.restore()}catch(e){}this.onleft('*')}},
   send(obj){obj.id=this.myId;
-    if(this.role==='host'){for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send(obj)}
-    else if(this.conn&&this.conn.open)this.conn.send(obj)}
+    if(this.role==='host'){for(const s of this.slots)if(!s.gone&&s.conn.open){try{s.conn.send(obj)}catch(e){}}}
+    else if(this.conn&&this.conn.open){try{this.conn.send(obj)}catch(e){}}}
 };

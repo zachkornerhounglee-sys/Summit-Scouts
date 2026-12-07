@@ -61,8 +61,25 @@ const Scenery=(()=>{
   upd.push((dt,T,cam)=>{if(o.evt){const on=S.evt.k===o.evt&&S.evt.v>.02;pts.visible=on;if(!on)return;pts.material.opacity=(o.op||.8)*S.evt.v}w+=dt;pts.position.set(cam.position.x,cam.position.y-6,cam.position.z);for(let i=0;i<n;i++){let x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];
    y-=o.fall*dt;x+=(o.dx||0)*dt+Math.sin(w*.9+i)*(o.sway||0)*dt;z+=(o.dz||0)*dt+Math.cos(w*.7+i*1.3)*(o.sway||0)*dt;
    const cx=cam.position.x,cz=cam.position.z;if(y<0)y+=Hh;if(y>Hh)y-=Hh;if(x>R)x-=2*R;if(x<-R)x+=2*R;if(z>R)z-=2*R;if(z<-R)z+=2*R;pos[i*3]=x;pos[i*3+1]=y;pos[i*3+2]=z}geo.attributes.position.needsUpdate=true})}
- // billboard-free vegetation geometry: tufts (crossed tapered quads with vertex colours)
- function tuft(c0,c1,h=.7,w=.34){const p=[],c=[],ix=[];for(let k=0;k<3;k++){const a=k*1.047,dx=Math.cos(a)*w/2,dz=Math.sin(a)*w/2,b=p.length/3;p.push(-dx,0,-dz,dx,0,dz,dx*.2,h,dz*.2,-dx*.2,h*.95,-dz*.2);c.push(...c0,...c0,...c1,...c1);ix.push(b,b+1,b+2,b,b+2,b+3)}
+ // billboard-free vegetation geometry: a tuft is a clump of curved, tapered blades (not crossed cards). Each blade is 3 triangles (wide root, narrower waist, pointed tip) that leans and bends over,
+ // with its own height, width, lean and shade. Colours run dark at the root (fake ambient occlusion) to bright at the tip, so the clump reads as grass from any angle. Wildflower tufts (bright tip colour)
+ // keep green blades and add a few small star-shaped flower heads in that colour. `seed` makes every grass() call a different (but repeatable) clump shape.
+ function tuft(c0,c1,h=.7,w=.34,seed=1,blades=9){
+  let s=(seed*9301+49297)%233280;const R=()=>(s=(s*9301+49297)%233280)/233280;
+  const p=[],c=[],ix=[],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+  const flower=c1[0]>.9,tipG=flower?[.46,.68,.26]:c1,dry=[.78,.72,.3],base=mul(c0,.62),R2=w*.5;let nf=0;
+  const tri=(a,b,d)=>{const n=p.length/3;ix.push(n,n+1,n+2);p.push(...a,...b,...d)};
+  for(let k=0;k<blades;k++){
+   const ang=R()*6.283,rad=Math.sqrt(R())*R2,bx=Math.cos(ang)*rad,bz=Math.sin(ang)*rad;           // root inside the clump
+   const ld=ang+(R()-.5)*1.7,lx=Math.cos(ld),lz=Math.sin(ld),lean=(.2+R()*.55)*(.55+.45*rad/R2);       // lean mostly outward; outer blades lean more
+   const hb=h*(.62+R()*.62),bw=h*(.042+R()*.03),px=-lz*bw,pz=lx*bw;                                   // height, half-width, width axis (perpendicular to the lean)
+   const my=hb*.5,mxo=lx*lean*hb*.16,mzo=lz*lean*hb*.16,tx=lx*lean*hb*.58,tz=lz*lean*hb*.58,ty=hb*Math.cos(lean*.85);
+   const j=.86+R()*.28,dryK=R()<.18?.25+R()*.35:0,isF=flower&&(k%4===0)&&nf<2;
+   const tipC=mul(mix(tipG,dry,dryK),j),midC=mul(mix(c0,tipG,.5),j),rootC=mul(base,j);
+   const b0=[bx-px,0,bz-pz],b1=[bx+px,0,bz+pz],m0=[bx+mxo-px*.72,my,bz+mzo-pz*.72],m1=[bx+mxo+px*.72,my,bz+mzo+pz*.72],t=[bx+tx,ty,bz+tz];
+   tri(b0,b1,m1);tri(b0,m1,m0);tri(m0,m1,t);c.push(...rootC,...rootC,...midC,...rootC,...midC,...midC,...midC,...midC,...tipC);
+   if(isF){nf++;const pr=h*.085,fy=ty+pr*.2,ctr=[bx+tx,fy,bz+tz],gold=[.95,.78,.2],fl=mul(c1,.95);
+    for(let q=0;q<5;q++){const a0=q*1.2566,a1=a0+.9;tri(ctr,[ctr[0]+Math.cos(a0)*pr,fy+pr*.35,ctr[2]+Math.sin(a0)*pr],[ctr[0]+Math.cos(a1)*pr,fy+pr*.35,ctr[2]+Math.sin(a1)*pr]);c.push(...gold,...fl,...fl)}}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.setIndex(ix);g.computeVertexNormals();return g}
  const tuftMat=()=>Props.windMat(Props.std({side:THREE.DoubleSide,roughness:1}),.5);
  function cactusGeo(){const parts=[],m=new THREE.MeshStandardMaterial({color:0x4f7a3a,roughness:.9,flatShading:true});const cy=(r,h,x,y,z,rz=0)=>{const g=new THREE.CylinderGeometry(r*.85,r,h,7);g.rotateZ(rz);g.translate(x,y,z);parts.push({geometry:g,material:m})};
@@ -94,7 +111,7 @@ const Scenery=(()=>{
   const pineMat=(c,snowy)=>{const m=Props.windMat(Props.std({flatShading:true}),.25);if(c)m.color.set(c);return m};
   const rocks=(n,a,b,tint)=>{const pts=H.spots(n,a,b,.7);pts.forEach((p,i)=>{p.s=.6+rnd()*1.8;p.yaw=rnd()*6.28;p.v=i%3});const rm=Props.std({flatShading:true});if(tint)rm.color.set(tint);[Props.rock(3),Props.rock(11),Props.rock(29)].forEach((gm,v)=>inst(gm,rm,pts.filter(p=>p.v==v),(M,p)=>H.compose(M,p,p.s,p.yaw,.15*p.s,.85),70,230))};
   const bush=(n,a,b,tint)=>{const pts=scatter(n,a,b,.8,[.9,2]);GLB.parts('bush').forEach(part=>{const m=Props.windMat(part.material.clone(),.3);if(tint)m.color.set(tint);inst(part.geometry,m,pts,(M,p)=>H.compose(M,p,p.s,p.yaw,-.05),70,150)})};
-  const grass=(n,a,b,c0,c1,h,far)=>{const pts=scatter(n,a,b,.9,[.8,1.5]);inst(tuft(c0,c1,h),tuftMat(),pts,(M,p)=>H.compose(M,p,p.s,p.yaw,-.02),48,far||110)};
+  const grass=(n,a,b,c0,c1,h,far)=>{const pts=scatter(n,a,b,.9,[.8,1.5]);inst(tuft(c0,c1,h,Math.max(.34,h*.7),n,n>3000?7:(c1[0]>.9?8:9)),tuftMat(),pts,(M,p)=>H.compose(M,p,p.s,p.yaw,-.02),48,far||110)};
   if(id===1){
    const pp=scatter(760,12,125,.84,[.8,1.5]);inst(Props.pine(false),pineMat(),pp.filter(p=>p.y<112),(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);inst(Props.pine(true),pineMat(),pp.filter(p=>p.y>=112),(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);
    bush(260,6,130);rocks(300,2,200);grass(6500,6,120,[.2,.42,.14],[.5,.72,.28],.7);grass(1500,6,100,[.2,.4,.14],[.95,.82,.3],.6);grass(1100,6,100,[.2,.4,.14],[.96,.5,.62],.6);grass(900,8,110,[.2,.4,.14],[.96,.96,.98],.55);

@@ -62,6 +62,14 @@ vCol=aCol;vShade=aShade;vGlow=aGlow;vec4 wp=modelMatrix*vec4(position,1.0);vWorl
 uniform vec4 uPL[2];\n#include <common>\n#include <packing>\n#include <shadowmap_pars_fragment>\nvarying vec3 vCol;varying vec2 vShade;varying vec3 vWorld;varying float vGlow;\n${NOISE}\n#include <fog_pars_fragment>
 void main(){vec3 N=normalize(cross(dFdx(vWorld),dFdy(vWorld)));vec3 V=normalize(cameraPosition-vWorld);vec3 alb=pow(vCol,vec3(2.2));
  float dn=vnoise(vWorld.xz*0.9+vWorld.y*0.7)*0.55+vnoise(vWorld.xz*3.3+vWorld.y*2.1)*0.45;alb*=0.86+0.28*dn;
+ // grass: on green, standable ground break the flat paint up into lush and sun-dried patches, clumps and fine blade streaks. The fine detail fades with distance so it cannot shimmer.
+ float grn=clamp((vCol.g-max(vCol.r,vCol.b*0.9))*7.0,0.0,1.0)*smoothstep(0.45,0.72,N.y)*(1.0-uSnow);
+ if(grn>0.0){float gd=length(cameraPosition-vWorld),gn=1.0-smoothstep(14.0,48.0,gd);
+  float pa=vnoise(vWorld.xz*0.21+3.7)*0.65+vnoise(vWorld.xz*0.85+11.0)*0.35;
+  alb*=mix(vec3(1.0),mix(vec3(0.84,1.02,0.86),vec3(1.2,1.1,0.64),smoothstep(0.38,0.72,pa)),grn*0.6);
+  float cl=vnoise(vWorld.xz*3.7);
+  float bl=vnoise(vec2(vWorld.x*9.0+vWorld.z*3.0,vWorld.z*11.0-vWorld.x*2.0))*0.6+vnoise(vWorld.xz*13.0)*0.4;
+  alb*=1.0+grn*gn*((bl-0.5)*0.5-0.16*smoothstep(0.55,0.9,cl));}
 
  float steep=1.0-clamp(N.y,0.0,1.0);
  float st=sin(vWorld.y*1.7+vnoise(vWorld.xz*0.06)*5.0)*0.5+0.5;alb*=1.0-uDet.x*0.16*steep*st;                       // geological strata
@@ -149,8 +157,20 @@ vec3 c=mix(uCloudDark*1.5,uCloudLit*1.05,lit*lit)*(0.8+0.4*n);
   const mk=(fs,u)=>new THREE.ShaderMaterial({uniforms:u,vertexShader:FS_V,fragmentShader:fs,depthTest:false,depthWrite:false,toneMapped:false});
   const bright=mk('varying vec2 vUv;uniform sampler2D t;void main(){vec3 c=texture2D(t,vUv).rgb;float l=max(max(c.r,c.g),c.b);gl_FragColor=vec4(c*smoothstep(1.3,3.2,l),1.0);}',{t:{value:null}});
   const blur=mk('varying vec2 vUv;uniform sampler2D t;uniform vec2 dir;void main(){vec3 s=texture2D(t,vUv).rgb*0.227;vec2 o1=dir*1.3846,o2=dir*3.2308;s+=(texture2D(t,vUv+o1).rgb+texture2D(t,vUv-o1).rgb)*0.3162+(texture2D(t,vUv+o2).rgb+texture2D(t,vUv-o2).rgb)*0.0703;gl_FragColor=vec4(s,1.0);}',{t:{value:null},dir:{value:new THREE.Vector2()}});
-  const fin=mk(`varying vec2 vUv;uniform sampler2D tS,tA,tB;uniform vec2 uSunUV,uRes,uMB;uniform float uSunAmt,uExp,uTime,uBloom,uHdr;\n${NOISE}
-void main(){vec3 col=texture2D(tS,vUv).rgb;if(dot(uMB,uMB)>1e-8){vec3 acc=vec3(0.0);for(int i=0;i<7;i++)acc+=texture2D(tS,vUv+uMB*(float(i)/6.0-0.5)).rgb;col=acc/7.0;}vec3 bl=(texture2D(tA,vUv).rgb*0.6+texture2D(tB,vUv).rgb*0.9)*uBloom;
+  const fin=mk(`varying vec2 vUv;uniform sampler2D tS,tA,tB;uniform vec2 uSunUV,uRes,uMB;uniform float uSunAmt,uExp,uTime,uBloom,uHdr,uAA;\n${NOISE}
+float lu(vec3 c){c=c/(1.0+c);return dot(c,vec3(0.299,0.587,0.114));}
+vec3 fxaa(sampler2D tex,vec2 uv,vec2 px){vec3 cM=texture2D(tex,uv).rgb;
+ vec3 cNW=texture2D(tex,uv+vec2(-1.0,-1.0)*px).rgb,cNE=texture2D(tex,uv+vec2(1.0,-1.0)*px).rgb,cSW=texture2D(tex,uv+vec2(-1.0,1.0)*px).rgb,cSE=texture2D(tex,uv+vec2(1.0,1.0)*px).rgb;
+ float lM=lu(cM),lNW=lu(cNW),lNE=lu(cNE),lSW=lu(cSW),lSE=lu(cSE);
+ float lMin=min(lM,min(min(lNW,lNE),min(lSW,lSE))),lMax=max(lM,max(max(lNW,lNE),max(lSW,lSE)));
+ if(lMax-lMin<max(0.03,lMax*0.12))return cM;
+ vec2 dir=vec2(-((lNW+lNE)-(lSW+lSE)),((lNW+lSW)-(lNE+lSE)));
+ float dirReduce=max((lNW+lNE+lSW+lSE)*0.03125,0.0078125);float rcp=1.0/(min(abs(dir.x),abs(dir.y))+dirReduce);
+ dir=clamp(dir*rcp,vec2(-8.0),vec2(8.0))*px;
+ vec3 rgbA=0.5*(texture2D(tex,uv+dir*(1.0/3.0-0.5)).rgb+texture2D(tex,uv+dir*(2.0/3.0-0.5)).rgb);
+ vec3 rgbB=rgbA*0.5+0.25*(texture2D(tex,uv+dir*-0.5).rgb+texture2D(tex,uv+dir*0.5).rgb);
+ float lB=lu(rgbB);return(lB<lMin||lB>lMax)?rgbA:rgbB;}
+void main(){vec3 col;if(dot(uMB,uMB)>1e-8){vec3 acc=vec3(0.0);for(int i=0;i<7;i++)acc+=texture2D(tS,vUv+uMB*(float(i)/6.0-0.5)).rgb;col=acc/7.0;}else col=uAA>0.5?fxaa(tS,vUv,1.0/uRes):texture2D(tS,vUv).rgb;vec3 bl=(texture2D(tA,vUv).rgb*0.6+texture2D(tB,vUv).rgb*0.9)*uBloom;
  vec3 gr=vec3(0.0);if(uSunAmt>0.001){vec2 dl=(uSunUV-vUv)/28.0*0.92;vec2 p=vUv;float w=1.0;for(int i=0;i<28;i++){p+=dl;gr+=texture2D(tA,p).rgb*w;w*=0.945;}gr*=uSunAmt*0.05;}
  col+=bl+gr*vec3(1.0,0.72,0.46);col*=uExp;
  if(uHdr>0.5)col=(col*(2.51*col+0.03))/(col*(2.43*col+0.59)+0.14);
@@ -158,7 +178,7 @@ void main(){vec3 col=texture2D(tS,vUv).rgb;if(dot(uMB,uMB)>1e-8){vec3 acc=vec3(0
  col=mix(col*vec3(0.93,0.89,1.08),col,smoothstep(0.0,0.32,lum));col=mix(col,col*vec3(1.09,0.98,0.88),smoothstep(0.28,0.85,lum));col=mix(vec3(lum),col,1.1);
  vec2 q=vUv-0.5;col*=clamp(1.0-dot(q,q)*1.35,0.0,1.0);
  col=pow(max(col,0.0),vec3(1.0/2.2));col+=(h21(vUv*uRes+uTime)-0.5)*0.012;gl_FragColor=vec4(col,1.0);}`,
-  {tS:{value:P.scene.texture},tA:{value:P.a.texture},tB:{value:P.d.texture},uMB:{value:new THREE.Vector2()},uSunUV:{value:new THREE.Vector2(.5,.5)},uRes:{value:new THREE.Vector2(w,h)},uSunAmt:{value:0},uExp:{value:.95},uTime:G.time,uBloom:{value:G.bloom?.5:0},uHdr:{value:hdr?1:0}});
+  {tS:{value:P.scene.texture},tA:{value:P.a.texture},tB:{value:P.d.texture},uMB:{value:new THREE.Vector2()},uSunUV:{value:new THREE.Vector2(.5,.5)},uRes:{value:new THREE.Vector2(w,h)},uSunAmt:{value:0},uExp:{value:.95},uTime:G.time,uBloom:{value:G.bloom?.5:0},uHdr:{value:hdr?1:0},uAA:{value:(gl2&&samples)?0:1}});   // uAA: FXAA only where the scene target has no MSAA
   const pass=(mat,target)=>{quad.material=mat;r.setRenderTarget(target);r.render(quad,oc)};
   const sv=new THREE.Vector3();
   P.render=(scene,camera,tm)=>{r.toneMapping=THREE.NoToneMapping;r.setRenderTarget(P.scene);r.clear();r.render(scene,camera);

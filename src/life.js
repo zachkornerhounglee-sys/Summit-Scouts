@@ -46,9 +46,13 @@ const Life=(()=>{
    F.call=(F.call||R()*8)-dt;if(F.call<=0){F.call=6+R()*12;if(F.c.distanceTo(Ctx.camera.position)<160&&typeof Sfx!=='undefined')Sfx.bird(F.kind==='songbird'&&F.c.y<60?'tropical':F.kind,F.c.clone())}}
   birds.instanceMatrix.needsUpdate=true}
  // ---------- grass tufts ----------
- function buildGrass(){const pts=[];const S=Ctx.SURF;if(![1,4].includes(Zone.level))return;let tries=40000;while(pts.length<1300&&tries-->0){const s=S[(R()*S.length)|0];if(s.ny>.86&&s.y>1.4&&s.y<.55*Ctx.PEAK){const p=V(s.x,s.y,s.z);p.s=.8+R()*.9;p.yaw=R()*6.28;pts.push(p)}}
-  const v=[],c=[];for(let b=0;b<7;b++){const a=b/7*6.283,r=.12+R()*.1,h=.55+R()*.5,x=Math.cos(a)*r,z=Math.sin(a)*r,w=.05,lean=.12+R()*.1,px=-Math.sin(a)*w,pz=Math.cos(a)*w;
-   v.push(x-px,0,z-pz, x+px,0,z+pz, x*(1+lean*3)+Math.cos(a)*lean,h,z*(1+lean*3)+Math.sin(a)*lean);c.push(.1,.28,.07, .1,.28,.07, .45,.7,.22)}
+ function buildGrass(){const pts=[];const S=Ctx.SURF;if(![1,4].includes(Zone.level))return;let tries=70000;while(pts.length<2200&&tries-->0){const s=S[(R()*S.length)|0];if(s.ny>.86&&s.y>1.4&&s.y<.55*Ctx.PEAK){const p=V(s.x,s.y,s.z);p.s=.8+R()*.9;p.yaw=R()*6.28;pts.push(p)}}
+  const v=[],c=[];
+  // 12 curved blades per tuft (root -> waist -> tip), each with its own height, lean and shade; dark at the root, bright at the tip
+  for(let b=0;b<12;b++){const a=R()*6.283,r=.04+Math.sqrt(R())*.22,h=.5+R()*.6,x=Math.cos(a)*r,z=Math.sin(a)*r,bw=.03+R()*.022,ld=a+(R()-.5)*1.6,lx=Math.cos(ld),lz=Math.sin(ld),lean=.18+R()*.4,px=-lz*bw,pz=lx*bw,j=.85+R()*.3,dr=R()<.15?.3:0;
+   const mx=lx*lean*h*.16,mz=lz*lean*h*.16,tx=lx*lean*h*.58,tz=lz*lean*h*.58,ty=h*Math.cos(lean*.85),my=h*.5;
+   v.push(x-px,0,z-pz, x+px,0,z+pz, x+mx+px*.7,my,z+mz+pz*.7,  x-px,0,z-pz, x+mx+px*.7,my,z+mz+pz*.7, x+mx-px*.7,my,z+mz-pz*.7,  x+mx-px*.7,my,z+mz-pz*.7, x+mx+px*.7,my,z+mz+pz*.7, x+tx,ty,z+tz);
+   const rc=[.07*j,.19*j,.05*j],mc=[.17*j,.4*j,.11*j],tc=[(.45+dr)*j,(.7-dr*.3)*j,.22*j];c.push(...rc,...rc,...mc, ...rc,...mc,...mc, ...mc,...mc,...tc)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));g.computeVertexNormals();
   const M=Props.windMat(Props.std({side:THREE.DoubleSide,roughness:1}),30),m4=new THREE.Matrix4(),q=new THREE.Quaternion(),sc=new THREE.Vector3(),pp2=new THREE.Vector3(),Y=V(0,1,0);
   Props.instanced(Ctx.world,g,M,pts,(M4,p)=>M4.compose(pp2.set(p.x,p.y-.04,p.z),q.setFromAxisAngle(Y,p.yaw),sc.setScalar(p.s)),48,90)}
@@ -125,7 +129,7 @@ const Life=(()=>{
    flakes=field({n:1400,box:38,c1:0xffffff,c2:0xdfe9ff,size:.07,sway:1});flies=field({n:140,box:30,c1:0xd8ff60,c2:0xffe770,size:.16,add:true,pulse:1,sway:2.2});
    buildPuffs();buildRocks();buildBirds();});L.inited=true;L.buildWorld()};
  // everything that depends on the mountain; called again by main.js ('levelReady') whenever a new level has been built
- L.buildWorld=()=>{L.rocks.length=0;L.animals.length=0;L.falls.length=0;L.edges=[];lowClouds=null;if(typeof Sfx!=='undefined'){Sfx.clearEmitters();Ctx.FIRES.forEach((f,i)=>Sfx.emitter('fire'+i,f.pos,'fire',60))}
+ L.buildWorld=()=>{L.rocks.length=0;L.animals.length=0;L.falls.length=0;L.edges=[];lowClouds=null;if(typeof Sfx!=='undefined'){Sfx.clearEmitters();Ctx.FIRES.forEach((f,i)=>{if(!f.cold)Sfx.emitter('fire'+i,f.pos,'fire',60)})}
   Sys.run('life-clouds',buildClouds);Sys.run('life-edges',()=>{L.edges=findEdges()});Sys.run('life-grass',buildGrass);Sys.run('life-falls',buildFalls);Sys.run('life-animals',buildAnimals);L.ready=true};
  Evt.on('levelReady',()=>{if(L.inited)L.buildWorld()});
  const fv=(f,amt,vel,cam,t,hd,vis=true)=>{f.p.visible=vis&&amt>.02;if(!f.p.visible)return;const u=f.u;u.uCam.value.copy(cam);u.uTime.value=t;u.uAmt.value=amt;u.uVel.value.copy(vel);u.uScale.value=hd*.5};
