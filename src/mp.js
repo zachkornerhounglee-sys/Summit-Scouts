@@ -1,4 +1,4 @@
-// mp.js - multiplayer quality of life. Global `MP`. Everything rides the generic {t:'x',k:'$...'} message (the host relays it), so net.js needs no new message types.
+// mp.js - multiplayer quality of life. Exposes a safe window.__SummitMP handoff. Everything rides the generic {t:'x',k:'$...'} message (the host relays it), so net.js needs no new message types.
 //  chat      : Enter opens a chat box (works in the lobby too), Enter sends, Esc cancels. /me action, /invite (copy a join link), /help. A phone gets a chat button.
 //  notices   : "Sam joined", "Sam left", "Sam is down" appear in the chat feed (also kept in the log while the feed fades)
 //  player list: hold Tab for the room code, everybody's altitude, health and ping
@@ -112,3 +112,5 @@ const MP=(()=>{
    setTimeout(()=>{try{if(!Net.role){const b=document.getElementById('jgo');if(b)b.click()}}catch(e){}},1500)};
   if(document.readyState==='loading')addEventListener('DOMContentLoaded',go);else go()}}catch(e){}
  return X})();
+// A window property avoids a temporal-dead-zone error when bundled files are concatenated.
+window.__SummitMP=MP;

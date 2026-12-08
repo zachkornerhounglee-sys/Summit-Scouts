@@ -16,7 +16,7 @@ const Friends=(()=>{
  let pp=null,ppState='off',retry=0,panel,body,stEl,open=false,pollT=0,polling=false,toastEl;
  X.code=()=>fmt(db.uid);
  X.list=()=>db.list.map(f=>({n:f.n,ok:f.ok,st:f.st,room:f.room,np:f.np}));
- const say=t=>{try{if(typeof MP!=='undefined'&&MP.sys)MP.sys(t)}catch(e){}if(stEl)stEl.textContent=t};
+ const say=t=>{try{if(window.__SummitMP&&window.__SummitMP.sys)window.__SummitMP.sys(t)}catch(e){}if(stEl)stEl.textContent=t};
  // ---------- presence connection ----------
  function mystate(){let st='menu',room=null,n=1;try{if(Net.role==='host'&&Net.code){st='host';room=Net.code;n=1+Net.count}else if(Net.role==='guest'&&Net.open)st='guest';else if(typeof Game!=='undefined'&&Game.inGame&&Game.inGame())st='solo'}catch(e){}return{st,room,np:n}}
  function start(){if(pp||typeof Peer==='undefined'||typeof Net==='undefined')return;
