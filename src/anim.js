@@ -123,13 +123,18 @@ const Anim=(()=>{
  // ---------- cosmetics ----------
  A.HATS=['None','Scout cap','Beanie','Wide brim','Climbing helmet','Headlamp band'];A.PACKS=['Classic','Daypack','Expedition pack','Frame pack','Mini sack'];A.ACCS=['None','Scarf','Goggles','Scarf + goggles'];
  function mount(H,bone,obj,pos,rot){const b=H.root.userData.nodes[bone];if(!b)return;const qi=H.bind[bone].q.clone().invert();obj.position.copy(new V3(pos[0],pos[1],pos[2]).applyQuaternion(qi));obj.quaternion.copy(qi);if(rot)obj.quaternion.multiply(new Q().setFromEuler(new E(rot[0],rot[1],rot[2])));b.add(obj);H.cos.push(obj)}
+ let _straw;const straw=()=>{if(_straw)return _straw;const cv=document.createElement('canvas');cv.width=cv.height=64;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);x.strokeStyle='rgba(110,80,35,.5)';x.lineWidth=2;
+  for(let i=-64;i<128;i+=8){x.beginPath();x.moveTo(i,0);x.lineTo(i+64,64);x.stroke();x.beginPath();x.moveTo(i+64,0);x.lineTo(i,64);x.stroke()}
+  _straw=new THREE.CanvasTexture(cv);_straw.wrapS=_straw.wrapT=THREE.RepeatWrapping;_straw.repeat.set(5,2);_straw.encoding=THREE.sRGBEncoding;return _straw};
  const mat=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.8,flatShading:true},o||{}));
- A.dress=(H,c)=>{if(!H||!H.root)return;if(H.glbPack)H.glbPack.visible=((c&&c.pack)|0)===0;if(H.cos)for(const o of H.cos)o.parent&&o.parent.remove(o);H.cos=[];c=c||{};const hc=new THREE.Color(c.hatCol||'#f0a030'),pc=new THREE.Color(c.packCol||c.hatCol||'#a0522d');
+ A.dress=(H,c)=>{if(!H||!H.root)return;if(H.glbPack)H.glbPack.visible=((c&&c.pack)|0)===0;if(H.cos)for(const o of H.cos)o.parent&&o.parent.remove(o);H.cos=[];c=c||{};const hc=new THREE.Color(c.hatCol||'#caa766'),pc=new THREE.Color(c.packCol||c.hatCol||'#a0522d');
   const g=(geo,m)=>new THREE.Mesh(geo,m);const hm=mat(hc);
   switch(c.hat|0){
    case 1:{const o=new THREE.Group(),d=g(new THREE.SphereGeometry(.13,10,6,0,6.283,0,1.6),hm),br=g(new THREE.CylinderGeometry(.1,.1,.012,10,1,false,-1.1,2.2),hm);br.position.set(0,.01,.1);br.scale.set(1,1,1.1);d.position.y=.01;o.add(d,br);mount(H,'head',o,[0,.1,.015]);break}
    case 2:{const o=new THREE.Group(),d=g(new THREE.SphereGeometry(.135,10,8,0,6.283,0,1.9),hm),pom=g(new THREE.SphereGeometry(.04,8,6),mat(0xffffff));pom.position.y=.14;o.add(d,pom);mount(H,'head',o,[0,.1,0]);break}
-   case 3:{const o=new THREE.Group(),b=g(new THREE.CylinderGeometry(.27,.27,.012,16),hm),d=g(new THREE.CylinderGeometry(.11,.13,.1,12),hm);d.position.y=.05;o.add(b,d);mount(H,'head',o,[0,.14,0]);break}
+   case 3:{const o=new THREE.Group(),sm=mat(hc,{map:straw(),flatShading:false,roughness:.9}),band=mat(0x2a2218,{flatShading:false,roughness:.7}),   // woven straw hat with a dark band
+    br=g(new THREE.CylinderGeometry(.205,.215,.012,28),sm),rim=g(new THREE.TorusGeometry(.21,.008,6,28),sm),cr=g(new THREE.CylinderGeometry(.108,.128,.085,20),sm),top=g(new THREE.SphereGeometry(.108,20,8,0,6.283,0,1.57),sm),bd=g(new THREE.CylinderGeometry(.131,.131,.026,20),band);
+    cr.position.y=.045;top.position.y=.0875;bd.position.y=.022;rim.rotation.x=Math.PI/2;rim.position.y=.002;o.add(br,rim,cr,top,bd);mount(H,'head',o,[0,.178,0]);break}
    case 4:{const o=new THREE.Group(),d=g(new THREE.SphereGeometry(.145,12,8,0,6.283,0,1.7),mat(hc,{roughness:.3,metalness:.2})),st=g(new THREE.BoxGeometry(.03,.012,.29),mat(0xffffff));st.position.y=.14;o.add(d,st);mount(H,'head',o,[0,.1,0]);break}
    case 5:{const o=new THREE.Group(),b=g(new THREE.TorusGeometry(.125,.012,6,16),mat(0x222222));b.rotation.x=Math.PI/2;const l=g(new THREE.BoxGeometry(.05,.035,.03),mat(0x222222,{emissive:0xfff2b0,emissiveIntensity:.9}));l.position.set(0,0,.13);o.add(b,l);mount(H,'head',o,[0,.12,0]);break}}
   const acc=c.acc|0;if(acc&1){const sc=g(new THREE.TorusGeometry(.085,.03,6,12),mat(new THREE.Color(c.accCol||'#c8402a')));sc.rotation.x=Math.PI/2;const tail=g(new THREE.BoxGeometry(.05,.2,.015),mat(new THREE.Color(c.accCol||'#c8402a')));tail.position.set(.05,-.12,.085);sc.add(tail);tail.rotation.x=Math.PI/2;mount(H,'neck',sc,[0,0,.02])}

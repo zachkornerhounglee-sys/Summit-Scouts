@@ -1,3 +1,56 @@
+## v2.6: Cartoon scout look
+- Scouts now match the cartoon reference: cream eyes with big dark pupils, highlights and lashes, round dark-framed glasses, a small pout, blush in a darker shade of the skin colour, and a dark ink outline around the head.
+- New default look: teal skin, khaki shirt, no hair, and a woven straw hat with a dark band (the Wide brim hat was redesigned). Existing saves are switched to this look once; change anything in Customise > Look.
+- New Look options: Pout face and a Glasses picker (None / Round glasses). Random look uses them too.
+
+## v2.5: Better hands
+- First-person hands are now chunky cartoon mittens (round palm, four fat fingers, stubby thumb) instead of boxy gloves.
+- Fixed both hands being left hands: the right hand is now a mirror image, thumb on the other side.
+- Fixed the fingers never curling when gripping (the hand model did not match what the grip animation expected).
+
+## v2.4: Host starts for everyone
+- When the host starts the run, every connected guest now starts automatically: guests in the plane lobby get the door-jump cinematic, guests anywhere else in the menus are taken straight into the climb. No more clicking Play or walking to the door. Guests already in a run still follow the host to the new mountain.
+
+## v2.3: Meadow grass and quality of life
+- Grass is now a continuous meadow: tufts are scattered at random positions on the real ground (no more fixed lattice spots or stacked shrubs), narrower and much denser, with two clump shapes mixed.
+- Fixed black rectangles on the High graphics preset (4x MSAA on the HDR target removed; High now uses FXAA plus its 2x pixel ratio).
+- New Settings > Access > Comfort options: auto performance (trims view distance if FPS drops, restores it when smooth), summit % / nearest camp / best height strip, run timer, invert mouse Y, grass density (applies from the next mountain), close-tab confirmation mid-run, and a reset button for display and comfort settings that keeps progress and key bindings.
+
+## v2.2: Items with unique abilities
+The nine stat-refill items from v2.1 are replaced by ten items that each do something different:
+- Chalk bag (2 dips): for 75 s your hands never slip (wet rock, ice) and forearms tire ~45% slower.
+- Whistle (reusable): scares all animals within 75 m away (rams included) and drops a ping for your team; teammates within 80 m also have their animals scared.
+- Signal flare (2): a red beacon visible from far away for 75 s, plus a long-lasting ping, for everyone in the room.
+- Fire starter: lights a real campfire in front of you for 4 minutes. It warms, cooks, shows for your whole team, and counts as a respawn point (up to 4 at a time).
+- Crampons: for 2.5 minutes icy rock grips as if you held an ice axe.
+- Spring boots: for 90 s you jump far higher (11 vs 7.8) at half the stamina cost.
+- Parachute: arms for 2.5 minutes; if you fall fast it opens by itself and floats you down at a safe speed (single use).
+- Dowsing rod: for 90 s every unopened suitcase glows through fog from up to 420 m, and it tells you how many are near and how rare.
+- Smelling salts: instantly revives a knocked-out teammate within 12 m (no 2.5 s hold, and from further away).
+- Lucky charm: the next suitcase you open drops one extra item.
+Active effects show in a small line at the top of the screen. Common cases still give 1 item (30% chance of 2); the new items are spread across the common, rare and ancient loot tables.
+
+## v2.1: More items, common case change
+- Common (white) suitcases now give exactly 1 item, with a 30% chance of a 2nd (was 1-2 at 45%).
+- Nine new items, found in suitcases:
+  Common cases: Energy bar (hunger + stamina), Water flask (2 sips of stamina), Hand warmer (+38 warmth), Canned beans (filling meal).
+  Rare cases: Thermos (2 cups, big warmth), Space blanket (+70 warmth), Adrenaline shot (full stamina + a little health), Honey jar (hunger, stamina and health).
+  Ancient cases: Eagle feather (no fall damage for 3 minutes + full stamina).
+  They won't be used when they'd do nothing (for example a hand warmer when you're already warm), so they aren't wasted. Existing items and item numbers are unchanged.
+
+## v2.0: Terrain, camps, damage and the arrival bug
+- Fixed: after lighting the summit fire a player could "spawn very high" and die. The old summit is hundreds of metres up, and while the next mountain was being built they were still at that height in empty air, so they fell to their deaths before being moved to the new spawn. The player is now moved to the new spawn first, held still while the level builds, spawns on the real measured ground, and has 10 s of fall protection on arrival.
+- Fixed: the mist rolling in a second time. A repeated "go" from the host for the map you're already on no longer triggers another swap.
+- Terrain: big blocks and flat walls reworked. Large rock stamps (buttes, buttresses, boulders, trunks, spires) now have rounder corners and a rough, bulging surface instead of flat box faces. Sheer cliffs get large grooves and bulges plus rock layers that step in and out, so a wall is a stack of ledges and rough rock instead of one flat plane with a few nubs. Small climbing holds and planks are unchanged. Maps still build identically on every machine.
+- Camps: levels no longer have mid-climb camps (lit camps and abandoned camp rings are gone). Only the start camp and the summit fire remain. Supply cases are still scattered around. Dying now returns you to the start of the level.
+- Damage nerf: falls hurt about a third less and you can land 2 m/s harder before taking any; rockfall, ram, lava and starvation / freezing damage are all reduced.
+
+## v1.9: Friends and faster loading
+- Friend system (no server needed): every player has a permanent friend code (shown in Multiplayer > Friends, or /friend code). Add friends by code, or with one click from the "In this room" list (teammates' codes are exchanged automatically while you play). Friends see each other as offline / online / climbing / hosting room XXXX, with Join and Invite buttons. Requests must be accepted; "Appear offline" hides you. Chat commands: /friends, /friend add <name|code>, /friend accept <name>, /friend remove <name>, /friend code. Invites and requests pop up as a notification.
+- Much faster world generation: the noise used to carve every mountain was rewritten to share work between neighbouring samples. Maps are bit-for-bit identical to before (same shape, same room hash, so old and new versions still match), but levels build roughly 2-3x faster, which shortens loading and the pause when you light the summit fire.
+- Standing still no longer floods the network: unchanged player state is sent twice a second instead of 15 times a second.
+- Players far away animate at a lower rate (same motion, less CPU), and the teammate markers no longer allocate every frame.
+
 ## v1.8: Multiplayer quality of life
 - Text chat: press Enter to talk to the team (works in the lobby too), Enter to send, Esc to cancel. Commands: /me action, /invite (copies a join link), /help. Phones get a chat button. Messages fade out after a few seconds and are rate-limited.
 - Notices in the feed when a teammate joins, leaves, loses connection, or goes down (with the revive key).
@@ -113,9 +166,3 @@ Newest first. The same entries appear in the game under **Update log** (main men
 - No more parachute: you free-fall all the way into the sea.
 - A headwind wall stops you flying toward the island, so you always splash down and swim ashore.
 
-
-
-## Startup fix — 8 December 2026
-- Load the multiplayer UI module before `main.js`, so the animation loop cannot call it before initialization.
-- Declare `MP` with `var` as an additional startup-safety measure for fallback / partial script loading.
-- Rebuilt `dist/game.js` from the corrected source order.

@@ -106,7 +106,7 @@ const Exped=(()=>{
  const S_=()=>S;
  // ---------- cosmetics for the local player ----------
  X.cos=()=>({hat:S.hatStyle|0,pack:S.packStyle|0,acc:S.accStyle|0,hatCol:S.hat,packCol:S.packCol||'#a0522d',accCol:S.accCol||'#c8402a',
-  lk:{sk:S.skinCol||'#ffa21c',ha:S.hairCol||null,sh:S.shirtCol||'#e9e0b4',st:S.shortsCol||'#8fb8d8',so:S.socksCol||'#f4f1ea',bo:S.bootsCol||'#9a4a32',hs:S.hairStyle|0,ss:S.sashStyle|0,sl:S.sleeveStyle|0,lg:S.legStyle|0,fc:S.faceStyle|0}});   // lk = the scout's look (see makeHiker)
+  lk:{sk:S.skinCol||'#37c6b3',ha:S.hairCol||null,sh:S.shirtCol||'#d7c48a',st:S.shortsCol||'#8fb8d8',so:S.socksCol||'#f4f1ea',bo:S.bootsCol||'#9a4a32',hs:S.hairStyle|0,ss:S.sashStyle|0,sl:S.sleeveStyle|0,lg:S.legStyle|0,fc:S.faceStyle|0,gl:S.glasses|0}});   // lk = the scout's look (see makeHiker)
  // ---------- flags ----------
  const flags=[];function plantFlag(pos,col,name){const g=new THREE.Group(),pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.04,2.2,6),new THREE.MeshStandardMaterial({color:0xcdbd9a}));pole.position.y=1.1;g.add(pole);
   const geo=new THREE.PlaneGeometry(1.1,.7,8,4),m=new THREE.MeshStandardMaterial({color:new THREE.Color(col),side:THREE.DoubleSide,roughness:.8});m.onBeforeCompile=sh=>{sh.uniforms.uTime=Props.time;sh.vertexShader='uniform float uTime;\n'+sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=vec3(position);float k=(position.x+0.55)/1.1;transformed.z+=sin(position.x*5.0-uTime*5.0)*0.1*k;')};

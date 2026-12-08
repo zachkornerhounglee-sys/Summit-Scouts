@@ -1,6 +1,6 @@
 // Menu + settings + multiplayer pairing UI. Loaded BEFORE main.js so menus work even if the 3D world fails.
 const $=id=>document.getElementById(id);
-const S={sens:1,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#f0a030',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:0,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a',skinCol:'#ffa21c',hairCol:null,shirtCol:'#e9e0b4',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:0,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:0,cb:false,txt:1,grabToggle:false,reduceMotion:false,xh:1,xhHi:false,blurPause:true,hazards:true,nums:false};
+const S={sens:1,qolPerf:true,qolHud:true,qolTimer:false,invertY:false,grass:1,closeWarn:false,gfx:'medium',vol:.5,name:'Scout',col:'#2fb8b0',hat:'#caa766',mus:.7,sfx:1,amb:1,voiceVol:1,voiceMode:'off',fx:2,vfog:2,bloom:true,mblur:1,godrays:true,view:1,fov:75,shake:1,bob:1,fovfx:true,cine:true,fps:false,runToggle:false,warn:true,intro:true,tod:'normal',shadows:1,touchUI:'auto',tlook:1,tsize:1,tgrab:'toggle',lefty:false,summitEvent:false,hatStyle:3,packStyle:0,accStyle:0,packCol:'#a0522d',accCol:'#c8402a',skinCol:'#37c6b3',hairCol:null,shirtCol:'#d7c48a',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:5,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:3,glasses:1,cb:false,txt:1,grabToggle:false,reduceMotion:false,xh:1,xhHi:false,blurPause:true,hazards:true,nums:false};
 // ---- rebindable keys (stored as KeyboardEvent.code). main.js reads S.keys live, so rebinding takes effect immediately.
 const ACTIONS=[['grab','Grab, both hands (hold)','Mouse0'],['grab2','Grab, alt (hold)','Mouse2'],['fwd','Forward / climb up','KeyW'],['back','Back / climb down','KeyS'],['left','Left','KeyA'],['right','Right','KeyD'],['run','Run','ShiftLeft'],['jump','Jump / lunge / get up','Space'],
  ['pickup','Interact: pick up, open, revive, help','KeyE'],['limp','Go limp (ragdoll)','KeyC'],['zoom','Binocular zoom (hold)','KeyZ'],['drop','Drop: hold + slot key','KeyQ'],['swap','Swap hands/pack: hold + slot key','KeyR'],
@@ -16,6 +16,8 @@ try{Object.assign(S,JSON.parse(localStorage.ss||'{}'))}catch{}
 S.keys=Object.assign({},DEFAULT_KEYS,S.keys||{});
 if(S.ctlv!==2){const OLD={ping:'KeyX',help:'KeyT',swing:'KeyB',belay:'KeyN',pmode:'KeyK'};for(const id in OLD)if(S.keys[id]===OLD[id])S.keys[id]=null;S.ctlv=2}document.body.classList.toggle('touch',TouchUI.on());
 S.prog=Object.assign({unlocked:1,best:{},badges:{},done:{},runs:0},S.prog||{});S.lvl=S.lvl||1;
+if(S.lookv!==3){Object.assign(S,{skinCol:'#37c6b3',hairCol:null,shirtCol:'#d7c48a',hairStyle:5,faceStyle:3,glasses:1,hatStyle:3,hat:'#caa766'});S.lookv=3}   // one-time switch to the cartoon scout look (teal, round glasses, pout, straw hat); Customise > Look can change anything
+
 const save=()=>{try{localStorage.ss=JSON.stringify(S)}catch{}};
 const Game={ready:false,error:null,start:null,applyGfx:null,msg:()=>{},level:0,variant:0,hash:'',played:false,showResult:()=>{},inGame:()=>false};
 // ---- progression (saved in localStorage with the settings). Level 1 is open; finishing an expedition unlocks the next. Multiplayer: whoever reaches a summit unlocks the next level for themselves.
@@ -79,8 +81,8 @@ document.querySelectorAll('.back').forEach(b=>b.onclick=()=>{S.name=$('name').va
 
 ['name','col','hat','packCol','accCol'].forEach(i=>{const e=$(i);if(e)e.addEventListener('input',()=>{if(i==='name')S.name=e.value||'Scout';else if(i==='packCol'||i==='accCol')S[i]=e.value;else S[i]=e.value;save();try{Exped.refreshPreview()}catch{}})});
 // ---- scout look (skin, hair, outfit colours + style pickers). Ids: lkSkin, lkHair, lkShirt, lkShorts, lkSocks, lkBoots / lkHairStyle, lkSash, lkSleeves, lkLegs, lkFace
-const LOOK_COL={lkSkin:'skinCol',lkHair:'hairCol',lkShirt:'shirtCol',lkShorts:'shortsCol',lkSocks:'socksCol',lkBoots:'bootsCol'},LOOK_SEL={lkHairStyle:'hairStyle',lkSash:'sashStyle',lkSleeves:'sleeveStyle',lkLegs:'legStyle',lkFace:'faceStyle'};
-const LOOK_DEF={skinCol:'#ffa21c',hairCol:null,shirtCol:'#e9e0b4',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:0,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:0};
+const LOOK_COL={lkSkin:'skinCol',lkHair:'hairCol',lkShirt:'shirtCol',lkShorts:'shortsCol',lkSocks:'socksCol',lkBoots:'bootsCol'},LOOK_SEL={lkHairStyle:'hairStyle',lkSash:'sashStyle',lkSleeves:'sleeveStyle',lkLegs:'legStyle',lkFace:'faceStyle',lkGlasses:'glasses'};
+const LOOK_DEF={skinCol:'#37c6b3',hairCol:null,shirtCol:'#d7c48a',shortsCol:'#8fb8d8',socksCol:'#f4f1ea',bootsCol:'#9a4a32',hairStyle:5,sashStyle:0,sleeveStyle:0,legStyle:0,faceStyle:3,glasses:1};
 function lookSync(){for(const id in LOOK_COL){const e=$(id);if(e)e.value=S[LOOK_COL[id]]||(id==='lkHair'?S.skinCol:'#ffffff')}for(const id in LOOK_SEL){const e=$(id);if(e)e.value=S[LOOK_SEL[id]]|0}}
 function lookChanged(){save();try{Exped.refreshPreview()}catch{}}
 for(const id in LOOK_COL){const e=$(id);if(e)e.addEventListener('input',()=>{S[LOOK_COL[id]]=e.value;if(id==='lkSkin'&&!S.hairCol){const h=$('lkHair');if(h)h.value=e.value}lookChanged()})}
@@ -89,7 +91,7 @@ for(const id in LOOK_SEL){const e=$(id);if(e)e.addEventListener('change',()=>{S[
 {const r=$('lkRandom');if(r)r.onclick=()=>{const pick=a=>a[Math.random()*a.length|0],hsl=(h,s,l)=>{const c=new (window.THREE?THREE.Color:Object)();if(c.setHSL){c.setHSL(h,s,l);return '#'+c.getHexString()}return '#ffa21c'},
  skins=['#ffa21c','#f4c28a','#e0a070','#c68642','#8d5524','#ffd9b3','#7ed6a8','#8fb8ff','#ff8fb0'];
  Object.assign(S,{skinCol:pick(skins),hairCol:Math.random()<.5?null:hsl(Math.random(),.55,.3+Math.random()*.3),shirtCol:hsl(Math.random(),.45,.7+Math.random()*.2),shortsCol:hsl(Math.random(),.45,.4+Math.random()*.3),socksCol:pick(['#f4f1ea','#f4f1ea','#d8e8ff','#ffd0d0','#2b2b2b']),bootsCol:hsl(.05+Math.random()*.08,.5,.25+Math.random()*.2),
-  hairStyle:Math.random()*6|0,sashStyle:Math.random()*3|0,sleeveStyle:Math.random()*2|0,legStyle:Math.random()<.3?1:0,faceStyle:Math.random()*3|0});lookSync();lookChanged()}}
+  hairStyle:Math.random()*6|0,sashStyle:Math.random()*3|0,sleeveStyle:Math.random()*2|0,legStyle:Math.random()<.3?1:0,faceStyle:Math.random()*4|0,glasses:Math.random()<.5?1:0});lookSync();lookChanged()}}
 
 document.querySelectorAll('.start').forEach(b=>b.onclick=()=>begin());
 
@@ -107,9 +109,14 @@ $('jgo').onclick=async()=>{$('jgo').disabled=true;$('jst').textContent='Connecti
 $('jcode').oninput=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)};
 $('jcode').onkeydown=e=>{if(e.key==='Enter')$('jgo').click()};
 $('leaveb').onclick=()=>{Net.leave();$('leaveb').classList.add('hide');$('hst').textContent='';$('jst').textContent='';$('jstart').disabled=true;Game.msg('Left multiplayer',2)};
-Net.onstart=async()=>{const L=LEVELS[(Net.level||1)-1];$('jst').textContent='The host has started '+(L?L.name:'')+'! Click Start climbing.';
- if(Game.inGame()){await Game.fogSwap(()=>Game.setLevel(Net.level,Net.variant,null,true))}
- else Game.msg('The host started the climb. Open the menu and press Play.',5)};
+let autoGo=false;   // guards against the duplicate 'go' (welcome + go) starting a guest twice
+Net.onstart=async()=>{const L=LEVELS[(Net.level||1)-1];$('jst').textContent='The host has started '+(L?L.name:'')+'! Starting your climb\u2026';
+ if(Game.inGame()){if(Game.level===Net.level&&Game.variant===Net.variant)return;   // already on this map (duplicate 'go'): don't roll the mist in for nothing
+  await Game.fogSwap(()=>Game.setLevel(Net.level,Net.variant,null,true))}
+ else if(Net.role==='guest'&&!autoGo){   // host pressed start: everyone starts with them, no need to click Play / walk to the door
+  autoGo=true;setTimeout(()=>{autoGo=false},20000);Game.msg('The host started the climb!',3);
+  const inLobby=typeof Lobby!=='undefined'&&Lobby.on;if(inLobby&&!Lobby.jump)Lobby.start();   // plays the door-jump cinematic, then begins
+  if(!(inLobby&&Lobby.jump)){try{await begin()}catch(e){console.warn('auto start failed',e);autoGo=false}}}};
 Net.onlevel=()=>{const L=LEVELS[(Net.level||1)-1];if(Net.role==='guest')$('jst').textContent='Host picked: '+(L?L.name:'')};
 Net.onstatus=t=>{if(Net.role==='host'){$('hst').textContent=t}else{$('jst').textContent=t}$('leaveb').classList.toggle('hide',!Net.role);if(Net.role==='guest'&&Net.open)$('jstart').disabled=false;Game.msg(t,3)};
 $('name').value=S.name;$('col').value=S.col;$('hat').value=S.hat;

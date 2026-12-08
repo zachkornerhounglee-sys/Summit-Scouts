@@ -74,7 +74,7 @@ const Hazards=(()=>{
   const iceT=hang&&!steady()?iceAmount():0;H.ice+=(iceT-H.ice)*Math.min(1,dt*2);
   if(hang&&H.ice>.25&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){
    const axe=typeof Gear!=='undefined'&&!!Gear.axe;P.st-=H.ice*(axe?.35:1.1)*dt;
-   if(P.st>4&&Math.random()<H.ice*(axe?.004:.022)*(two?.5:1)*dt*60*.12){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;Ctx.msg('Ice! Your hands slip!',1.2);Evt.emit('slip')}}
+   if(P.st>4&&!(P.chalk>0)&&Math.random()<H.ice*(axe?.004:.022)*(two?.5:1)*dt*60*.12){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;Ctx.msg('Ice! Your hands slip!',1.2);Evt.emit('slip')}}
   // crosshair shimmer when aiming at iced rock you could grab
   iceHint+=dt;if(!hang&&iceHint>.25){iceHint=0;const sc=iceAmount();iceEl.style.opacity=sc>.45?.9:0}else if(hang)iceEl.style.opacity=H.ice>.3?.55:0;
   // whiteout

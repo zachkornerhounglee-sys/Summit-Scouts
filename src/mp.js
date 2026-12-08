@@ -4,8 +4,7 @@
 //  player list: hold Tab for the room code, everybody's altitude, health and ping
 //  markers   : teammates who are off-screen get an edge arrow with their name and distance
 //  invite    : opening the game with ?room=1234 fills in (and joins) that room
-// Load this module before main.js; var also keeps early optional checks safe if a partial loader is used.
-var MP=(()=>{
+const MP=(()=>{
  const X={};let box,logEl,inp,listEl,markEl,btn,typing=false,lastSent=0,pingT=0,listT=0,showList=false,joinedNote=0;
  const rtt=new Map(),held=new Set(),mk=new Map(),rate=new Map(),lines=[];
  const clean=s=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,140);
@@ -42,7 +41,8 @@ var MP=(()=>{
   d.appendChild(document.createTextNode(text));logEl.appendChild(d);const o={d,t:performance.now()};lines.push(o);
   while(lines.length>40){const q=lines.shift();q.d.remove()}}
  const sys=t=>line('','',t,'sys');
- X.joined=p=>{if(p&&p.n)sys(p.n+' joined the climb')};
+ X.sys=sys;
+ X.joined=p=>{if(p&&p.n)sys(p.n+' joined the climb');setTimeout(()=>{try{if(typeof Friends!=='undefined')Friends.hello()}catch(e){}},1500)};
  X.left=(name,why)=>{if(name)sys(name+' '+(why||'left'))};
  // ---------- typing ----------
  function releaseHeld(){try{for(const c of [...held])window.dispatchEvent(new KeyboardEvent('keyup',{code:c,bubbles:true}))}catch(e){}held.clear();try{for(const k in Ctx.keys)Ctx.keys[k]=0}catch(e){}}
@@ -51,7 +51,8 @@ var MP=(()=>{
  function link(){const c=Net.code;return c?location.origin+location.pathname+'?room='+c:null}
  function submit(raw){const now=performance.now();if(now-lastSent<700){sys('Slow down a little.');return}lastSent=now;let t=clean(raw);if(!t)return;
   if(t[0]==='/'){const w=t.split(/\s+/)[0].toLowerCase(),rest=t.slice(w.length).trim();
-   if(w==='/help'){sys('Chat: Enter to talk, /me action, /invite copies a join link, hold Tab for the player list.');return}
+   if(w==='/help'){sys('Chat: Enter to talk, /me action, /invite copies a join link, /friends opens your friend list, hold Tab for the player list.');return}
+   if(w==='/friends'||w==='/friend'){if(typeof Friends!=='undefined')Friends.command(rest);else sys('Friends are not available.');return}
    if(w==='/invite'){const l=link();if(!l){sys('Open a room first.');return}try{navigator.clipboard.writeText(l);sys('Invite link copied: '+l)}catch(e){sys('Invite link: '+l)}return}
    if(w==='/me'&&rest){send(rest,1);return}
    sys('Unknown command. Try /help');return}
@@ -63,6 +64,11 @@ var MP=(()=>{
    const p=Ctx.peers.get(m.id),name=clean((p&&p.n)||m.n||'Player').slice(0,24),txt=clean(m.m);if(!txt)return true;line(name,(p&&p.c)||m.c,m.me?' '+txt:txt,m.me?'me':'');try{if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump(900,.05,.08)}catch(e){}}
   else if(m.k==='$ping'){if(Net.role==='host')Net.send({t:'x',k:'$pong',to:m.id,s:m.s})}
   else if(m.k==='$pong'){if(m.to===Net.myId&&Number.isFinite(m.s)){const v=Math.max(1,Math.round(performance.now()-m.s));rtt.set(Net.myId,v);Net.send({t:'x',k:'$rtt',v})}}
+  else if(m.k==='$fire'||m.k==='$flare'||m.k==='$whistle'){const p=Array.isArray(m.p)&&m.p.length===3&&m.p.every(Number.isFinite)?m.p:null,pe=Ctx.peers.get(m.id);if(p&&pe){
+   if(m.k==='$fire'&&Ctx.placeFire)Ctx.placeFire(p[0],p[2],p[1],240);
+   else if(m.k==='$flare'&&Ctx.spawnFlare)Ctx.spawnFlare(new Ctx.THREE.Vector3(p[0],p[1],p[2]),m.id,pe.n||'Scout');
+   else if(m.k==='$whistle'&&Ctx.hearWhistle)Ctx.hearWhistle(new Ctx.THREE.Vector3(p[0],p[1],p[2]),m.id,pe.n||'Scout')}}
+  else if(m.k==='$hi'){const p=Ctx.peers.get(m.id);if(p&&typeof Friends!=='undefined')Friends.onHi(m,p)}
   else if(m.k==='$rtt'){if(Number.isFinite(m.v))rtt.set(m.id,Math.min(9999,Math.max(0,m.v|0)))}
  }catch(e){}return true};
  // ---------- Tab list ----------
@@ -75,8 +81,9 @@ var MP=(()=>{
   listEl.appendChild(tb)}
  function setList(v){ui();showList=!!v&&live()&&playing();listEl.style.display=showList?'block':'none';if(showList){buildList();listT=0}}
  // ---------- edge markers for teammates you cannot see ----------
- function markers(){const cam=Ctx.camera,W=innerWidth,H=innerHeight,seen=new Set();const on=live()&&Ctx.P.on&&!typing;
-  if(on)for(const [id,p] of Ctx.peers){const v=new Ctx.THREE.Vector3(p.g.position.x,p.g.position.y+1.2,p.g.position.z),c=v.clone().applyMatrix4(cam.matrixWorldInverse),pr=v.clone().project(cam),behind=c.z>0,inside=!behind&&Math.abs(pr.x)<.92&&Math.abs(pr.y)<.88;
+ let MV=null;
+ function markers(){if(!MV)MV=[0,1,2].map(()=>new Ctx.THREE.Vector3());const cam=Ctx.camera,W=innerWidth,H=innerHeight,seen=new Set();const on=live()&&Ctx.P.on&&!typing;
+  if(on)for(const [id,p] of Ctx.peers){const v=MV[0].set(p.g.position.x,p.g.position.y+1.2,p.g.position.z),c=MV[1].copy(v).applyMatrix4(cam.matrixWorldInverse),pr=MV[2].copy(v).project(cam),behind=c.z>0,inside=!behind&&Math.abs(pr.x)<.92&&Math.abs(pr.y)<.88;
    let el=mk.get(id);if(inside){if(el)el.style.display='none';continue}
    if(!el){el=document.createElement('div');el.className='mk';el.appendChild(document.createElement('span')).className='ar';el.appendChild(document.createElement('span'));markEl.appendChild(el);mk.set(id,el)}
    seen.add(id);el.style.display='block';let dx=c.x,dy=c.y;if(Math.hypot(dx,dy)<1e-3){dx=0;dy=-1}const l=Math.hypot(dx,dy);dx/=l;dy/=l;

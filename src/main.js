@@ -24,7 +24,7 @@ Gfx.init(renderer,scene,camera);
 let post=null,FOV=75;
 function resize(){const pr=renderer.getPixelRatio();renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(post)post.resize(Math.max(2,innerWidth*pr),Math.max(2,innerHeight*pr))}
 function applyGfx(){const g=S.gfx;renderer.setPixelRatio(g=='low'?.6:g=='medium'?1:Math.min(devicePixelRatio,2));if(post){post.dispose();post=null}
- if(g!='low'){try{post=Gfx.makePost(Math.max(2,innerWidth*renderer.getPixelRatio()),Math.max(2,innerHeight*renderer.getPixelRatio()),{samples:g=='high'?4:0});if(post)post.setBloom(Gfx.bloom)}catch(e){console.warn('post-processing off:',e);post=null}}
+ if(g!='low'){try{post=Gfx.makePost(Math.max(2,innerWidth*renderer.getPixelRatio()),Math.max(2,innerHeight*renderer.getPixelRatio()),{samples:0});if(post)post.setBloom(Gfx.bloom)}catch(e){console.warn('post-processing off:',e);post=null}}
  resize();if(post&&post.setBloom)post.setBloom(S.bloom!==false);Props.viewMul=S.view||1;Gfx.setShadows(S.shadows|0)}
 addEventListener('resize',resize);
 
@@ -72,19 +72,27 @@ function makeHiker(col,hat,cos){
  const ell=(par,rx,ry,rz,m,x,y,z)=>{const o=new THREE.Mesh(GC.s||(GC.s=new THREE.SphereGeometry(1,18,12)),m);o.scale.set(rx,ry,rz);o.position.set(x,y,z);par.add(o);return o};
  const cap=(par,r,len,m,x,y,z)=>{const k='c'+r+'_'+len,o=new THREE.Mesh(GC[k]||(GC[k]=new THREE.CapsuleGeometry(r,Math.max(.001,len),5,12)),m);o.position.set(x,y,z);par.add(o);return o};
  const cone=(par,r,h,m,x,y,z,rx,rz)=>{const o=new THREE.Mesh(GC.cone||(GC.cone=new THREE.ConeGeometry(1,1,6)),m);o.scale.set(r,h,r);o.position.set(x,y,z);o.rotation.set(rx||0,0,rz||0);par.add(o);return o};
- const V={hair:[[],[],[],[],[],[]],sash:[[],[],[]],longSl:[],longLg:[],mouth:[]};   // toggled variants
+ const V={hair:[[],[],[],[],[],[]],sash:[[],[],[]],longSl:[],longLg:[],mouth:[],glasses:[]};   // toggled variants
  const hips=bone('hips',root,0,HIPY,0),spine=bone('spine',hips,0,.16,0),chest=bone('chest',spine,0,.24,0),neck=bone('neck',chest,0,.09,0),head=bone('head',neck,0,.05,0);
  head.scale.setScalar(1.75);
  // the bean: round shorts bottom + waistband, fat belly in the shirt, puffy chest. The head overlaps the top of the chest, so there is no neck.
  ell(hips,.245,.3,.205,mPants,0,-.15,0);ell(hips,.255,.03,.205,mPants,0,.1,0);ell(spine,.27,.23,.215,mJacket,0,.06,0);ell(chest,.29,.22,.2,mJacket,0,-.03,0);
  // head: smooth ball, big glossy eyes with highlights, rosy cheeks (no ears or brows, like the reference). Hats mount on the head bone at ~.1 up.
  const hd=new THREE.Mesh(new THREE.SphereGeometry(.125,22,16),mSkin);hd.position.set(0,.1,0);hd.scale.set(1.04,1,1.02);head.add(hd);
+ // reference-style face: cream eyes, big dark pupils with a highlight, lashes, blush in a darker shade of the skin, round dark-framed glasses (toggle), dark ink outline around the head
+ const mSclera=mk(0xf3e6c4,.4),mInk=mk(0x10242b,.45),hl=new THREE.Mesh(GC.hs||(GC.hs=new THREE.SphereGeometry(.125,22,16)),new THREE.MeshBasicMaterial({color:0x10242b,side:THREE.BackSide}));
+ hl.position.set(0,.1,0);hl.scale.set(1.04*1.05,1.05,1.02*1.05);head.add(hl);
  for(const sx of [-1,1]){
-  ell(head,.034,.048,.02,mEye,sx*.05,.112,.105);ell(head,.01,.01,.007,mWhite,sx*.05+.01,.13,.119);
-  const ch=ell(head,.026,.016,.008,mCheek,sx*.08,.076,.101);ch.rotation.y=sx*.6}
+  ell(head,.037,.045,.02,mSclera,sx*.052,.112,.107);ell(head,.023,.033,.014,mEye,sx*.052,.112,.116);ell(head,.0085,.0085,.006,mWhite,sx*.052+.009,.128,.128);ell(head,.005,.005,.004,mWhite,sx*.052-.008,.098,.13);
+  for(let k=0;k<3;k++){const l=ell(head,.012,.0028,.003,mEye,sx*(.052+.034+k*.003),.134+k*.0075,.112);l.rotation.z=sx*(.35+k*.35)}
+  const ch=ell(head,.026,.016,.008,mCheek,sx*.08,.072,.101);ch.rotation.y=sx*.6;
+  const rg=new THREE.Mesh(GC.ring||(GC.ring=new THREE.TorusGeometry(1,.125,8,28)),mInk);rg.scale.set(.052,.052,.052);rg.position.set(sx*.054,.112,.118);rg.rotation.y=sx*.5;head.add(rg);V.glasses.push(rg);
+  const tp=cap(head,.0042,.075,mInk,sx*.118,.112,.04);tp.rotation.x=Math.PI/2;V.glasses.push(tp)}
+ {const br=cap(head,.0042,.02,mInk,0,.118,.127);br.rotation.z=Math.PI/2;V.glasses.push(br)}
  // mouths: 0 smile, 1 open grin, 2 flat
  {const m0=new THREE.Mesh(new THREE.TorusGeometry(.03,.007,6,16,Math.PI),mMouth);m0.rotation.z=Math.PI;m0.position.set(0,.072,.121);head.add(m0);
-  V.mouth.push(m0,ell(head,.032,.02,.01,mMouth,0,.07,.12),ell(head,.022,.005,.008,mMouth,0,.068,.122))}
+  const pt=new THREE.Mesh(new THREE.TorusGeometry(.011,.0045,6,12,Math.PI*1.65),mMouth);pt.position.set(-.008,.066,.1245);pt.rotation.z=-.825*Math.PI;   // small 'kissy' pout
+  V.mouth.push(m0,ell(head,.032,.02,.01,mMouth,0,.07,.12),ell(head,.022,.005,.008,mMouth,0,.068,.122),pt)}
  // hair: 0 bun (default) 1 ponytail 2 short 3 spiky 4 pigtails 5 none. A thin cap of hair over the skull is shared by styles 1-4.
  {const HV=V.hair,add=(i,o)=>{HV[i].push(o);return o},capH=i=>add(i,ell(head,.13,.085,.125,mHair,0,.15,-.015));
   add(0,ell(head,.05,.05,.05,mHair,0,.262,-.01));add(0,ell(head,.043,.014,.043,mTie,0,.226,-.01));                                                                    // bun + tie
@@ -128,10 +136,10 @@ function makeHiker(col,hat,cos){
  const pivot=new THREE.Group();root.rotation.y=Math.PI;pivot.add(root);const mixer=new THREE.AnimationMixer(root),acts={};for(const k of Object.keys(clips))acts[k]=mixer.clipAction(clips[k]);
  Gfx.mark(pivot);acts.idle.play();
  // ---- customisation: recolour + switch variants. Safe to call any time, with any (even missing or hostile) cos.
- const LD={sk:'#ffa21c',ha:null,sh:'#e9e0b4',st:'#8fb8d8',so:'#f4f1ea',bo:'#9a4a32',hs:0,ss:0,sl:0,lg:0,fc:0},HX=/^#[0-9a-fA-F]{6}$/,hx=(v,d)=>(typeof v==='string'&&HX.test(v))?v:d,ix=(v,n)=>Math.max(0,Math.min(n-1,(+v)|0));
+ const LD={sk:'#37c6b3',ha:null,sh:'#d7c48a',st:'#8fb8d8',so:'#f4f1ea',bo:'#9a4a32',hs:5,ss:0,sl:0,lg:0,fc:3,gl:1},HX=/^#[0-9a-fA-F]{6}$/,hx=(v,d)=>(typeof v==='string'&&HX.test(v))?v:d,ix=(v,n)=>Math.max(0,Math.min(n-1,(+v)|0));
  const look=c=>{const k=Object.assign({},LD,(c&&c.lk)||{}),sk=hx(k.sk,LD.sk);
-  mSkin.color.set(sk);mHair.color.set(hx(k.ha,sk));mShirt.color.set(hx(k.sh,LD.sh));mPants.color.set(hx(k.st,LD.st));mSock.color.set(hx(k.so,LD.so));mBoot.color.set(hx(k.bo,LD.bo));
-  const hs=ix(k.hs,6),ss=ix(k.ss,3),fc=ix(k.fc,3),sl=ix(k.sl,2),lg=ix(k.lg,2);
+  mSkin.color.set(sk);mCheek.color.set(sk).multiplyScalar(.78);mHair.color.set(hx(k.ha,sk));mShirt.color.set(hx(k.sh,LD.sh));mPants.color.set(hx(k.st,LD.st));mSock.color.set(hx(k.so,LD.so));mBoot.color.set(hx(k.bo,LD.bo));
+  const hs=ix(k.hs,6),ss=ix(k.ss,3),fc=ix(k.fc,4),sl=ix(k.sl,2),lg=ix(k.lg,2),gl=ix(k.gl,2);V.glasses.forEach(o=>o.visible=gl===1);
   V.hair.forEach((a,i)=>a.forEach(o=>o.visible=i===hs));V.sash.forEach((a,i)=>a.forEach(o=>o.visible=i===ss));V.mouth.forEach((o,i)=>o.visible=i===fc);
   V.longSl.forEach(o=>o.visible=sl===1);V.longLg.forEach(o=>o.visible=lg===1)};
  look(cos);
@@ -155,34 +163,67 @@ const KINDS=[
  {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,uses:3,msg:'Rescue claw (3 uses): aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'},
  {n:'Golden elixir',m:'elixir',proc:'elixir',e:'\u{1F9EA}',kg:.6,s:.6,c:0xffd24a,w:0,msg:'Golden elixir: fully restored!',use:()=>{P.hp=100;P.st=P.stMax;P.hu=Math.min(100,P.hu+60);P.te=Math.min(100,P.te+40)}},
  {n:'Feather charm',m:'charm',proc:'charm',e:'\u{1FAB6}',kg:.2,s:.5,c:0x7ff0e0,w:0,msg:'Feather charm: no fall damage for 90 s',use:()=>{if(P.feather>25){msg('The charm is already active',1.2);return false}P.feather=90}},
- {n:'Roasted mushroom',m:'mushroom',e:'\u{1F344}',kg:.5,s:.85,c:0xffc078,w:0,msg:'A warm roasted mushroom: a hearty meal (+50 hunger, +35 stamina, +18 warmth)',use:()=>{P.hu=Math.min(100,P.hu+50);P.st=Math.min(P.stMax,P.st+35);P.te=Math.min(100,P.te+18)}}];
+ {n:'Roasted mushroom',m:'mushroom',e:'\u{1F344}',kg:.5,s:.85,c:0xffc078,w:0,msg:'A warm roasted mushroom: a hearty meal (+50 hunger, +35 stamina, +18 warmth)',use:()=>{P.hu=Math.min(100,P.hu+50);P.st=Math.min(P.stMax,P.st+35);P.te=Math.min(100,P.te+18)}},
+ // ---- v2.1 items: every one does something different (appended, so existing item numbers never change). Timers live on P (chalk, cramp, boots, chuteArm, dowse, luck). ----
+ {n:'Chalk bag',m:'chalk',proc:'chalk',e:'\u{1F4A8}',kg:.3,s:.6,c:0xf4f4f4,w:0,uses:2,msg:'Chalk bag (2 dips): for 75 s your hands never slip and your forearms tire much slower',use:()=>{if(P.chalk>20){msg('Your hands are already chalked',1.2);return false}P.chalk=75}},
+ {n:'Whistle',m:'whistle',proc:'whistle',e:'\u{1F4EF}',kg:.1,s:.45,c:0xffe070,w:0,reuse:true,cd:30,msg:'Whistle: scares animals away and calls your team to you (reusable)',use:()=>{if(typeof Life!=='undefined'&&Life.scare)Life.scare(35);Net.open&&Net.send({t:'x',k:'$whistle',p:P.p.toArray().map(v=>+v.toFixed(1))});hearWhistle(P.p.clone(),Net.myId,S.name,true);msg('You blow the whistle: animals scatter and your team can see where you are',2.4)}},
+ {n:'Signal flare',m:'flare',proc:'flare',e:'\u{1F6A8}',kg:.5,s:.7,c:0xff6a50,w:0,uses:2,msg:'Signal flare (2): a red beacon everyone can see for 75 s, plus a map ping',use:()=>{const p=P.p.clone();p.y-=EYE-.2;spawnFlare(p,Net.myId,S.name);Net.open&&Net.send({t:'x',k:'$flare',p:p.toArray().map(v=>+v.toFixed(1))});msg('Flare lit! Your team can see it from far away',2.2)}},
+ {n:'Fire starter',m:'firestarter',proc:'firestarter',e:'\u{1F525}',kg:1,s:.7,c:0xffa040,w:0,msg:'Fire starter: lights a campfire right here for 4 minutes. Warm up, cook, and it sets your respawn point',use:()=>{const f=P.yaw,x=P.p.x-Math.sin(f)*1.8,z=P.p.z-Math.cos(f)*1.8,r=placeFire(x,z,P.p.y-EYE,240);if(!r){msg('No flat ground to light a fire here',1.6);return false}Net.open&&Net.send({t:'x',k:'$fire',p:r.toArray().map(v=>+v.toFixed(1))});msg('Campfire lit! Rest here to warm up and set your respawn point',2.6)}},
+ {n:'Crampons',m:'crampons',proc:'crampons',e:'\u{1F9B6}',kg:1.2,s:.7,c:0x9fd8ff,w:0,msg:'Crampons: for 2.5 minutes icy rock grips like an ice axe is in your hand',use:()=>{if(P.cramp>20){msg('You are already wearing crampons',1.2);return false}P.cramp=150}},
+ {n:'Spring boots',m:'boots',proc:'boots',e:'\u{1F462}',kg:1.6,s:.8,c:0x70e090,w:0,msg:'Spring boots: for 90 s you jump much higher and jumping costs half the stamina',use:()=>{if(P.boots>20){msg('You are already wearing the boots',1.2);return false}P.boots=90}},
+ {n:'Parachute',m:'chute',proc:'chute',e:'\u{1FA82}',kg:3,s:.85,c:0xff8a40,w:0,msg:'Parachute: armed for 2.5 minutes. If you fall fast it opens by itself and floats you down safely (single use)',use:()=>{if(P.chuteArm>20){msg('Your parachute is already armed',1.2);return false}P.chuteArm=150}},
+ {n:'Dowsing rod',m:'dowse',proc:'dowse',e:'\u{1F52E}',kg:.6,s:.8,c:0x8ff0ff,w:0,msg:'Dowsing rod: for 90 s every unopened suitcase glows through fog and far away',use:()=>{P.dowse=90;let n=0,best=1e9,rar={basic:0,rare:0,ancient:0};for(const it of items){const d=it.userData;if(d.k.use!=='case'||d.opening)continue;const r=it.position.distanceTo(P.p);if(r<420){n++;rar[d.rar||'basic']++;if(r<best)best=r}}msg(n?`The rod hums: ${n} suitcase${n>1?'s':''} within 420 m (${rar.basic} basic, ${rar.rare} rare, ${rar.ancient} ancient). Nearest ${Math.round(best)} m`:'The rod is silent: no suitcases nearby',4)}},
+ {n:'Smelling salts',m:'salts',proc:'salts',e:'\u{1F48A}',kg:.1,s:.5,c:0xaad0ff,w:0,msg:'Smelling salts: instantly revives a knocked-out teammate within 12 m (no holding needed)',use:()=>{let best=null,bd=144;for(const [id,p] of peers){if(!p.dn)continue;const d=p.g.position.distanceToSquared(P.p);if(d<bd){bd=d;best=id}}if(best===null){msg('No knocked-out teammate within 12 m',1.8);return false}Net.send({t:'x',k:'revive',to:best,n:S.name});Evt.emit('help',{id:best});msg('Smelling salts! You revived '+(peers.get(best).n||'your teammate'),2.6)}},
+ {n:'Lucky charm',m:'lucky',proc:'lucky',e:'\u{1F340}',kg:.1,s:.55,c:0x7fe08a,w:0,msg:'Lucky charm: the next suitcase you open drops one extra item',use:()=>{if(P.luck>0){msg('You already feel lucky',1.2);return false}P.luck=1}}];
 // Using an item takes time: a windup animation with a progress bar. [animation, seconds, label]. ok() returns a reason if the item can't be used right now (checked BEFORE the windup).
-const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026'],'Golden elixir':['eat',1.4,'Drinking the elixir\u2026'],'Feather charm':['inspect',.9,'Activating the charm\u2026'],'Roasted mushroom':['eat',1.25,'Eating a roasted mushroom\u2026']};
+const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026'],'Golden elixir':['eat',1.4,'Drinking the elixir\u2026'],'Feather charm':['inspect',.9,'Activating the charm\u2026'],'Roasted mushroom':['eat',1.25,'Eating a roasted mushroom\u2026'],'Chalk bag':['raise',1.1,'Chalking up\u2026'],Whistle:['check',.8,'Blowing the whistle\u2026'],'Signal flare':['inspect',1,'Lighting the flare\u2026'],'Fire starter':['hammer',1.6,'Striking a spark\u2026'],Crampons:['coil',1.8,'Strapping on crampons\u2026'],'Spring boots':['coil',1.6,'Lacing up the boots\u2026'],Parachute:['open',1.7,'Packing the parachute\u2026'],'Dowsing rod':['inspect',1.2,'Reaching out with the rod\u2026'],'Smelling salts':['open',.8,'Snapping the smelling salts\u2026'],'Lucky charm':['inspect',.7,'Rubbing the charm\u2026']};
 for(const k of KINDS){const f=USEFX[k.n];if(f){k.anim=f[0];k.t=f[1];k.lbl=f[2]}}
 {const kf=n=>KINDS.find(k=>k.n===n);
  kf('Bandage').ok=kf('Medkit').ok=()=>P.hp>=100?'Already at full health':null;
  kf('Compass').ok=()=>P.compass>20?'Compass is already pointing the way':null;
  kf('Rope').ok=()=>P.rope>20?'Already roped up':null;
  kf('Feather charm').ok=()=>P.feather>25?'The charm is already active':null;
- kf('Piton').ok=()=>Gear.canPiton()?null:'Aim at solid rock within reach'}
+ kf('Piton').ok=()=>Gear.canPiton()?null:'Aim at solid rock within reach';
+ kf('Chalk bag').ok=()=>P.chalk>20?'Your hands are already chalked':null;kf('Crampons').ok=()=>P.cramp>20?'You are already wearing crampons':null;kf('Spring boots').ok=()=>P.boots>20?'You are already wearing the boots':null;
+ kf('Parachute').ok=()=>P.chuteArm>20?'Your parachute is already armed':null;kf('Lucky charm').ok=()=>P.luck>0?'You already feel lucky':null}
 const KW=KINDS.reduce((a,k)=>a+k.w,0);
 function pickKind(r=rnd){let x=r()*KW;for(let i=0;i<KINDS.length;i++){x-=KINDS[i].w;if(x<=0)return i}return 0}
+
+// ---- temporary world effects made by items: campfires (4 min), flares (75 s). Cleared with the level. Other players get them through $fire / $flare / $whistle messages. ----
+const TEMPFX=[];let TEMPFX_ID=0;
+function removeTemp(t){const i=TEMPFX.indexOf(t);if(i>=0)TEMPFX.splice(i,1);worldGroup.remove(t.o);if(t.sp)worldGroup.remove(t.sp);if(t.f){const k=FIRES.indexOf(t.f);if(k>=0)FIRES.splice(k,1);try{Sfx.emitter(t.id,t.f.pos,'fire',0)}catch(e){}}}
+function placeFire(x,z,yRef,secs){if(!Number.isFinite(x+z+yRef))return null;const y=floorAt(x,z,yRef+1.5,yRef-3);if(y===null)return null;const o=GLB.make('campfire');if(!o)return null;
+ const old=TEMPFX.filter(t=>t.kind==='fire');if(old.length>=4)removeTemp(old[0]);
+ fitTo(o,'campfire',2.1);o.position.set(x,y+o.userData.lift-.02,z);o.rotation.y=rnd()*6.28;worldGroup.add(o);const fl=[];o.traverse(c=>{if(c.isMesh&&/flame/.test(c.name)){c.visible=true;fl.push(c)}});
+ const sp=Props.sparks(26,0xffa050);sp.position.set(x,y,z);worldGroup.add(sp);const f={pos:new THREE.Vector3(x,y+.2,z),flames:fl,sparks:sp,ph:rnd()*6};FIRES.push(f);
+ const t={kind:'fire',o,sp,f,t:secs,id:'tf'+(TEMPFX_ID++)};TEMPFX.push(t);try{Sfx.emitter(t.id,f.pos,'fire',60)}catch(e){}return f.pos.clone()}
+function spawnFlare(pos,id,name){const g=new THREE.Group();g.position.copy(pos);
+ const beam=new THREE.Mesh(new THREE.CylinderGeometry(.25,.9,70,10,1,true),new THREE.MeshBasicMaterial({color:0xff4a30,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide,fog:false}));beam.position.y=35;g.add(beam);
+ const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:0xff5a3a,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));gl.scale.set(7,7,1);gl.position.y=1.2;g.add(gl);
+ worldGroup.add(g);TEMPFX.push({kind:'flare',o:g,gl,t:75,ph:0,id:'fl'});
+ try{Social.addPing(pos.clone().setY(pos.y+1.5),id,name+' (flare)','#ff5a3a',75)}catch(e){}}
+function hearWhistle(pos,id,name,mine){try{Social.addPing(pos.clone(),id,name+' (whistle)','#ffe070',30)}catch(e){}if(!mine&&typeof Life!=='undefined'&&Life.scare&&pos.distanceTo(P.p)<80)Life.scare(35)}
+// small status line for the timed item effects
+let fxEl=null;const FXLIST=[['chalk','\u{1F4A8} Chalk'],['cramp','\u{1F9B6} Crampons'],['boots','\u{1F462} Spring boots'],['chuteArm','\u{1FA82} Parachute armed'],['dowse','\u{1F52E} Dowsing'],['luck','\u{1F340} Lucky']];
+function tempFxTick(dt){for(let i=TEMPFX.length-1;i>=0;i--){const t=TEMPFX[i];t.t-=dt;if(t.kind==='flare'){t.ph+=dt;t.gl.material.opacity=.6+.3*Math.sin(t.ph*9)*Math.sin(t.ph*3.1);if(t.t<8)t.o.scale.setScalar(Math.max(.01,t.t/8))}if(t.t<=0)removeTemp(t)}
+ if(!fxEl){fxEl=document.createElement('div');fxEl.style.cssText='position:fixed;left:50%;top:58px;transform:translateX(-50%);z-index:5;pointer-events:none;font:12px system-ui,sans-serif;color:#fff;text-shadow:0 1px 2px #000;background:#0008;border-radius:10px;padding:2px 10px;display:none;white-space:nowrap';document.body.appendChild(fxEl)}
+ const parts=[];for(const [k,l] of FXLIST){if(P[k]>0)parts.push(l+(k==='luck'?'':' '+Math.ceil(P[k])+'s'))}if(P.chute>0)parts.push('\u{1FA82} Gliding');const txt=parts.join('   ');if(fxEl.textContent!==txt){fxEl.textContent=txt;fxEl.style.display=txt?'block':'none'}}
 function mkItem(ki,p,uses){const k=KINDS[ki],m=GLB.make(k.m)||(k.proc&&Gear.proc(k.proc));if(!m)return null;fitTo(m,k.m,k.s);m.position.y=m.userData.lift;if(k.tint)m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();o.material.color.set(k.tint)}});
  const g=new THREE.Group();g.add(m);const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:k.c,transparent:true,opacity:.5,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));glow.scale.set(2.2,2.2,1);glow.position.y=k.s*.5;g.add(glow);
  g.position.set(p.x,p.y+.55,p.z);g.userData={k,ki,uses:uses==null?null:uses,base:p.y+.55,ph:p.x*.7+p.z};worldGroup.add(g);items.push(g);return g}
 
 // ---- suitcases: the ONLY natural source of items. Open one (pick up key) and its contents spill out beside it.
 const CASE_KIND={n:'Suitcase',kg:0,s:1,c:0xffd090,use:'case',msg:'Suitcase popped open!'};
-// Three rarities. basic (white): 1-2 common items. rare (orange): 2-3 better items. ancient (dark stone, glowing runes): ONE powerful relic.
+// Three rarities. basic (white): 1 common item, 30% chance of a second. rare (orange): 2-3 better items. ancient (dark stone, glowing runes): ONE powerful relic.
 // Rarity comes from the case position (hash), so every player sees the same cases; higher up the mountain means better odds. Rare/ancient cases show a light beam.
 const RARITY={
  basic:{label:'basic',cols:[0xeeeae0,0xdad6ca],glow:0xffffff,glowA:.28,msg:'Suitcase popped open!',far:150},
  rare:{label:'rare',cols:[0xe2761f],glow:0xff9a3a,glowA:.6,msg:'RARE suitcase! Something good inside\u2026',far:210,beam:5},
  ancient:{label:'ancient',cols:[0x3b342c],glow:0x8ff0ff,glowA:.85,msg:'ANCIENT SUITCASE! A relic stirs\u2026',far:280,beam:12}};
 const CASE_LOOT={
- basic:[['Mushroom',5],['Bandage',6],['Piton',5],['Headlamp',3],['Rope',1],['Compass',1]],
- rare:[['Medkit',4],['Lantern',3],['Rope',3],['Ice axe',3],['Supply pack',3],['Rescue claw',3],['Binoculars',2],['Compass',2],['Headlamp',1]],
- ancient:[['Golden elixir',4],['Feather charm',4],['Rescue claw',2],['Medkit',2]]};
+ basic:[['Mushroom',5],['Bandage',6],['Piton',5],['Headlamp',3],['Rope',1],['Compass',1],['Chalk bag',4],['Whistle',3],['Signal flare',3],['Fire starter',3],['Lucky charm',1]],
+ rare:[['Medkit',4],['Lantern',3],['Rope',3],['Ice axe',3],['Supply pack',3],['Rescue claw',3],['Binoculars',2],['Compass',2],['Headlamp',1],['Crampons',3],['Spring boots',3],['Parachute',3],['Dowsing rod',3],['Smelling salts',3],['Fire starter',2],['Lucky charm',2]],
+ ancient:[['Golden elixir',4],['Feather charm',4],['Rescue claw',2],['Medkit',2],['Parachute',2],['Spring boots',2]]};
 const _caseMats={};
 let _cg=null;
 function caseParts(){if(_cg)return _cg;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);return _cg={base:B(.92,.2,.6),lid:B(.92,.14,.6),band:B(.94,.04,.62),latch:B(.07,.06,.03),cap:B(.09,.09,.09),hA:B(.04,.1,.04),hB:B(.3,.04,.05),strapB:B(.07,.205,.63),strapL:B(.07,.145,.63),plate:B(.17,.11,.025),wheel:new THREE.CylinderGeometry(.055,.055,.05,12).rotateZ(Math.PI/2),foot:B(.14,.08,.14),lining:B(.84,.022,.52),gem:new THREE.OctahedronGeometry(.085),crys:new THREE.OctahedronGeometry(.06).scale(1,2.4,1)}}
@@ -255,7 +296,8 @@ function lootPick(pool,n){const bag=pool.map(([nm,w])=>[KINDS.findIndex(q=>q.n==
  for(let i=0;i<n&&bag.length;i++){const tot=bag.reduce((t,a)=>t+a[1],0);let x=Math.random()*tot,j=0;for(;j<bag.length-1;j++){x-=bag[j][1];if(x<=0)break}out.push(bag[j][0]);bag.splice(j,1)}return out}
 function openCase(it){const d=it.userData,rar=d.rar||'basic',names=d.contents;let list=[];
  if(names){for(const n of names){const i=KINDS.findIndex(q=>q.n===n);if(i>=0)list.push(i)}}
- else list=lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,rar==='ancient'?1:rar==='rare'?2+(Math.random()<.5?1:0):1+(Math.random()<.45?1:0));
+ else list=lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,rar==='ancient'?1:rar==='rare'?2+(Math.random()<.5?1:0):1+(Math.random()<.3?1:0));   // common (basic) cases: 1 item, 30% chance of a 2nd
+ if(P.luck>0&&!names){P.luck=0;const ex=lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,1);list.push(...ex);msg('Lucky charm: an extra item!',2.2)}
  CaseFx.start(it,list,rar)}
 // ---- opening animations: basic = quick pop; rare = shake, glow swell, burst of orange light; ancient = long rumble, runes flare, slow lid, shockwave and the relic floats out
 const CaseFx=(()=>{const F={list:[],pops:[]};
@@ -329,9 +371,10 @@ async function buildProps(){
   CAMPS.push(site);site.userData.c=new THREE.Vector3(cx,fy,cz)}
  else{const p=V(SPAWN.x+10,SPAWN.y-1.8,SPAWN.z-4);makeCamp(p,false)}
  // camps with fires: on the levelled shelves the level reserved for them
- for(const s of SHELVES){if(!s.camp)continue;const y=floorAt(s.x,s.z,s.y+4,s.y-4);if(y===null)continue;makeCamp(V(s.x,y,s.z),true)}
+ // v2.0: no camps along the climb. Only the start camp (above) and the summit fire exist; the flat shelves stay as plain ledges.
+
  // abandoned camps: cold fire rings on flat ground at mid altitudes (lootable)
- {const lo=SPAWNP.y;for(const f of [.2,.42,.64]){const a=lo+(PEAK-lo)*(f-.06),b=lo+(PEAK-lo)*(f+.06),p=flat(a,b,30000,true);if(p&&!CAMPS.some(c=>c.userData.c.distanceToSquared(p)<30*30)){makeCamp(p,false);const q=flat(a,b);if(q)mkCase(q)}}}
+ {const lo=SPAWNP.y;for(const f of [.2,.42,.64]){const a=lo+(PEAK-lo)*(f-.06),b=lo+(PEAK-lo)*(f+.06),p=flat(a,b,30000,true);if(p&&!CAMPS.some(c=>c.userData.c.distanceToSquared(p)<30*30)){const q=flat(a,b);if(q)mkCase(q)}}}   // (the abandoned camps are gone; the supply case stays)
  // items on the flat shelves of every tier + in the caves
  TIERS.forEach(([a,b])=>{for(let i=0;i<5;i++){const p=flat(a,b);if(!p)continue;mkCase(p)}});
  for(const f of FEAT)if(f.k==='cave'){const y=floorAt(f.ex+1.5,f.ez+1.5,f.ey+2,f.ey-4);if(y!==null)mkCase(V(f.ex+1.5,y,f.ez+1.5),null,hash32('cave'+Math.round(f.ex)+','+Math.round(f.ez))%100<40?'ancient':'rare')}
@@ -345,7 +388,7 @@ async function buildProps(){
    FIRES.push(fr);SUMFIRE=fr}}}
 }
 function clearWorld(){P.down=null;if(typeof Death!=='undefined')Death.abort();endRag&&P&&endRag(true);for(const o of [...worldGroup.children]){worldGroup.remove(o);o.traverse(c=>{if(c.geometry)c.geometry.dispose()})}
- Props.chunks.length=0;items.length=0;FIRES.length=0;CAMPS.length=0;BADGES.length=0;LAVA=[];terrainMesh=null;Scenery.upd=null;SUMFIRE=null;it_near=null;
+ Props.chunks.length=0;items.length=0;FIRES.length=0;TEMPFX.length=0;CAMPS.length=0;BADGES.length=0;LAVA=[];terrainMesh=null;Scenery.upd=null;SUMFIRE=null;it_near=null;
  for(const f of FL){f.intensity=0}}
 // yield so the browser actually paints the loading screen before the next heavy synchronous step (rAF + 0ms timeout; the 120ms timer covers background tabs)
 const nextFrame=()=>new Promise(r=>{let d=0;const f=()=>{if(!d){d=1;r()}};requestAnimationFrame(()=>setTimeout(f,0));setTimeout(f,120)});
@@ -365,6 +408,9 @@ async function setLevel(id,variant,say,keep){
   Gfx.applyAtmo(Scenery.ATMOS[id]);if(post)post.setBloom(Gfx.bloom);renderer.toneMappingExposure=Gfx.exposure;
   FLATS=SURF.filter(s=>s.ny>.92);const lo=SPAWNP.y-2;TIERS=[[lo,.1],[.1,.25],[.25,.42],[.42,.6],[.6,.8],[.8,1.01]].map(([a,b],i)=>[i?lo+(PEAK-lo)*a:lo,lo+(PEAK-lo)*b]);
   SPAWN.set(SPAWNP.x,SPAWNP.y+1.8,SPAWNP.z);SPAWN_R=SPAWNP.z;
+  {const fy=floorAt(SPAWN.x,SPAWN.z,SPAWN.y+30,SPAWN.y-30);if(fy!==null)SPAWN.y=fy+1.8}   // always spawn on the actual ground, never in the air
+  // The old summit is hundreds of metres up. Move the player to the new spawn NOW (not after the build): during the build the old position is empty air in the new world, which is how people fell to their death on arrival.
+  P.p.copy(SPAWN);P.v.set(0,0,0);P.noFall=performance.now()+10000;
   seed=1234+id*977+variant*31;say2('Planting the world…',.62);await nextFrame();
   await buildProps();
   FX.t=0;FX.v=0;LV.id=id;LV.variant=variant;LV.hash=WORLD_HASH;Game.level=id;Game.variant=variant;Game.hash=WORLD_HASH;
@@ -399,7 +445,7 @@ const ScoutShield=(()=>{
  const flag=(why,weight=1,ban=0)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify();
   if(ban){try{window.__Ban&&window.__Ban.signal(why,ban,true)}catch(e){}}};   // ban.js adds it to the shared score (60 s window, BAN_AT = 8)
  const reset=()=>{state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false};
- Evt.on('item',e=>{if(e&&['pickup','drop','use','cook'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Golden elixir'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Roasted mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true}}});
+ Evt.on('item',e=>{if(e&&['pickup','drop','use','cook'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Golden elixir'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Roasted mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true;{const kk=KINDS.find(q=>q.n===n);if(kk&&kk.al)for(const a of kk.al)state.allow[a]=true}}}});
  const apiCheck=()=>{
   try{if(typeof window.__ssNativeCheck==='function'&&!window.__ssNativeCheck())flag('a native browser API was replaced',1)}catch(e){flag('browser API integrity check failed',1)}
  };
@@ -546,8 +592,12 @@ let sendT=0,pkN=0,netYawV=0;
 function netYaw(dt){if(P.rag&&typeof rp!=='undefined'&&rp[0]&&rp[2]){const hx=rp[0].x-rp[2].x,hz=rp[0].z-rp[2].z;if(P.rag.hy===undefined)P.rag.hy=wrapA(P.rag.y0!==undefined?P.rag.y0:P.yaw);
   if(Math.hypot(hx,hz)>.35){const t=Math.atan2(-hx,-hz);P.rag.hy=wrapA(P.rag.hy+wrapA(t-P.rag.hy)*(1-Math.exp(-4*dt)))}netYawV=P.rag.hy;return netYawV}
  netYawV=wrapA(P.yaw);return netYawV}
-function net(dt){sendT+=dt;const ny=netYaw(dt);if(!Net.open||sendT<.066)return;sendT=0;
- Net.send({t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+ny.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0,...((pkN++%15===0)?{cs:Exped.cos(),md:Mode.kind}:{})})}
+let netKey='',netIdle=0,netCsT=0;
+function net(dt){sendT+=dt;const ny=netYaw(dt);if(!Net.open||sendT<.066)return;netIdle+=sendT;sendT=0;
+ const o={t:'s',n:S.name,c:S.col,k:S.hat,p:P.p.toArray().map(v=>+v.toFixed(2)),y:+ny.toFixed(2),h:P.hand.map(h=>h&&h.pt.toArray().map(v=>+v.toFixed(2))),hp:Math.round(P.hp),r:P.rag?1:0,a:Social.curEmote(),s:Math.round(P.st),w:+P.W.toFixed(1),gd:P.groundT>0?1:0,sl:P.slipT>0?1:0,dn:P.down?1:0,lm:(typeof DayNight!=='undefined'&&DayNight.src)?1:0};
+ // standing still (waiting at the summit, in the lobby, resting): nothing changed, so only send a heartbeat twice a second instead of 15 packets a second
+ const key=JSON.stringify(o);if(key===netKey&&netIdle<.5)return;netKey=key;netIdle=0;
+ {const nw=performance.now();if(nw-netCsT>1500){netCsT=nw;o.cs=Exped.cos();o.md=Mode.kind}}Net.send(o)}
 const UP=V(0,1,0);
 let teamTxt='';
 function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=performance.now();
@@ -558,7 +608,8 @@ function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=perfor
   if(p.r||p.dn){p._fc=(p._fc||0)-dt;if(p._fc<=0){p._fc=.12+Math.random()*.06;let f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+.35,p.tp.y-3);if(f===null)f=floorAt(p.tp.x,p.tp.z,p.tp.y+EYE+1.6,p.tp.y-3);p._fl=f}
    if(p._fl!=null&&p.tp.y<p._fl+.3)p.tp.y=p._fl+.3}else p._fl=null;
   p.g.position.lerp(p.tp,k);{const dyw=wrapA(p.ty-p.g.rotation.y),mx=(p.r?5:22)*dt;p.g.rotation.y=wrapA(p.g.rotation.y+clamp(dyw*(p.r?1-Math.exp(-6*dt):k),-mx,mx))}p.g.rotation.order='YXZ';p.g.rotation.x+=((p.r?-1.45:0)-p.g.rotation.x)*k;const H=p.g.userData.hiker;
-  if(H){Sys.run('peeranim',()=>Anim.peer(p,dt))}
+  if(H){// far-away players animate at a lower rate (every 2nd / 4th frame with the accumulated time): same motion, a fraction of the cost
+   const dd=p.g.position.distanceToSquared(camera.position),ev=dd>110*110?4:dd>45*45?2:1;p._ad=(p._ad||0)+dt;p._af=(p._af||0)+1;if(ev===1||p._af%ev===0){const adt=p._ad;p._ad=0;Sys.run('peeranim',()=>Anim.peer(p,adt))}}
   else p.g.userData.hands.forEach((h,i)=>{if(p.h[i])h.position.copy(V(...p.h[i])).sub(p.g.position).applyAxisAngle(UP,-p.g.rotation.y);else h.position.set(i?.55:-.55,1.1+Math.sin(performance.now()/300+i)*.05,-.3)});
   if(p.tag)Social.tag(p,p.tag);txt+=`${p.n}: ${p.hp} hp<br>`}
  if(txt!==teamTxt){teamTxt=txt;$('team').innerHTML=txt}}
@@ -566,8 +617,8 @@ function updatePeers(dt){const k=1-Math.exp(-12*dt);let txt='';const nowT=perfor
 const FL=[0,1].map(()=>{const l=new THREE.PointLight(0xff9a50,0,30,2);scene.add(l);return l});
 const _m=new THREE.Matrix4(),_a=V(),_b=V(),_c=V(),_X=V(),_Y=V(),_Z=V();
 const sleeveM=new THREE.MeshStandardMaterial({color:new THREE.Color(S.col).lerp(new THREE.Color(0x203040),.4),roughness:.85,flatShading:true});
-const arms=[0,1].map(i=>{const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.062,1,8),sleeveM),gl=Props.glove(0xd9b48a,new THREE.Color(S.hat).getHex());gl.scale.setScalar(1.25);camera.add(sl);camera.add(gl);return{sl,gl}});
-function fpLook(){let c={};try{c=Exped.cos().lk||{}}catch(e){}const long=(c.sl|0)===1,sk=c.sk||'#ffa21c';sleeveM.color.set(long?(c.sh||'#e9e0b4'):sk);arms.forEach(a=>{a.gl.children[0].material.color.set(sk);a.gl.children[1].material.color.set(long?(c.sh||'#e9e0b4'):sk)})}   // first-person arms follow the skin colour / sleeve choice
+const arms=[0,1].map(i=>{const sl=new THREE.Mesh(new THREE.CylinderGeometry(.045,.062,1,8),sleeveM),gl=Props.glove(0xd9b48a,new THREE.Color(S.hat).getHex());gl.scale.set(i?-1.25:1.25,1.25,1.25);camera.add(sl);camera.add(gl);return{sl,gl}});
+function fpLook(){let c={};try{c=Exped.cos().lk||{}}catch(e){}const long=(c.sl|0)===1,sk=c.sk||'#37c6b3';sleeveM.color.set(long?(c.sh||'#e9e0b4'):sk);arms.forEach(a=>{a.gl.children[0].material.color.set(sk);a.gl.children[1].material.color.set(long?(c.sh||'#e9e0b4'):sk)})}   // first-person arms follow the skin colour / sleeve choice
 // arms reach from the shoulders to the holds; gloves face the rock and curl closed while you grip
 function updateArms(hang,moving){camera.updateMatrixWorld(true);const inv=camera.matrixWorldInverse,u=hang?wallBasis()[0]:null;
  const pz=(P.use&&!P.rag)?usePose(P.use):null;
@@ -625,7 +676,7 @@ function updateCompass(){const el=$('compass'),on=P.on&&P.compass>0;el.classList
 function updateWorld(dt){const cp=camera.position,T=Props.time.value;if(FX.k==='tremor'&&FX.v>.03&&P.on){cp.x+=(Math.random()-.5)*.11*FX.v;cp.y+=(Math.random()-.5)*.09*FX.v;cp.z+=(Math.random()-.5)*.11*FX.v}
  Scenery.update(dt,T,camera);if(Gfx.fogBoost!==fogTo){Gfx.fogBoost+=(fogTo-Gfx.fogBoost)*Math.min(1,dt*.8);if(Math.abs(Gfx.fogBoost-fogTo)<.02)Gfx.fogBoost=fogTo}
  for(const b of BADGES){if(b.got)continue;b.g.rotation.y+=dt*1.6;b.g.position.y+=Math.sin(T*2.2+b.ph)*.004;if(P.on&&b.g.position.distanceToSquared(P.p)<2.6*2.6){b.got=true;b.g.visible=false;P.badges++;Prog.badge(LV.id,P.badges,BADGES.length);msg(`Scout badge collected! ${P.badges}/${BADGES.length}`,2.5);thump(520,.18,.25)}}
- for(const it of items){const fr=it.userData.far||150,vis=it.position.distanceToSquared(cp)<fr*fr;it.visible=vis;if(vis&&it.userData.k.use!=='case'){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
+ for(const it of items){const isCase=it.userData.k.use==='case',dz=P.dowse>0&&isCase,fr=dz?420:(it.userData.far||150),vis=it.position.distanceToSquared(cp)<fr*fr;it.visible=vis;if(isCase&&it.userData.glow&&it.userData.glowS){const gs=it.userData.glowS*(dz?2.6:1);if(it.userData.glow.scale.x!==gs)it.userData.glow.scale.set(gs,gs,1)}if(vis&&it.userData.k.use!=='case'){it.rotation.y+=dt*.9;it.position.y=it.userData.base+Math.sin(T*2+it.userData.ph)*.06}}
  for(const c of CAMPS)c.visible=c.userData.c.distanceToSquared(cp)<230*230;
  for(const f of FIRES){if(f.cold){f.sparks.visible=false;continue}const near=f.pos.distanceToSquared(cp)<95*95;f.sparks.visible=near;if(near){f.sparks.userData.update(dt);f.flames.forEach((m,i)=>{const s=1+Math.sin(T*14+f.ph+i*2)*.14+Math.sin(T*23+i*1.7)*.08;m.scale.set(1+(s-1)*.45,s,1+(s-1)*.45);m.rotation.y=Math.sin(T*3+i)*.25})}}
  const cand=FIRES.map(f=>({f,d:f.pos.distanceToSquared(cp)})).filter(c=>!c.f.cold&&c.d<85*85).sort((x,y)=>x.d-y.d);
@@ -644,6 +695,7 @@ function updateBar(){const A={w:Math.min(30,P.W*1.2),h:P.hu<70?(70-P.hu)/70*35:0
  set(SEG.sg,P.st);set(SEG.sgap,P.stMax-P.st);set(SEG.sw,A.w);set(SEG.sh,A.h);set(SEG.sc,A.c);set(SEG.si,A.i)}
 let hintTxt='',tAcc=0,frame=0;
 function update(dt){tAcc+=dt;frame++;
+ if(LV.busy){P.v.set(0,0,0);return}   // a level is being built: hold still, no falling, no damage
  const fwd=V(-Math.sin(P.yaw),0,-Math.cos(P.yaw)),right=V(Math.cos(P.yaw),0,-Math.sin(P.yaw));
  if(typeof Skydive!=='undefined'&&Skydive.active){Skydive.update(dt,fwd,right);if(msgT>0){msgT-=dt;if(msgT<=0)msgEl.textContent=''}return}   // skydive prologue (hard / no mercy)
 
@@ -676,9 +728,12 @@ function update(dt){tAcc+=dt;frame++;
    const wx=(fwd.x*mz+right.x*mx)/len*sp*(mx||mz?1:0),wz=(fwd.z*mz+right.z*mx)/len*sp*(mx||mz?1:0);
    if(g&&(mx||mz)&&P.v.y<=.5&&!P.tumble){const l2=Math.hypot(wx,wz)||1,ax=P.p.x+wx/l2*.55,az=P.p.z+wz/l2*.55,ft=P.p.y-EYE,fl=floorAt(ax,az,ft+.62,ft-.05);if(fl!==null&&fl>ft+.08&&fl<ft+.55&&sdf(ax,fl+1,az)>.45)P.p.y=Math.min(fl+EYE+.02,P.p.y+7*sdt)}
    P.v.x+=(wx-P.v.x)*Math.min(1,acc*sdt);P.v.z+=(wz-P.v.z)*Math.min(1,acc*sdt);
-   if(g&&keys[K.jump]&&P.st>8&&P.tumble<=0){P.v.y=7.8;P.st-=8*(1+P.W*.03)*Mod.d.stam;P.groundT=0;Evt.emit('jump')}
+   if(g&&keys[K.jump]&&P.st>8&&P.tumble<=0){const bt=P.boots>0;P.v.y=bt?11:7.8;P.st-=(bt?4:8)*(1+P.W*.03)*Mod.d.stam;P.groundT=0;Evt.emit('jump')}
    if(run&&g)P.st-=sdt*(4+Math.max(0,1-sl)*8)*(1+P.W*.035)*Mod.d.stam;
-   P.v.y-=22*sdt;P.p.addScaledVector(P.v,sdt);const vy=P.v.y,hit=resolve(P.p,P.v);
+   P.v.y-=22*sdt;
+   if(P.chuteArm>0&&!(P.chute>0)&&P.v.y<-15&&!P.rag&&!P.groundT){P.chute=22;P.chuteArm=0;msg('PARACHUTE OPENS!',2.2);try{thump(70,.3,.4)}catch(e){}}   // armed parachute: opens by itself on a fast fall
+   if(P.chute>0&&P.v.y<-6){P.v.y=-6;P.v.x*=Math.max(0,1-sdt*.8);P.v.z*=Math.max(0,1-sdt*.8)}
+   P.p.addScaledVector(P.v,sdt);const vy=P.v.y,hit=resolve(P.p,P.v);
    if(hit&&hit.y>WALK_NY&&P.v.y<=.5){P.groundT=.12;P.gn=hit;if(!mx&&!mz){P.v.x=P.v.z=0}if(P.v.y<-1.5&&P.v.y>-12)P.v.y=-1.5}else P.groundT-=sdt;
    if(hit&&hit.y>.4&&vy<-4)lv=Math.max(lv,-vy);if(hit&&hit.y>.4&&vy<-10)impact=Math.max(impact,-vy)}}
  if(!P.mantle&&!P.rag){const by=P.p.y-.85,dd=sdf(P.p.x,by,P.p.z);if(dd<-.15){const n=nrm(P.p.x,by,P.p.z);P.p.addScaledVector(n,Math.min(1.5,.5-dd));const vn=P.v.dot(n);if(vn<0)P.v.addScaledVector(n,-vn)}}   // unstick
@@ -686,22 +741,24 @@ function update(dt){tAcc+=dt;frame++;
  if(impact){const d=P.feather>0?0:fallDmg(impact);P.hp-=d;msg(d>0?(d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp':'Feather charm: soft landing',2);if(d>0)Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
  else if(!P.rag&&!hang&&!P.mantle&&P.groundT<=0&&P.v.y<-15)startRag(P.v.clone().multiplyScalar(.9),1.2);
  fallFx(dt,hang);Claw.safe(dt);CaseFx.safe(dt);
- if(P.tumble>0)P.tumble-=dt;if(P.rope>0)P.rope-=dt;if(P.compass>0)P.compass-=dt;if(P.slipT>0)P.slipT-=dt;
+ if(P.tumble>0)P.tumble-=dt;if(P.rope>0)P.rope-=dt;if(P.compass>0)P.compass-=dt;
+  for(const [k,t] of [['chalk','Your chalk wore off'],['cramp','Your crampons are worn out'],['boots','The spring boots wore off'],['chuteArm','Your parachute is no longer armed'],['dowse','The dowsing rod goes quiet']])if(P[k]>0){P[k]-=dt;if(P[k]<=0){P[k]=0;msg(t,1.8)}}
+  if(P.chute>0){P.chute-=dt;if(P.groundT>0||P.rag)P.chute=0}tempFxTick(dt);if(P.slipT>0)P.slipT-=dt;
  if(!P.rag&&typeof Weather!=='undefined'){const wf=Weather.gust(dt,hang);P.v.x+=wf.x*dt;P.v.z+=wf.z*dt}
  {let nf=false;for(const f of FIRES)if(f.pos.distanceToSquared(P.p)<40){nf=true;break}
   if(nf){if(!P.cp||P.cp.distanceToSquared(P.p)>9)P.cp=P.p.clone();P.te+=(100-P.te)*dt*.6;if(!hang&&P.groundT>0&&!P.rag)P.st=Math.min(P.stMax,P.st+dt*9);if(!msgT)msg('Resting by the fire',.1)}}
  // stamina: hanging drains, resting on solid ground recovers
  if(hang){const rest=!!Gear.rest,held=sdf(P.p.x,P.p.y-EYE-.2,P.p.z)<.3&&!moving;
 if(rest)P.st=Math.min(P.stMax,P.st+dt*16*FX.R*(1-Math.min(.45,P.W*.012)));else if(!held)P.st-=dt*(two?5.2:7.4)*(moving?1.55:1.12)*(P.rope>0?.65:1)*(1+Math.max(0,-P.wn.y)*1.6-Math.max(0,P.wn.y)*.35)*(1+P.W*.03)*gripX()*FX.H;if(P.st<=0){P.hand=[null,null];P.handLost=[0,0];P.regrab=1;msg('Out of stamina!',2)}
-  if(!rest&&P.on&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
+  if(!rest&&P.on&&!(P.chalk>0)&&typeof Weather!=='undefined'&&Weather.slip(dt,two)){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;msg('Slipped!',1.2);Evt.emit('slip')}}
  else if(P.groundT>0&&!P.mantle&&!P.rag){P.st=Math.min(P.stMax,P.st+dt*11*FX.R*(1-Math.min(.45,P.W*.012)));if(moving&&P.W>8)P.st-=dt*(P.W-8)*.35}P.st=Math.max(0,P.st);
 
  // survival
  P.time+=dt;fxTick(dt);const alt=Math.max(0,P.p.y);P.hu=Math.max(0,P.hu-dt*.13*Mod.d.hunger);let tte=biomeAt(alt).te;if((tte<60||LV.id===2)&&!(frame%6)){P.shel=covered(P.p.x,P.p.y,P.p.z,12)}
 if(tte<60&&P.shel)tte+=26;if(FX.k==='blizzard')tte=Math.max(0,tte-30*FX.v);P.te+=(tte-(typeof Weather!=='undefined'?Weather.coldOffset():0)-P.te)*dt*.08;
  if(LAVA.length){
-const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(bx-f.x,bz-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(bx,bz,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*55;if(typeof Death!=='undefined')Death.note('lava');msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
- const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.5:1);
+const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(bx-f.x,bz-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(bx,bz,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*38;if(typeof Death!=='undefined')Death.note('lava');msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
+ const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.3:.6);
 
  if(P.death){ScoutShield.reset();Death.tick(dt)}   // dead: death.js owns the camera and the stats card; nothing is audited or drained meanwhile
  else{ScoutShield.audit(dt);
@@ -729,7 +786,7 @@ Evt.emit('summit',{camp:adv,res});
  net(dt);updatePeers(dt)}
 let it_near=null,last=performance.now();
 let frameDt=.016;const gripX=()=>(typeof Gear!=='undefined'?Gear.gripMul():1)*(typeof Weather!=='undefined'?Weather.gripMul():1)*(typeof Social!=='undefined'?Social.gripMul():1)*Mod.d.stam;
-function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt));Sys.run('hazards',()=>Hazards.update(dt));Sys.run('team',()=>Team.update(dt));Sys.run('access',()=>Access.update(dt));Sys.run('tutorial',()=>Tutorial.update(dt))}
+function modules(dt){Sys.run('daynight',()=>DayNight.update(dt));Sys.run('gear',()=>Gear.update(dt));Sys.run('weather',()=>Weather.update(dt));Sys.run('sfx',()=>{if(typeof Sfx!=='undefined'&&Sfx.update)Sfx.update(dt)});Sys.run('life',()=>{if(Life.ready)Life.update(dt)});Sys.run('social',()=>Social.update(dt));Sys.run('exped',()=>Exped.update(dt));Sys.run('hazards',()=>Hazards.update(dt));Sys.run('team',()=>Team.update(dt));Sys.run('access',()=>Access.update(dt));Sys.run('qol',()=>QoL.update(dt));Sys.run('tutorial',()=>Tutorial.update(dt))}
 let pRy=0,pRx=0,fpsN=0,fpsT=0,fpsEl=null;
 function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt;Gfx.time.value=now/1000;Props.time.value=now/1000;
  ScoutShield.verify();
@@ -797,14 +854,15 @@ const RAG_TS=.78,RAG_G=17;
 // ONE fall-damage formula for every landing (standing or ragdolled). v = impact speed in standing-player units (player gravity 22).
 // The ragdoll sim runs at lower gravity + a verlet solver that soaks up speed, so its body speed is converted back (RAG_DMGV) to what the same fall would hit at standing.
 const RAG_DMGV=Math.sqrt(22/RAG_G)*1.05;
-function fallDmg(v){return v>10?(v-10)*6.5*Mod.d.dmg:0}
+// damage was nerfed in v2.0: you can land ~2 m/s harder before it hurts, and each point over the limit costs about a third less
+function fallDmg(v){return(v>12&&performance.now()>=(P.noFall||0))?(v-12)*4.2*Mod.d.dmg:0}
 function startRag(vel,minT=1.2){if(P.rag)return;Evt.emit('rag');const c=Math.cos(P.yaw),sn=Math.sin(P.yaw),fy=P.p.y-EYE,dt0=RAG_TS/240;
  // Give each fall a little angular momentum as well as its linear impact: the scouts tumble, flail and roll instead of translating as a rigid plank.
  const omega=V(Math.random()-.5,Math.random()-.5,Math.random()-.5);if(omega.lengthSq()<.02)omega.set(0,1,0);omega.normalize().multiplyScalar(1.25+Math.min(3.1,vel.length()*.14));const centre=V(P.p.x,fy+.85,P.p.z),rel=V(),spin=V();
  for(let i=0;i<RN;i++){const jz=(Math.random()-.5)*.1,x=TPL[i][0],y=TPL[i][1];rp[i].set(P.p.x+c*x+sn*jz,fy+y,P.p.z-sn*x+c*jz);
   rel.copy(rp[i]).sub(centre);spin.crossVectors(omega,rel);const k=1+(y-.85)*.6;rq[i].set(rp[i].x-(vel.x*k+spin.x)*dt0+(Math.random()-.5)*.02,rp[i].y-(vel.y*k+spin.y)*dt0+(Math.random()-.5)*.02,rp[i].z-(vel.z*k+spin.z)*dt0+(Math.random()-.5)*.02)}
  P.rag={t:0,min:minT,cd:.2,y0:P.yaw,q:null};P.hand=[null,null];P.handLost=[0,0];P.mantle=null;P.dig=null;cancelUse(true);P.v.set(0,0,0);P.st=Math.max(0,P.st-12);
- RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));{let c={};try{c=Exped.cos().lk||{}}catch(e){}RM.body.color.set(c.sh||'#e9e0b4');RM.limb.color.set(c.sk||'#ffa21c');RM.hand.color.set(c.sk||'#ffa21c')}RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
+ RM.pack.color.set(new THREE.Color(S.hat).lerp(new THREE.Color(0xffffff),.3));{let c={};try{c=Exped.cos().lk||{}}catch(e){}RM.body.color.set(c.sh||'#d7c48a');RM.limb.color.set(c.sk||'#37c6b3');RM.hand.color.set(c.sk||'#37c6b3')}RM.g.visible=true;arms.forEach(a=>{a.sl.visible=false;a.gl.visible=false});drawRag();thump(70,.2,.4)}
 function endRag(silent){if(!P.rag)return;P.rag=null;RM.g.visible=false;arms.forEach(a=>{a.sl.visible=true;a.gl.visible=true})}
 function getUp(){if(P.down||P.death)return;{const f=V(0,0,-1).applyQuaternion(camera.quaternion);if(Math.hypot(f.x,f.z)>.3)P.yaw=Math.atan2(-f.x,-f.z);P.pitch=0}const pel=rp[2],fy=(()=>{for(const up of [1.2,2.4,4]){const f=floorAt(pel.x,pel.z,pel.y+up,pel.y-3);if(f!==null)return f}return null})();P.p.set(pel.x,(fy!==null?fy+EYE+.05:pel.y+.9),pel.z);if(fy===null){const d=sdf(P.p.x,P.p.y-EYE,P.p.z);if(d<.5){const g=grad(P.p.x,P.p.y-EYE,P.p.z);P.p.x+=g[0]*(.6-d);P.p.y+=g[1]*(.6-d);P.p.z+=g[2]*(.6-d)}}P.v.set(0,0,0);P.groundT=.15;P.regrab=.6;endRag();if(typeof ScoutShield!=='undefined')ScoutShield.reset();msg('Back on your feet',1.5)}
 // first-person ragdoll camera: welded to the bean's head, so it tumbles, rolls and slams with the body. Mouse still looks around (clamped) on top.
@@ -865,7 +923,7 @@ function onRelease(code,force){if(code===K.run&&S.runToggle&&runLatched)return;k
 addEventListener('keydown',e=>onInput(e.code,e.repeat));
 addEventListener('keyup',e=>onRelease(e.code));
 const clearKeys=()=>{for(const k in keys)keys[k]=0;runLatched=false};addEventListener('blur',clearKeys);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys()});
-addEventListener('mousemove',e=>{if(!P.on)return;P.yaw-=e.movementX*.0022*S.sens;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*.0022*S.sens))});
+addEventListener('mousemove',e=>{if(!P.on)return;P.yaw-=e.movementX*.0022*S.sens;P.pitch=Math.max(-1.5,Math.min(1.5,P.pitch-e.movementY*.0022*S.sens*(S.invertY?-1:1)))});
 function gripDown(code){gripH[code]=1;P.grip=true;if(!P.hand[0]&&!P.hand[1]&&!P.mantle&&!P.rag&&P.st>=3&&P.regrab<=0&&!(P.hl&&P.hl[0]>0&&P.hl[1]>0)&&!tryGrip())msg('Nothing in reach',.7)}   // grab = whichever keys/buttons are bound to 'grab' / 'grab2' (default left + right mouse); holding either keeps both hands on
 // Mouse buttons are dispatched as ordinary key events (code 'Mouse0'...), so EVERY module's keydown/keyup listener (emote, ping, rope, map, lamp, voice, pickup, help...) honours mouse-bound actions, not just main.js.
 function fireMouseKey(type,code){try{window.dispatchEvent(new KeyboardEvent(type,{code,key:code,bubbles:true,cancelable:true}))}catch(err){type==='keydown'?onInput(code,false):onRelease(code)}}
@@ -967,7 +1025,7 @@ const Claw=(()=>{
  C.safe=dt=>{try{C.frame(dt)}catch(e){console.warn('[claw]',e);C.st=null;C.reel=false;C.pull=null;hide()}};
  addEventListener('keydown',e=>{if(!e.repeat&&K&&e.code===K.claw){try{C.fire()}catch(er){console.warn('[claw fire]',er)}}});
  return C})();
-const Ctx={THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,mkCase,pickKind,startRag,respawn,show,dirty:()=>{invDirty=true},world:worldGroup,
+const Ctx={placeFire,spawnFlare,hearWhistle,THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,mkCase,pickKind,startRag,respawn,show,dirty:()=>{invDirty=true},world:worldGroup,
  get SURF(){return SURF},get rp(){return rp},get PEAK(){return PEAK},get PX(){return PX},get PZ(){return PZ},get SPAWN_R(){return SPAWN_R},get post(){return post},
  get menuBase(){return{pos:V(SPAWN.x-48,SPAWN.y+8,SPAWN.z+6),look:V(PX+6,SPAWN.y+(PEAK-SPAWN.y)*.42,PZ+8)}}};
 Evt.on('slip',()=>{P.slipT=1});

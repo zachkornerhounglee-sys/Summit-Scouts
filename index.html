@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https: wss: stun: turn:; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="theme-color" content="#1a1030"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Summit Scouts</title>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><link rel="preload" as="script" href="dist/game.js?v=20261208-mp-init-order"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"><noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"></noscript>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin><link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"><link rel="preload" as="script" href="dist/game.js"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"><noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Fredoka:wght@500;700&display=swap" rel="stylesheet"></noscript>
 <style>
 :root{--ink:#2b1a0e;--cream:#f4ecd6;--wood:#cf9a55;--wood2:#b17a3c;--edge:#6b4423;--note:#f7d95e}
 *{box-sizing:border-box}
@@ -248,7 +248,8 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
   <div class="row"><label>Shorts / trousers colour</label><input id="lkShorts" type="color" value="#8fb8d8" style="width:80px"></div>
   <div class="row"><label>Socks colour</label><input id="lkSocks" type="color" value="#f4f1ea" style="width:80px"></div>
   <div class="row"><label>Boots colour</label><input id="lkBoots" type="color" value="#9a4a32" style="width:80px"></div>
-  <div class="row"><label>Face</label><select id="lkFace"><option value="0">Smile</option><option value="1">Big grin</option><option value="2">Calm</option></select></div>
+  <div class="row"><label>Face</label><select id="lkFace"><option value="0">Smile</option><option value="1">Big grin</option><option value="2">Calm</option><option value="3">Pout</option></select></div>
+  <div class="row"><label>Glasses</label><select id="lkGlasses"><option value="0">None</option><option value="1">Round glasses</option></select></div>
   <div class="row"><button id="lkRandom" class="alt kb">Random look</button><button id="lkReset" class="alt kb">Reset look</button></div>
   <p class="lockn">Locked items unlock by earning badges (see Journal).</p><button class="alt back">Done</button></div>
  <div id="plog" class="card hide" style="max-height:88vh;overflow-y:auto"><h1>Update log</h1><div id="logbody"></div><button class="alt back">Back</button></div>
@@ -293,6 +294,13 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
    <div class="row"><label>High-contrast crosshair</label><input data-s="xhHi" type="checkbox"></div>
    <div class="row"><label>Show health, stamina and height as numbers</label><input data-s="nums" type="checkbox"></div>
    <div class="row"><label>Pause when the window loses focus (offline)</label><input data-s="blurPause" type="checkbox"></div>
+   <div class="row"><label>Comfort: auto performance (trims view distance if FPS drops)</label><input data-s="qolPerf" type="checkbox"></div>
+   <div class="row"><label>Comfort: summit %, nearest camp and best height</label><input data-s="qolHud" type="checkbox"></div>
+   <div class="row"><label>Comfort: run timer</label><input data-s="qolTimer" type="checkbox"></div>
+   <div class="row"><label>Comfort: invert mouse look (Y)</label><input data-s="invertY" type="checkbox"></div>
+   <div class="row"><label>Comfort: grass density (next mountain)</label><select data-s="grass" data-n="1"><option value="0.35">Sparse</option><option value="0.7">Medium</option><option value="1">Full meadow</option></select></div>
+   <div class="row"><label>Comfort: ask before closing the tab mid-run</label><input data-s="closeWarn" type="checkbox"></div>
+   <div class="row"><label>Reset display &amp; comfort settings (progress and keys are kept)</label><button id="qolreset" class="alt" type="button" style="width:auto;margin:0">Reset</button></div>
    <div class="row"><label>Weather hazards (gusts, ice, whiteout)</label><input data-s="hazards" type="checkbox"></div>
    <div class="row"><label>Tutorial climb (Mountain 1)</label><button id="tutb" class="alt" style="width:auto;margin:0">Start tutorial</button></div>
    <p class="lockn">Hazards: gusts are announced a moment early and are weaker if you brace (hold back while hanging) or clip to a piton. Photo mode: P (free camera away from the summit). Rope key F: tap = tie in, hold = belay, in the air = swing. G: tap = ping, hold = emote wheel. E also revives and helps teammates. All rebindable under Controls.</p></div>

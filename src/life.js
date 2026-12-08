@@ -78,10 +78,11 @@ const Life=(()=>{
  function stepAnimals(dt){const cp=Ctx.camera.position,P=Ctx.P;
   for(const a of L.animals){const dc=a.p.distanceToSquared(cp);a.g.visible=dc<170*170;if(dc>150*150)continue;
    const dp=Math.hypot(a.p.x-P.p.x,a.p.z-P.p.z),sameBand=Math.abs(a.p.y-(P.p.y-1.5))<8,ram=a.kind==='ram';
+   if(L.scareT>0&&dp<75&&a.st!=='flee'){a.st='flee';a.t=3;const dx=a.p.x-P.p.x,dz=a.p.z-P.p.z,l=Math.hypot(dx,dz)||1;a.tgt.set(a.p.x+dx/l*22,a.p.y,a.p.z+dz/l*22)}   // whistle: everything nearby bolts, rams included
    if(ram){a.hitCd=Math.max(0,(a.hitCd||0)-dt);
     if((a.st==='idle'||a.st==='graze'||a.st==='walk')&&dp<11&&sameBand){a.st='warn';a.t=.95;const dx=P.p.x-a.p.x,dz=P.p.z-a.p.z,l=Math.hypot(dx,dz)||1;a.tgt.set(a.p.x+dx/l*3,a.p.y,a.p.z+dz/l*3);if(typeof Sfx!=='undefined'&&Sfx.ramWarning)Sfx.ramWarning();if(dp<45)Ctx.msg('A mountain ram is lowering its horns!',1.5)}
     if(a.st==='warn'){a.t-=dt;if(a.t<=0){a.st='charge';a.t=1.9;if(typeof Sfx!=='undefined'&&Sfx.ramCharge)Sfx.ramCharge()}}
-    else if(a.st==='charge'){a.t-=dt;a.tgt.set(P.p.x,a.p.y,P.p.z);if(dp<1.45&&sameBand&&!a.hitCd&&!P.rag&&!P.down&&P.on){a.hitCd=4;a.st='recover';a.t=3.1;const dx=P.p.x-a.p.x,dz=P.p.z-a.p.z,l=Math.hypot(dx,dz)||1;P.v.x+=dx/l*8;P.v.z+=dz/l*8;P.v.y=Math.max(P.v.y,3.8);P.hp=Math.max(1,P.hp-7);if(Ctx.startRag)Ctx.startRag(P.v.clone(),1.05);Evt.emit('hurt',{d:7,src:'ram'});Ctx.msg('The ram bowled you over! Give it space while it recovers',2.2);if(typeof Sfx!=='undefined'&&Sfx.ramImpact)Sfx.ramImpact()}
+    else if(a.st==='charge'){a.t-=dt;a.tgt.set(P.p.x,a.p.y,P.p.z);if(dp<1.45&&sameBand&&!a.hitCd&&!P.rag&&!P.down&&P.on){a.hitCd=4;a.st='recover';a.t=3.1;const dx=P.p.x-a.p.x,dz=P.p.z-a.p.z,l=Math.hypot(dx,dz)||1;P.v.x+=dx/l*8;P.v.z+=dz/l*8;P.v.y=Math.max(P.v.y,3.8);P.hp=Math.max(1,P.hp-4);if(Ctx.startRag)Ctx.startRag(P.v.clone(),1.05);Evt.emit('hurt',{d:4,src:'ram'});Ctx.msg('The ram bowled you over! Give it space while it recovers',2.2);if(typeof Sfx!=='undefined'&&Sfx.ramImpact)Sfx.ramImpact()}
      else if(a.t<=0){a.st='recover';a.t=2.6}}
     else if(a.st==='recover'){a.t-=dt;if(a.t<=0){a.st='idle';a.t=2+R()*3}}
    }else{
@@ -110,7 +111,7 @@ const Life=(()=>{
       if(sp>2.5&&r.p.distanceToSquared(cp)<110*110){if(typeof Sfx!=='undefined')Sfx.pebbles(r.p.clone(),r.r>.2?4:2);if(sp>5)L.puff(r.p,'rock',3,1,.35)}}}
     }
    // hazard: a fast rock close to the player hurts (only if the difficulty allows)
-   if(L.hazard&&!r.hit&&r.r>.17&&r.v.length()>7&&r.p.distanceTo(P.p)<.8+r.r&&P.on){r.hit=true;const dmg=Math.round(6+r.v.length()*.9)*(Mod.d.dmg||1);P.hp-=dmg;Evt.emit('hurt',{d:dmg,src:'rock'});Ctx.msg('Rockfall!',1.5)}
+   if(L.hazard&&!r.hit&&r.r>.17&&r.v.length()>7&&r.p.distanceTo(P.p)<.8+r.r&&P.on){r.hit=true;const dmg=Math.round(4+r.v.length()*.55)*(Mod.d.dmg||1);P.hp-=dmg;Evt.emit('hurt',{d:dmg,src:'rock'});Ctx.msg('Rockfall!',1.5)}
    if(r.b>7||r.t>10||r.p.y<-8||(r.v.lengthSq()<.04&&r.b>1)){L.rocks.splice(i,1);continue}
    rqq.setFromAxisAngle(r.w.clone().normalize(),r.w.length()*dt);r.q.premultiply(rqq);rq.compose(r.p,r.q,rsc.setScalar(r.r));rockM.setMatrixAt(n++,rq)}
   rockM.count=n;rockM.instanceMatrix.needsUpdate=true}
@@ -133,7 +134,8 @@ const Life=(()=>{
   Sys.run('life-clouds',buildClouds);Sys.run('life-edges',()=>{L.edges=findEdges()});Sys.run('life-grass',buildGrass);Sys.run('life-falls',buildFalls);Sys.run('life-animals',buildAnimals);L.ready=true};
  Evt.on('levelReady',()=>{if(L.inited)L.buildWorld()});
  const fv=(f,amt,vel,cam,t,hd,vis=true)=>{f.p.visible=vis&&amt>.02;if(!f.p.visible)return;const u=f.u;u.uCam.value.copy(cam);u.uTime.value=t;u.uAmt.value=amt;u.uVel.value.copy(vel);u.uScale.value=hd*.5};
- L.update=dt=>{if(!L.ready)return;tAcc+=dt;const cam=Ctx.camera.position,hd=Ctx.renderer.domElement.height,W=typeof Weather!=='undefined'?Weather.st:{wind:.2,rain:0,snow:0,pr:0,ps:0,storm:0},q=[0,.35,.7,1][typeof S!=='undefined'&&S.fx!==undefined?S.fx:2];
+ L.scare=s=>{L.scareT=Math.max(L.scareT||0,s)};
+ L.update=dt=>{if(!L.ready)return;tAcc+=dt;if(L.scareT>0)L.scareT-=dt;const cam=Ctx.camera.position,hd=Ctx.renderer.domElement.height,W=typeof Weather!=='undefined'?Weather.st:{wind:.2,rain:0,snow:0,pr:0,ps:0,storm:0},q=[0,.35,.7,1][typeof S!=='undefined'&&S.fx!==undefined?S.fx:2];
   const alt=Math.max(0,Ctx.P.p.y),wd=W.wind*5+1,wx=Math.cos(.7)*wd,wz=Math.sin(.7)*wd;
   const zn=Zone.at(alt),A=L.amt||(L.amt={j:0,d:0,a:0}),ez=Math.min(1,dt*.7);A.j+=((zn==='jungle'?1:zn==='shore'?.35:0)-A.j)*ez;A.d+=((zn==='desert'?1:0)-A.d)*ez;A.a+=((zn==='alpine'||zn==='caldera'?1:0)-A.a)*ez;
   const jungle=Zone.level===5?0:A.j,desert=A.d,alp=Zone.level===5?0:A.a;

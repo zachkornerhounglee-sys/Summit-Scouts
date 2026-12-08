@@ -34,13 +34,14 @@ const Social=(()=>{
  function wheelMove(e){if(!X.wheelOn)return false;cur.x=clamp(cur.x+e.movementX*.9,-110,110);cur.y=clamp(cur.y+e.movementY*.9,-110,110);const d=wheelEl.querySelector('.dot');d.style.left=150+cur.x+'px';d.style.top=150+cur.y+'px';
   const slices=wheelEl.querySelectorAll('.sl2');sel=-1;if(Math.hypot(cur.x,cur.y)>40){const a=(Math.atan2(cur.y,cur.x)+1.5708+6.2832)%6.2832;sel=Math.round(a/6.2832*EM.length)%EM.length}slices.forEach((s,i)=>s.classList.toggle('on',i===sel));return true}
  // ---------- pings ----------
- function addPing(pos,id,name,col){const mine=X.pings.filter(p=>p.id===id);if(mine.length>=3){const o=mine[0];o.el.remove();X.pings.splice(X.pings.indexOf(o),1)}
-  const el=document.createElement('div');el.className='ping';const ps=typeof Access!=='undefined'?Access.pingStyle(id,col):{g:'\u25C6',c:col};el.innerHTML='<b style="color:'+ps.c+'">'+ps.g+'</b><span></span>';pingBox.appendChild(el);X.pings.push({pos,id,name,col,el,t:0});if(typeof Sfx!=='undefined')Sfx.ping(pos)}
+ function addPing(pos,id,name,col,life){const mine=X.pings.filter(p=>p.id===id);if(mine.length>=3){const o=mine[0];o.el.remove();X.pings.splice(X.pings.indexOf(o),1)}
+  const el=document.createElement('div');el.className='ping';const ps=typeof Access!=='undefined'?Access.pingStyle(id,col):{g:'\u25C6',c:col};el.innerHTML='<b style="color:'+ps.c+'">'+ps.g+'</b><span></span>';pingBox.appendChild(el);X.pings.push({pos,id,name,col,el,t:0,life:life||40});if(typeof Sfx!=='undefined')Sfx.ping(pos)}
+ X.addPing=(pos,id,name,col,life)=>addPing(pos,id,name,col,life);
  X.ping=()=>{const c=Ctx.camera,d=V(0,0,-1).transformDirection(c.matrixWorld),h=Ctx.march(c.position,d,500);if(!h){Ctx.msg('Nothing to ping there',1);return}
   const p=h.pt.clone().addScaledVector(h.n,.4);addPing(p,Net.myId,S.name,S.col);Net.open&&Net.send({t:'x',k:'ping',p:p.toArray().map(v=>+v.toFixed(1)),n:S.name,c:S.col});Evt.emit('ping',{pos:p})};
  const _p=V();
  function updatePings(dt){const cam=Ctx.camera,W=innerWidth,H=innerHeight;cam.updateMatrixWorld();
-  for(let i=X.pings.length-1;i>=0;i--){const p=X.pings[i];p.t+=dt;if(p.t>40){p.el.remove();X.pings.splice(i,1);continue}
+  for(let i=X.pings.length-1;i>=0;i--){const p=X.pings[i];p.t+=dt;if(p.t>(p.life||40)){p.el.remove();X.pings.splice(i,1);continue}
    _p.copy(p.pos).project(cam);const behind=_p.z>1;let x=(_p.x*.5+.5)*W,y=(-_p.y*.5+.5)*H;if(behind){x=W-x;y=H-y}
    const off=behind||x<30||x>W-30||y<40||y>H-60;x=clamp(x,30,W-30);y=clamp(y,40,H-70);p.el.style.left=x+'px';p.el.style.top=y+'px';p.el.style.opacity=clamp((40-p.t)/6,0,1);
    p.el.lastChild.textContent=p.name+' \u00B7 '+Math.round(p.pos.distanceTo(cam.position))+' m'+(off?'':'')}}

@@ -111,14 +111,19 @@ const Scenery=(()=>{
   const pineMat=(c,snowy)=>{const m=Props.windMat(Props.std({flatShading:true}),.25);if(c)m.color.set(c);return m};
   const rocks=(n,a,b,tint)=>{const pts=H.spots(n,a,b,.7);pts.forEach((p,i)=>{p.s=.6+rnd()*1.8;p.yaw=rnd()*6.28;p.v=i%3});const rm=Props.std({flatShading:true});if(tint)rm.color.set(tint);[Props.rock(3),Props.rock(11),Props.rock(29)].forEach((gm,v)=>inst(gm,rm,pts.filter(p=>p.v==v),(M,p)=>H.compose(M,p,p.s,p.yaw,.15*p.s,.85),70,230))};
   const bush=(n,a,b,tint)=>{const pts=scatter(n,a,b,.8,[.9,2]);GLB.parts('bush').forEach(part=>{const m=Props.windMat(part.material.clone(),.3);if(tint)m.color.set(tint);inst(part.geometry,m,pts,(M,p)=>H.compose(M,p,p.s,p.yaw,-.05),70,150)})};
-  const grass=(n,a,b,c0,c1,h,far)=>{const pts=scatter(n,a,b,.9,[.8,1.5]);inst(tuft(c0,c1,h,Math.max(.34,h*.7),n,n>3000?7:(c1[0]>.9?8:9)),tuftMat(),pts,(M,p)=>H.compose(M,p,p.s,p.yaw,-.02),48,far||110)};
+  // Grass is a meadow, not shrubs: the terrain surface samples sit on a fixed 2 m lattice (and there are fewer samples than tufts), so planting straight on them stacked many tufts on
+ // identical spots. Instead every sample is jittered by up to +-1.1 m and re-snapped onto the real surface, so blades land at random positions and overlap into a continuous field.
+ const meadow=(n,a,b,ny)=>{const base=H.spots(n,a,b,ny,400000),out=[];for(const q of base){const x=q.x+(rnd()-.5)*2.3,z=q.z+(rnd()-.5)*2.3,y=floorAt(x,z,q.y+1.2,q.y-1.2);if(y===null)continue;const v=V(x,y,z);v.s=.65+rnd()*.85;v.yaw=rnd()*6.28;out.push(v)}return out};
+ const grass=(n,a,b,c0,c1,h,far)=>{n=Math.max(200,Math.round(n*(+S.grass||1)));const pts=meadow(n,a,b,.86),w=Math.max(.2,h*.36),bl=n>6000?8:10;
+  // two clump shapes, mixed at random, so the field has no visible repeat
+  [0,1].forEach(v=>inst(tuft(c0,c1,h,w,n+v*131,bl),tuftMat(),pts.filter((p,i)=>(i&1)===v),(M,p)=>H.compose(M,p,p.s,p.yaw,-.02),48,far||100))};
   if(id===1){
    const pp=scatter(760,12,125,.84,[.8,1.5]);inst(Props.pine(false),pineMat(),pp.filter(p=>p.y<112),(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);inst(Props.pine(true),pineMat(),pp.filter(p=>p.y>=112),(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);
-   bush(260,6,130);rocks(300,2,200);grass(6500,6,120,[.2,.42,.14],[.5,.72,.28],.7);grass(1500,6,100,[.2,.4,.14],[.95,.82,.3],.6);grass(1100,6,100,[.2,.4,.14],[.96,.5,.62],.6);grass(900,8,110,[.2,.4,.14],[.96,.96,.98],.55);
+   bush(260,6,130);rocks(300,2,200);grass(20000,6,120,[.2,.42,.14],[.5,.72,.28],.7);grass(3500,6,100,[.2,.4,.14],[.95,.82,.3],.6);grass(2600,6,100,[.2,.4,.14],[.96,.5,.62],.6);grass(2000,8,110,[.2,.4,.14],[.96,.96,.98],.55);
    weather(H,upd,{n:140,size:.16,color:0xffe9b0,fall:-.15,sway:.7,op:.7,add:true});weather(H,upd,{evt:'rain',n:1100,R:40,H:30,size:.13,color:0xc4dcff,fall:19,dx:2.5,sway:0,op:.6})}
   else if(id===2){
    inst(cactusGeo(),new THREE.MeshStandardMaterial({color:0x4f7a3a,roughness:.9,flatShading:true}),scatter(260,6,120,.9,[.8,1.5]),(M,p)=>H.compose(M,p,p.s,p.yaw,-.1),64,300);
-   bush(260,6,140,0xa08a50);rocks(520,2,200,0xd09070);grass(2500,6,120,[.5,.4,.2],[.85,.72,.4],.55);
+   bush(260,6,140,0xa08a50);rocks(520,2,200,0xd09070);grass(7000,6,120,[.5,.4,.2],[.85,.72,.4],.55);
    weather(H,upd,{n:200,size:.2,color:0xffc890,fall:-.05,dx:2.2,sway:1.2,op:.35});weather(H,upd,{evt:'sand',n:900,R:42,H:26,size:.3,color:0xe3b27c,fall:.3,dx:17,dz:5,sway:3,op:.6})}
   else if(id===3){
    const pp=scatter(520,8,110,.82,[.8,1.5]);inst(Props.pine(true),pineMat(0xdfe8ff),pp,(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);
@@ -128,7 +133,7 @@ const Scenery=(()=>{
    weather(H,upd,{n:700,R:48,H:36,size:.2,color:0xffffff,fall:3.2,dx:3,sway:1.3,op:.85});weather(H,upd,{evt:'blizzard',n:1600,R:44,H:30,size:.26,color:0xffffff,fall:6,dx:16,dz:3,sway:4,op:.9})}
   else if(id===4){
    const pp=scatter(1500,10,125,.74,[.9,1.9]);inst(Props.pine(false),pineMat(0x56704a),pp,(M,p)=>H.compose(M,p,p.s*1.2,p.yaw,-.2,1.15),64,300);
-   bush(500,6,130,0x5a7a48);rocks(300,2,200,0x6f7f66);grass(4500,6,125,[.08,.2,.07],[.2,.42,.15],.8);
+   bush(500,6,130,0x5a7a48);rocks(300,2,200,0x6f7f66);grass(13000,6,125,[.08,.2,.07],[.2,.42,.15],.8);
    // giant canopies: dark foliage blobs crowning every giant tree, plus drooping skirts
    const blobs=[];for(const f of H.FEAT)if(f.k==='gtree'){for(let k=0;k<10;k++){const a=rnd()*6.28,d=rnd()*(8+f.r*2),yy=f.y+f.h+(rnd()-.4)*9;blobs.push({x:f.x+Math.cos(a)*d,y:yy,z:f.z+Math.sin(a)*d,s:6+rnd()*6,yaw:rnd()*6})}}
    if(blobs.length)inst(new THREE.IcosahedronGeometry(1,1),Props.windMat(new THREE.MeshStandardMaterial({color:0x2f5a2c,roughness:.95,flatShading:true}),.35),blobs.map(b=>{const v=V(b.x,b.y,b.z);v.s=b.s;v.yaw=b.yaw;return v}),(M,p)=>H.compose(M,p,p.s,p.yaw,0,.62),64,520);

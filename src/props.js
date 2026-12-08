@@ -73,14 +73,18 @@ const Props=(()=>{
   const reset=i=>{pos[i*3]=(Math.random()-.5)*.35;pos[i*3+1]=.35+Math.random()*.2;pos[i*3+2]=(Math.random()-.5)*.35;vel[i*3]=(Math.random()-.5)*.5;vel[i*3+1]=.8+Math.random()*1.4;vel[i*3+2]=(Math.random()-.5)*.5;life[i]=Math.random()*1.6};
   for(let i=0;i<n;i++){reset(i);life[i]=Math.random()*1.6}
   pts.userData.update=dt=>{for(let i=0;i<n;i++){life[i]-=dt;if(life[i]<=0){reset(i);life[i]=1+Math.random()*1.3}pos[i*3]+=vel[i*3]*dt+Math.sin(life[i]*9+i)*.004;pos[i*3+1]+=vel[i*3+1]*dt;pos[i*3+2]+=vel[i*3+2]*dt;vel[i*3+1]*=.995}geo.attributes.position.needsUpdate=true};return pts};
- // ---- first-person glove: low-poly, chunky, 4 digits (3 fingers + thumb). Child order matters to Anim.curl: [0] palm, [1] cuff, [2..4] fingers, [5] thumb.
- P.glove=(leather,cuff)=>{const g=new THREE.Group(),L=new THREE.MeshStandardMaterial({color:leather,roughness:.75,metalness:0,flatShading:true}),C=new THREE.MeshStandardMaterial({color:cuff,roughness:.6,metalness:0,flatShading:true});
-  const box=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);return o};
-  g.add(box(.092,.1,.04,L,0,.05,0));const cf=new THREE.Mesh(new THREE.CylinderGeometry(.043,.049,.05,6),C);cf.position.set(0,-.02,0);g.add(cf);
-  [-.03,0,.03].forEach((x,i)=>{const len=[.04,.048,.042][i],j1=new THREE.Group();j1.position.set(x,.1,0);j1.add(box(.027,len,.027,L,0,len/2,0));
-   const j2=new THREE.Group();j2.position.set(0,len,0);j2.add(box(.024,len*.8,.024,L,0,len*.4,0));j1.add(j2);g.add(j1)});
-  const th=new THREE.Group();th.position.set(.05,.04,.004);th.rotation.z=-.7;th.add(box(.03,.045,.03,L,0,.022,0));const th2=new THREE.Group();th2.position.y=.045;th2.add(box(.026,.035,.026,L,0,.017,0));th.add(th2);g.add(th);
-  g.userData.nf=3;g.userData.curl=t=>{for(let i=2;i<5;i++){const a=g.children[i],b=a.children[1];a.rotation.x=-(.25+t*1.2);if(b)b.rotation.x=-(.3+t*1.15)}th.rotation.z=-.7+t*.45;th.rotation.x=-.2-t*.5};g.userData.curl(0);return g};
+ // ---- first-person hand: chunky cartoon mitten (big round palm, four fat rounded fingers, stubby thumb), smooth shaded. LEFT hand; main.js mirrors the right one with a negative X scale.
+ // Child order matters to Anim.curl / fpLook: [0] palm, [1] cuff, [2..5] fingers (each: [0] capsule, [1] second joint group), [6] thumb. Palm, fingers and thumb share one material so the skin colour recolours them all.
+ P.glove=(leather,cuff)=>{const g=new THREE.Group(),L=new THREE.MeshStandardMaterial({color:leather,roughness:.7,metalness:0}),C=new THREE.MeshStandardMaterial({color:cuff,roughness:.6,metalness:0});
+  const palm=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),L);palm.scale.set(.064,.058,.04);palm.position.set(0,.048,0);g.add(palm);
+  const cf=new THREE.Mesh(new THREE.CylinderGeometry(.046,.054,.06,12),C);cf.position.set(0,-.012,0);g.add(cf);
+  const cap=(r,len,mat)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,4,8),mat);m.position.y=len/2+r*.4;return m};
+  // x offset, length, radius, outward splay (rad): a slight fan, outer fingers shorter, like the cartoon hands
+  [[-.037,.036,.0165,.13],[-.0125,.046,.0175,.03],[.0125,.044,.0175,-.03],[.037,.032,.0155,-.12]].forEach(([x,len,r,sp])=>{
+   const j1=new THREE.Group();j1.position.set(x,.088,0);j1.rotation.z=sp;j1.add(cap(r,len,L));
+   const j2=new THREE.Group();j2.position.set(0,len+r*.8,0);j2.add(cap(r*.92,len*.7,L));j1.add(j2);g.add(j1)});
+  const th=new THREE.Group();th.position.set(.056,.03,.006);th.rotation.z=-.7;th.add(cap(.019,.03,L));const th2=new THREE.Group();th2.position.y=.045;th2.add(cap(.0175,.022,L));th.add(th2);g.add(th);
+  g.userData.nf=4;return g};
  // ---- summit flag: pole + waving cloth (vertex shader wave)
  P.flag=()=>{const g=new THREE.Group(),pole=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,15,8),new THREE.MeshStandardMaterial({color:0xcdbd9a,roughness:.6,metalness:.2}));pole.position.y=7.5;g.add(pole);
   const ball=new THREE.Mesh(new THREE.SphereGeometry(.3,10,8),new THREE.MeshStandardMaterial({color:0xffd27a,emissive:0xffa030,emissiveIntensity:.8,roughness:.4,metalness:.5}));ball.position.y=15.2;g.add(ball);

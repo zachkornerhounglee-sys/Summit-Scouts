@@ -7,11 +7,40 @@
 const GX0=-140,GZ0=-140,GY0=-6,NX=281,NZ=281,NY=232,NXZ=NX*NZ,TOPY=216;
 const F=new Float32Array(NXZ*NY);
 const POLYC=new WeakMap();
+// Walkers: value noise sampled along ONE axis with the other two fixed (exactly how the big voxel loops run). Neighbouring samples share half their lattice
+// hashes, so only the hashes of a newly entered cell layer are computed. Output is bit-identical to vn(); only the work is skipped.
+const HA=374761393,HB=668265263,HC=1274126177,hfin=h=>{h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295};
+class WalkY{constructor(){this.yi=NaN;this.u=this.w=0;this.p00=this.p10=this.p01=this.p11=0;this.la=this.lb=this.le=this.lf=this.ua=this.ub=this.ue=this.uf=0}
+ col(xs,zs){const xi=Math.floor(xs),zi=Math.floor(zs),fx=xs-xi,fz=zs-zi,X0=Math.imul(xi,HA),X1=Math.imul(xi+1,HA),Z0=Math.imul(zi,HC),Z1=Math.imul(zi+1,HC);
+  this.u=fx*fx*(3-2*fx);this.w=fz*fz*(3-2*fz);this.p00=X0^Z0;this.p10=X1^Z0;this.p01=X0^Z1;this.p11=X1^Z1;this.yi=NaN}
+ at(ys){const yi=Math.floor(ys),fy=ys-yi,v=fy*fy*(3-2*fy);
+  if(yi!==this.yi){if(yi===this.yi+1){this.la=this.ua;this.lb=this.ub;this.le=this.ue;this.lf=this.uf}
+   else{const Y=Math.imul(yi,HB);this.la=hfin(this.p00^Y);this.lb=hfin(this.p10^Y);this.le=hfin(this.p01^Y);this.lf=hfin(this.p11^Y)}
+   const Y1=Math.imul(yi+1,HB);this.ua=hfin(this.p00^Y1);this.ub=hfin(this.p10^Y1);this.ue=hfin(this.p01^Y1);this.uf=hfin(this.p11^Y1);this.yi=yi}
+  const u=this.u,x00=this.la+(this.lb-this.la)*u,x10=this.ua+(this.ub-this.ua)*u,x01=this.le+(this.lf-this.le)*u,x11=this.ue+(this.uf-this.ue)*u,y0=x00+(x10-x00)*v,y1=x01+(x11-x01)*v;return y0+(y1-y0)*this.w}}
+class WalkX{constructor(){this.xi=NaN;this.v=this.w=0;this.q00=this.q10=this.q01=this.q11=0;this.la=this.lc=this.le=this.lg=this.ub=this.ud=this.uf=this.uh=0}
+ row(ys,zs){const yi=Math.floor(ys),zi=Math.floor(zs),fy=ys-yi,fz=zs-zi,Y0=Math.imul(yi,HB),Y1=Math.imul(yi+1,HB),Z0=Math.imul(zi,HC),Z1=Math.imul(zi+1,HC);
+  this.v=fy*fy*(3-2*fy);this.w=fz*fz*(3-2*fz);this.q00=Y0^Z0;this.q10=Y1^Z0;this.q01=Y0^Z1;this.q11=Y1^Z1;this.xi=NaN}
+ at(xs){const xi=Math.floor(xs),fx=xs-xi,u=fx*fx*(3-2*fx);
+  if(xi!==this.xi){if(xi===this.xi+1){this.la=this.ub;this.lc=this.ud;this.le=this.uf;this.lg=this.uh}
+   else{const X=Math.imul(xi,HA);this.la=hfin(this.q00^X);this.lc=hfin(this.q10^X);this.le=hfin(this.q01^X);this.lg=hfin(this.q11^X)}
+   const X1=Math.imul(xi+1,HA);this.ub=hfin(this.q00^X1);this.ud=hfin(this.q10^X1);this.uf=hfin(this.q01^X1);this.uh=hfin(this.q11^X1);this.xi=xi}
+  const v=this.v,x00=this.la+(this.ub-this.la)*u,x10=this.lc+(this.ud-this.lc)*u,x01=this.le+(this.uf-this.le)*u,x11=this.lg+(this.uh-this.lg)*u,y0=x00+(x10-x00)*v,y1=x01+(x11-x01)*v;return y0+(y1-y0)*this.w}}
 const ssm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t)};
 function hash3(x,y,z){let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(z,1274126177);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967295}
+// vn: identical output to the textbook 8x hash3 version, but the three per-axis multiplies are done once per axis (6) instead of once per corner (24).
+// Value noise is ~75% of world-build time, so this is the single biggest loading-time win. (Bit-exact: the world hash must not change.)
 function vn(x,y,z){const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z),fx=x-xi,fy=y-yi,fz=z-zi,u=fx*fx*(3-2*fx),v=fy*fy*(3-2*fy),w=fz*fz*(3-2*fz);
- const a=hash3(xi,yi,zi),b=hash3(xi+1,yi,zi),c=hash3(xi,yi+1,zi),d=hash3(xi+1,yi+1,zi),e=hash3(xi,yi,zi+1),f=hash3(xi+1,yi,zi+1),g=hash3(xi,yi+1,zi+1),h=hash3(xi+1,yi+1,zi+1);
- const x00=a+(b-a)*u,x10=c+(d-c)*u,x01=e+(f-e)*u,x11=g+(h-g)*u,y0=x00+(x10-x00)*v,y1=x01+(x11-x01)*v;return y0+(y1-y0)*w}
+ const X0=Math.imul(xi,374761393),X1=Math.imul(xi+1,374761393),Y0=Math.imul(yi,668265263),Y1=Math.imul(yi+1,668265263),Z0=Math.imul(zi,1274126177),Z1=Math.imul(zi+1,1274126177);
+ let h=X0^Y0^Z0;h=Math.imul(h^(h>>>13),1274126177);const a=((h^(h>>>16))>>>0)/4294967295;
+ h=X1^Y0^Z0;h=Math.imul(h^(h>>>13),1274126177);const b=((h^(h>>>16))>>>0)/4294967295;
+ h=X0^Y1^Z0;h=Math.imul(h^(h>>>13),1274126177);const c=((h^(h>>>16))>>>0)/4294967295;
+ h=X1^Y1^Z0;h=Math.imul(h^(h>>>13),1274126177);const d=((h^(h>>>16))>>>0)/4294967295;
+ h=X0^Y0^Z1;h=Math.imul(h^(h>>>13),1274126177);const e=((h^(h>>>16))>>>0)/4294967295;
+ h=X1^Y0^Z1;h=Math.imul(h^(h>>>13),1274126177);const f=((h^(h>>>16))>>>0)/4294967295;
+ h=X0^Y1^Z1;h=Math.imul(h^(h>>>13),1274126177);const g=((h^(h>>>16))>>>0)/4294967295;
+ h=X1^Y1^Z1;h=Math.imul(h^(h>>>13),1274126177);const hh=((h^(h>>>16))>>>0)/4294967295;
+ const x00=a+(b-a)*u,x10=c+(d-c)*u,x01=e+(f-e)*u,x11=g+(hh-g)*u,y0=x00+(x10-x00)*v,y1=x01+(x11-x01)*v;return y0+(y1-y0)*w}
 function sdf(x,y,z){let fy=y-GY0;if(fy<0)return -8;let oy=0;if(fy>NY-1.001){oy=fy-(NY-1.001);fy=NY-1.001}
  let fx=x-GX0,fz=z-GZ0;fx=fx<0?0:fx>NX-1.001?NX-1.001:fx;fz=fz<0?0:fz>NZ-1.001?NZ-1.001:fz;
  const ix=fx|0,iy=fy|0,iz=fz|0,tx=fx-ix,ty=fy-iy,tz=fz-iz,i=ix+NX*iz+NXZ*iy;
@@ -28,8 +57,14 @@ function edit(x0,x1,y0,y1,z0,z1,fn){const ax=Math.max(0,Math.floor(x0-GX0)),bx=M
  for(let iy=ay;iy<=by;iy++){const y=GY0+iy;for(let iz=az;iz<=bz;iz++){const z=GZ0+iz,row=NXZ*iy+NX*iz;for(let ix=ax;ix<=bx;ix++)fn(GX0+ix,y,z,row+ix)}}}
 // add rock: rounded box (px,py,pz centre; hx along yaw ry, hz across it; tilt rolls it)
 function slab(px,py,pz,hx,hy,hz,ry,rad,tilt=0){const c=Math.cos(ry),s=Math.sin(ry),ct=Math.cos(tilt),st=Math.sin(tilt),R=Math.sqrt(hx*hx+hz*hz)+4,ve=hy+hz*Math.abs(st)+4;
+ // Big blocks used to be near-perfect boxes (flat faces, sharp edges). Anything with a thickness of 2 m or more now gets rounder corners and a rough, bulging surface;
+ // thin holds / ledges / planks (< 2 m) keep their exact shape so the climbing holds are unchanged.
+ const mn=Math.min(hx,hy,hz);let rk=0;if(mn>=2){rad=Math.min(Math.max(rad,mn*.42),mn*.95);rk=Math.min(1.7,.2*mn+.35)}
+ const nx0=px*.37+3.1,nz0=pz*.37+9.7;
  edit(px-R,px+R,py-ve,py+ve,pz-R,pz+R,(x,y,z,i)=>{const dx=x-px,dz=z-pz,dy=y-py,l0=-dx*s+dz*c,lx=Math.abs(dx*c+dz*s)-hx+rad,lz=Math.abs(l0*ct+dy*st)-hz+rad,ly=Math.abs(-l0*st+dy*ct)-hy+rad,
-  ax=lx>0?lx:0,ay=ly>0?ly:0,az=lz>0?lz:0,d=Math.sqrt(ax*ax+ay*ay+az*az)+Math.min(Math.max(lx,ly,lz),0)-rad;if(d<F[i])F[i]=d})}
+  ax=lx>0?lx:0,ay=ly>0?ly:0,az=lz>0?lz:0;let d=Math.sqrt(ax*ax+ay*ay+az*az)+Math.min(Math.max(lx,ly,lz),0)-rad;
+  if(rk&&d<3.2&&d>-3.2)d+=((vn(x*.19+nx0,y*.19,z*.19+nz0)-.5)*1.5+(vn(x*.52+7.7,y*.52,z*.52)-.5)*.6)*rk;
+  if(d<F[i])F[i]=d})}
 function carve(x0,x1,y0,y1,z0,z1,fn){edit(x0,x1,y0,y1,z0,z1,(x,y,z,i)=>{const d=-fn(x,y,z);if(d>F[i])F[i]=d})}
 function ball(px,py,pz,r){const p=r+3;carve(px-p,px+p,py-p,py+p,pz-p,pz+p,(x,y,z)=>{const dx=x-px,dy=(y-py)*1.25,dz=z-pz;return Math.sqrt(dx*dx+dy*dy+dz*dz)-r})}
 function crack(px,py,pz,hx,hy,hz,ry){const c=Math.cos(ry),s=Math.sin(ry),R=Math.sqrt(hx*hx+hz*hz)+3;
@@ -71,12 +106,19 @@ const W={vn,ssm,mix32,U,hash3,
 
 // ---------- signed field: tilted-plane distance + 3D noise that bulges/undercuts/strata-bands the cliffs; then an exact distance fix near steep faces ----------
 const CAP=10;
-function fieldFromHM(NA,OV){const nxz=NXZ,nx=NX,ox=OX,oz=OZ,noise=vn;
+const WALLR=1;   // strength of the extra relief on sheer walls (0 = off)
+function fieldFromHM(NA,OV){const nxz=NXZ,nx=NX,ox=OX,oz=OZ,WY1=new WalkY(),WY2=new WalkY(),WY3=new WalkY(),WY4=new WalkY();
  for(let iz=0;iz<NZ;iz++)for(let ix=0;ix<NX;ix++){const col=ix+nx*iz,h=HM[col],ixm=ix?ix-1:0,ixp=ix<NX-1?ix+1:ix,izm=iz?iz-1:0,izp=iz<NZ-1?iz+1:iz,
   gx=(HM[ixp+nx*iz]-HM[ixm+nx*iz])/((ixp-ixm)||1),gz=(HM[ix+nx*izp]-HM[ix+nx*izm])/((izp-izm)||1),inv=1/Math.sqrt(1+gx*gx+gz*gz),cw=ssm(.2,.7,1-inv),amp=(.18+.9*cw)*(1-STAMP[col])*NA,x=GX0+ix,z=GZ0+iz;
+  const wl=ssm(.3,.8,1-inv)*(1-STAMP[col])*WALLR;   // 0 on gentle ground .. 1 on sheer walls: these get the extra relief below
+  if(amp>.01){WY1.col(x*.06+ox,z*.06+oz);WY2.col(x*.045+ox+31,z*.045+oz+17);WY3.col(x*.13,z*.13)}
+  if(wl>.01){WY4.col(x*.034+ox+57,z*.034+oz+91)}
   for(let iy=0;iy<NY;iy++){const y=GY0+iy;let f=(y-h)*inv;if(f>8)f=8;else if(f<-8)f=-8;
    else if(amp>.01){const af=f<0?-f:f,wt=af<2?1:af>9?0:.5+.5*Math.cos((af-2)/7*3.1416);
-    f+=((1-Math.abs(2*noise(x*.06+ox,y*.06,z*.06+oz)-1)-.5)*4.4*OV+(noise(x*.045+ox+31,y*.1,z*.045+oz+17)-.5)*2.6+(noise(x*.13,y*.13,z*.13)-.5)*1.2)*wt*amp}
+    const a2=WY2.at(y*.1);f+=((1-Math.abs(2*WY1.at(y*.06)-1)-.5)*4.4*OV+(a2-.5)*2.6+(WY3.at(y*.13)-.5)*1.2)*wt*amp
+    // sheer walls: big slow bulges and grooves (30 m scale) plus rock layers that step in and out, so a cliff is a stack of ledges and a rough face, not one flat plane.
+    // Layer spacing and depth wander with height and position (some bands are bare, some strongly stepped) so it doesn't look like a layer cake.
+    if(wl>.01){const g=WY4.at(y*.021),ph=(y+g*16)/(4.8+g*4.2),fr=ph-Math.floor(ph),sa=1.9*Math.min(1.4,Math.max(.15,(a2-.2)*2.2));f+=((g-.5)*5.2+(fr*fr*(3-2*fr)-.5)*sa)*wt*wl}}
    F[col+nxz*iy]=f<-8?-8:f>8?8:f}}
  // distance fix: seeds = cells next to a sign change; banded exact EDT; far cells are clamped to +-8 like before
  const N=F.length,D2=new Float32Array(N).fill(CAP*CAP),C2=CAP*CAP;
@@ -254,8 +296,8 @@ function buildWorld(L,variant=0){
  SP0.forEach(p=>{POOL[p.b][p.k].push(p);const k=gk(p.x,p.z);if(!GRID.has(k))GRID.set(k,[]);GRID.get(k).push(p)});
  runPass(0,'macro',resolvePass(L.macro));runPass(1,'medium',resolvePass(L.medium));
  // fine rock noise after the big shapes (roughens boulders/buttes too), not on the shelves
- {const Fa=F,nx=NX,nxz=NXZ,ox=OX,oz=OZ,noise=vn,rg=(L.noise&&L.noise.rough)||1;for(let iy=0;iy<NY;iy++){const y=GY0+iy;for(let iz=0;iz<NZ;iz++){const z=GZ0+iz,row=iy*nxz+iz*nx;for(let ix=0;ix<NX;ix++){const f=Fa[row+ix],af=f<0?-f:f;if(af<3.4){const st=STAMP[ix+nx*iz];if(st>.3)continue;const x=GX0+ix;
-   Fa[row+ix]=f+((noise(x*.075+ox,y*.075,z*.075+oz)-.5)*1.6+(noise(x*.2,y*.2,z*.2)-.5)*.8+(noise(x*.5,y*.5,z*.5)-.5)*.25)*rg*(af<2.2?1:(3.4-af)/1.2)*(1-st)}}}}}
+ {const Fa=F,nx=NX,nxz=NXZ,ox=OX,oz=OZ,WX1=new WalkX(),WX2=new WalkX(),WX3=new WalkX(),rg=(L.noise&&L.noise.rough)||1;for(let iy=0;iy<NY;iy++){const y=GY0+iy;for(let iz=0;iz<NZ;iz++){const z=GZ0+iz,row=iy*nxz+iz*nx;WX1.row(y*.075,z*.075+oz);WX2.row(y*.2,z*.2);WX3.row(y*.5,z*.5);for(let ix=0;ix<NX;ix++){const f=Fa[row+ix],af=f<0?-f:f;if(af<3.4){const st=STAMP[ix+nx*iz];if(st>.3)continue;const x=GX0+ix;
+   Fa[row+ix]=f+((WX1.at(x*.075+ox)-.5)*1.6+(WX2.at(x*.2)-.5)*.8+(WX3.at(x*.5)-.5)*.25)*rg*(af<2.2?1:(3.4-af)/1.2)*(1-st)}}}}}
  runPass(2,'micro',resolvePass(L.micro));
  // guarantee: every steep patch of wall gets a foothold if no rest spot is within ~7 m
  {const cl=SP0.filter(p=>p.k===0),gh=mix32(WORLD_SEED,9000),order=cl.map((p,i)=>[mix32(gh,i),i]).sort((a,b)=>a[0]-b[0]);
