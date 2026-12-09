@@ -64,8 +64,14 @@ const Props=(()=>{
    im.frustumCulled=false;im.castShadow=false;im.receiveShadow=true;im.userData={c:c.clone(),r:r+(geo.boundingSphere?geo.boundingSphere.radius*2:4),far};scene.add(im);P.chunks.push(im);out.push(im)}
   return out};
  const fr=new THREE.Frustum(),pm=new THREE.Matrix4(),sph=new THREE.Sphere();
- P.cull=(camera,far=420)=>{camera.updateMatrixWorld();pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(pm);
-  for(const m of P.chunks){const u=m.userData;sph.center.copy(u.c);sph.radius=u.r;const dd=camera.position.distanceTo(u.c)-u.r;m.visible=dd<(u.far||far)*P.viewMul&&fr.intersectsSphere(sph);m.castShadow=P.shadowOn&&dd<P.shadowFar}};
+ // Culling only has to be redone when the camera has actually moved or turned (or the view distance / shadow state changed), so a still camera skips it, and anything else is re-checked at least every 8 frames.
+ // Grass chunks (userData.noShadow) never cast shadows: thousands of blades in the shadow pass cost a lot and are barely visible in it.
+ const lc=new THREE.Vector3(1e9,0,0),lq=new THREE.Quaternion();let lt=99,lv=0,ls=null,ln=0;
+ P.cull=(camera,far=420)=>{
+  if(++lt<8&&ln===P.chunks.length&&lv===P.viewMul&&ls===P.shadowOn&&camera.position.distanceToSquared(lc)<.04&&Math.abs(camera.quaternion.dot(lq))>.99997)return;
+  lt=0;ln=P.chunks.length;lv=P.viewMul;ls=P.shadowOn;lc.copy(camera.position);lq.copy(camera.quaternion);
+  camera.updateMatrixWorld();pm.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);fr.setFromProjectionMatrix(pm);
+  for(const m of P.chunks){const u=m.userData;sph.center.copy(u.c);sph.radius=u.r;const dd=camera.position.distanceTo(u.c)-u.r;m.visible=dd<(u.far||far)*P.viewMul&&fr.intersectsSphere(sph);m.castShadow=P.shadowOn&&!u.noShadow&&dd<P.shadowFar}};
  // ---- soft glow sprite texture + sparks
  P.glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.35,'rgba(255,255,255,.45)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;return t})();
  P.sparks=(n,color)=>{const geo=new THREE.BufferGeometry(),pos=new Float32Array(n*3),vel=new Float32Array(n*3),life=new Float32Array(n);geo.setAttribute('position',new THREE.BufferAttribute(pos,3));

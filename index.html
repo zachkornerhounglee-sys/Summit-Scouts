@@ -219,12 +219,12 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
 #pkeys .kfoot{display:flex;gap:12px}#pkeys .kfoot button{flex:1 1 0;width:auto;margin:0;min-width:0}
 #menu.keys,#menu.pause-mode.keys{padding-bottom:0}#pkeys{margin-bottom:10px}
 </style>
-<script src="src/ban.js?v=ss27-20261209a"></script>
-<script src="src/boot.js?v=ss27-20261209a"></script>
+<script src="src/ban.js"></script>
+<script src="src/boot.js"></script>
 </head><body>
 <div id="menu"><div class="wrap">
  <div id="home"><h1 class="logo">SUMMIT<small>SCOUTS</small></h1><p class="tag">Four scouts. One island. Hold on.</p>
- <button id="resume" class="hide">Resume</button><button id="play">Play offline</button><button id="single" class="alt hide">Choose one map</button><button id="mp">Multiplayer</button><button id="cust" class="alt">Customise</button><button id="jour" class="alt">Journal</button><button id="logb" class="alt">Update log</button><button id="set" class="alt">Settings</button></div>
+ <button id="resume" class="hide">Resume</button><button id="play">Play offline</button><button id="single" class="alt hide">Choose one map</button><button id="mp">Multiplayer</button><button id="profb" class="alt">Profile</button><button id="cust" class="alt">Customise</button><button id="jour" class="alt">Journal</button><button id="logb" class="alt">Update log</button><button id="set" class="alt">Settings</button></div>
  <div id="pmp" class="card hide"><h1>Multiplayer</h1><p>The host's game is the server. Host a game to get a 4-digit code. Friends pick Join and type it. Up to 4 players, works over the internet.</p><button id="hostb">Host a game</button><button id="joinb" class="alt">Join a game</button><button id="leaveb" class="alt hide">Leave current game</button><button class="alt back">Back</button></div>
  <div id="phost" class="card hide"><h1>Your room</h1><p>Give friends this code:</p><div id="hcode" class="big">····</div><p id="hexp" class="hide"></p><button id="hchg" class="alt hide">Change expedition</button><p id="hst"></p><button id="hstart" class="start">Start climbing</button><button class="alt back">Back</button></div>
  <div id="pjoin" class="card hide"><h1>Join</h1><label>Room code<input id="jcode" class="big" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="0000" autocomplete="off"></label><button id="jgo">Join</button><p id="jst"></p><button id="jstart" class="start" disabled>Start climbing</button><button class="alt back">Back</button></div>
@@ -263,6 +263,9 @@ input,select,textarea{box-shadow:inset 0 3px 0 #00000026,0 2px 0 #ffffffb0}input
   <div id="kbl"></div>
   <div class="kbar"><p id="kbn" class="lockn"></p><div class="kfoot"><button id="kbreset" class="alt" type="button">Reset all to default</button><button id="kbback" type="button">Done</button></div></div></div>
 
+  <div id="pprof" class="card hide"><h1>Profiles</h1><p>Each profile keeps its own look, settings, progress, best times and journal on this device.</p><div id="profl"></div>
+   <label>New profile<input id="profnew" maxlength="16" placeholder="Name" autocomplete="off"></label><button data-a="new">Create and switch</button>
+   <button class="alt" data-a="exp">Export this profile (.json)</button><button class="alt" data-a="imp">Import a profile file</button><input id="profimp" type="file" accept="application/json,.json" style="display:none"><p id="profmsg"></p><button class="alt back">Back</button></div>
   <div id="pset" class="card wide hide"><h1>Settings</h1>
   <div class="tabs"><button class="alt tab on" data-t="g">Game</button><button class="alt tab" data-t="v">Graphics</button><button class="alt tab" data-t="a">Audio</button><button class="alt tab" data-t="c">Controls</button><button class="alt tab" data-t="x">Access</button></div>
   <div class="tabp on" id="tg"><div class="row"><label>Mouse sensitivity</label><input data-s="sens" type="range" min="0.2" max="3" step="0.1"></div><div class="row"><label>Field of view</label><input data-s="fov" type="range" min="60" max="105" step="1"></div>

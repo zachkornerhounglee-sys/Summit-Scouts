@@ -63,7 +63,7 @@ const Hazards=(()=>{
   if(H.gust>.05&&!roofed){const brace=H.braced()?.5:1,k=H.gust*brace;
    if(hang){
     P.st-=(two?3:7)*k*dt;                                              // clinging against the wind costs effort
-    if(k>.42&&performance.now()/1000-lastGust>1.1&&!steady()&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){   // pitons are a safe place to sit out a gust
+    if(Mod.rough()&&k>.42&&performance.now()/1000-lastGust>1.1&&!steady()&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){   // pitons are a safe place to sit out a gust
      const idx=two?(Math.random()<.5?0:1):(P.hand[0]?0:1);
      if(two){if(k>.62){P.hand[idx]=null;P.handLost[idx]=0;P.hl=P.hl||[0,0];P.hl[idx]=.7;P.v.x+=H.dirX*1.4;P.v.z+=H.dirZ*1.4;lastGust=performance.now()/1000;Ctx.msg('A gust tears a hand off the hold!',1.5);if(typeof Sfx!=='undefined'&&Sfx.thump)Sfx.thump(220,.12,.3)}}
      else{P.hand=[null,null];P.handLost=[0,0];P.regrab=.5;P.v.x+=H.dirX*2.4;P.v.z+=H.dirZ*2.4;P.v.y-=1;lastGust=performance.now()/1000;Ctx.msg('The gust rips you off the wall!',1.8);Evt.emit('slip')}
@@ -74,7 +74,7 @@ const Hazards=(()=>{
   const iceT=hang&&!steady()?iceAmount():0;H.ice+=(iceT-H.ice)*Math.min(1,dt*2);
   if(hang&&H.ice>.25&&!(typeof Gear!=='undefined'&&Gear.pitonRest&&Gear.pitonRest())){
    const axe=typeof Gear!=='undefined'&&!!Gear.axe;P.st-=H.ice*(axe?.35:1.1)*dt;
-   if(P.st>4&&!(P.chalk>0)&&Math.random()<H.ice*(axe?.004:.022)*(two?.5:1)*dt*60*.12){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;Ctx.msg('Ice! Your hands slip!',1.2);Evt.emit('slip')}}
+   if(Mod.rough()&&P.st>4&&!(P.chalk>0)&&Math.random()<H.ice*(axe?.004:.022)*(two?.5:1)*dt*60*.12){P.hand=[null,null];P.handLost=[0,0];P.regrab=.4;P.v.y-=1.5;Ctx.msg('Ice! Your hands slip!',1.2);Evt.emit('slip')}}
   // crosshair shimmer when aiming at iced rock you could grab
   iceHint+=dt;if(!hang&&iceHint>.25){iceHint=0;const sc=iceAmount();iceEl.style.opacity=sc>.45?.9:0}else if(hang)iceEl.style.opacity=H.ice>.3?.55:0;
   // whiteout

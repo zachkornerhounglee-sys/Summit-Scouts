@@ -86,6 +86,7 @@ const Anim=(()=>{
     addT.head.x-=.2;addT.head.z+=Math.sin(t*2.2)*.025;addT.head.y+=Math.sin(t*1.55)*.018;
    }
   if((s.exert||0)>.6&&!hang){addT.head.x+=.18+Math.sin(t*breathRate)*.05}   // head hangs when exhausted
+  if(s.look&&!s.rag){const lk=clamp(s.look,-1.2,1.2);addT.head.x-=lk*.55;addT.neck.x-=lk*.3}   // other players: the head follows their look pitch (up/down), so you can see where they are looking
   const ka=Math.min(1,dt*12);for(const n in addT){const c=H.add[n];c.lerp(addT[n],ka);addRot(H,n,c)}
   H.hy+=((P.hy||0)-H.hy)*ka;if(N.hips)N.hips.position.y+=H.hy;
   pivot.updateMatrixWorld(true);H._inv=new THREE.Matrix4().copy(H.root.matrixWorld).invert();
@@ -155,7 +156,7 @@ const Anim=(()=>{
   let wall=null;if(hang){const hp=hands.filter(Boolean),c=hp.reduce((a,b)=>a.add(b),new V3()).multiplyScalar(1/hp.length);wall=c.clone().sub(pos);wall.y=0;if(wall.lengthSq()<.01)wall=null}
   const alt=pos.y,summit=alt>Ctx.PEAK-5,atFire=Ctx.FIRES.some(f=>f.pos.distanceToSquared(pos)<30);
   const ex=p.ex!==undefined?p.ex:clamp(1.15-(p.s===undefined?100:p.s)/100*1.2,0,1);p.exv=(p.exv||0)+(ex-(p.exv||0))*Math.min(1,dt*.7);
-  p.idleT=(p.sp<.3&&!hang&&Math.abs(vy)<1.5)?(p.idleT||0)+dt:0;A.drive(H,g,{emote:p.a||null,hands,rag:!!p.r,grounded:Math.abs(vy)<3.5||p.gd,vy,speed:p.sp,run:p.sp>6.5,exert:p.exv,load:p.w||0,wall,summit,atFire,sitAuto:p.idleT>3,hint:p.slipHint?'slip':''},dt);p.slipHint=false;
+  p.idleT=(p.sp<.3&&!hang&&Math.abs(vy)<1.5)?(p.idleT||0)+dt:0;A.drive(H,g,{emote:p.a||null,hands,rag:!!p.r,grounded:Math.abs(vy)<3.5||p.gd,vy,speed:p.sp,run:p.sp>6.5,exert:p.exv,load:p.w||0,wall,summit,atFire,sitAuto:p.idleT>3,hint:p.slipHint?'slip':'',look:p.lp||0},dt);p.slipHint=false;
   if(p.lm&&!p.lampSp){const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:Props.glowTex,color:0xfff0c0,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));sp.scale.set(1.4,1.4,1);sp.position.set(0,1.75,-.25);g.add(sp);p.lampSp=sp}if(p.lampSp)p.lampSp.visible=!!p.lm;
   // 3D footsteps / grab sounds for other players
   if(typeof Sfx!=='undefined'&&Sfx.on&&!p.r){if(!hang&&p.sp>.8&&Math.abs(vy)<2.5){p.stride=(p.stride||0)+p.sp*dt;if(p.stride>(p.sp>6.5?2.5:1.85)){p.stride=0;Sfx.step(Sfx.surfaceAt(pos.y,.9),p.sp>6.5,pos.clone().setY(pos.y+.2),.8)}}

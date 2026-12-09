@@ -200,7 +200,7 @@ const Lobby=(()=>{
  // ---------- run settings (the door menu) ----------
  const rvar=()=>Math.floor(Math.random()*9000)+1;
  function runSettings(){return{d:DIFF.indexOf(Mod.d),m:Mode.kind,ch:Store.get('chall',[]),wk:!!Store.get('weeklyOn',false)}}
- function applyRS(r){try{if(!r||P_on())return;if(DIFF[r.d])Mod.d=DIFF[r.d];if(r.m==='daily'||r.m==='classic')Mode.kind=r.m;L.rs=r;rosterKey='';if(panelOpen())renderPanel()}catch(e){}}
+ function applyRS(r){try{if(!r||P_on())return;if(DIFF[r.d])Mod.d=DIFF[r.d];if(r.m==='daily'||r.m==='classic'||r.m==='wit')Mode.kind=r.m;L.rs=r;rosterKey='';if(panelOpen())renderPanel()}catch(e){}}
  const P_on=()=>Ctx.P.on;
  const panelOpen=()=>!!panel&&panel.style.display==='flex';
  function openPanel(){if(!panel)buildPanel();renderPanel();panel.style.display='flex';try{document.exitPointerLock()}catch(e){}const m=document.getElementById('menu');if(m)m.classList.add('runopen');setHover(false)}
@@ -219,7 +219,7 @@ const Lobby=(()=>{
   const btn=(a,v,txt,on,dis)=>'<div class="rb'+(on?' on':'')+(dis||!h?' dis':'')+'" role="button" data-a="'+a+'" data-v="'+esc(v)+'">'+txt+'</div>';
   let H='<div class="rh"><b>\u{1F6AA} Run settings</b><span>'+(h?'You choose; everyone jumps with these':'Set by the host')+'</span></div>';
   H+='<div class="rs"><h5>Expedition</h5><div class="rg">'+LEVELS.map((l,i)=>btn('lvl',String(i+1),(i+1)+'. '+esc(l.name),cur===i+1,typeof Prog!=='undefined'&&h&&!Prog.isUnlocked(i+1))).join('')+'</div></div>';
-  H+='<div class="rs"><h5>Mode</h5><div class="rg">'+btn('mode','classic','Classic',r.m!=='daily')+btn('mode','daily','\u{1F4C5} Daily (same route for everyone today)',r.m==='daily')+'</div></div>';
+  H+='<div class="rs"><h5>Mode</h5><div class="rg">'+btn('mode','classic','Classic',r.m!=='daily'&&r.m!=='wit')+btn('mode','daily','\u{1F4C5} Daily (same route for everyone today)',r.m==='daily')+btn('mode','wit','\u{1F94A} Whatever It Takes (race + shove)',r.m==='wit')+'</div></div>';
   H+='<div class="rs"><h5>Difficulty'+(h?'':' (set by the host)')+'</h5><div class="rg">'+DIFF.map((d,i)=>btn('diff',String(i),esc(d.n)+' '+'\u2605'.repeat(d.stars),r.d===i)).join('')+'</div></div>';
   if(typeof Exped!=='undefined'&&Exped.CHALL){H+='<div class="rs"><h5>Challenges'+(h?'':' (yours)')+'</h5><div class="rg">'+Exped.CHALL.map(c=>btn('ch',c.id,esc(c.n),(r.ch||[]).indexOf(c.id)>=0)).join('')+'</div></div>';
    try{const wk=Exped.weekly();H+='<div class="rs"><div class="rg">'+btn('wk','1','Weekly challenge: '+esc(wk.n),!!r.wk)+'</div></div>'}catch(e){}}

@@ -99,7 +99,7 @@ const Life=(()=>{
  function buildRocks(){const g=new THREE.IcosahedronGeometry(1,0);rockM=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0x7a6a5c,roughness:1,flatShading:true}),rockN);rockM.count=0;rockM.frustumCulled=false;scene.add(rockM)}
  L.spawnRock=(pos,vel,r=.18,big=false)=>{if(L.rocks.length>=rockN)L.rocks.shift();L.rocks.push({p:pos.clone(),v:vel.clone(),r,b:0,t:0,q:new THREE.Quaternion(),w:V((Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6),big,hit:false})};
  let rockT=6;
- function ambientRockfall(dt){const P=Ctx.P,W=typeof Weather!=='undefined'?Weather.st:{storm:0,rain:0,wind:0};rockT-=dt;if(rockT>0)return;rockT=(P.p.y<12?40:9+R()*14)/(1+W.storm*2.5+W.rain*.8+W.wind*.4);
+ function ambientRockfall(dt){if(typeof Mod!=='undefined'&&!Mod.rough())return;const P=Ctx.P,W=typeof Weather!=='undefined'?Weather.st:{storm:0,rain:0,wind:0};rockT-=dt;if(rockT>0)return;rockT=(P.p.y<12?40:9+R()*14)/(1+W.storm*2.5+W.rain*.8+W.wind*.4);
   for(let k=0;k<160;k++){const e=L.edges[(R()*L.edges.length)|0];if(!e||e.y<P.p.y+5||e.y>P.p.y+60)continue;const d=Math.hypot(e.x-P.p.x,e.z-P.p.z);if(d<8||d>75)continue;
    const p=V(e.x+e.dx*1.1,e.y+.3,e.z+e.dz*1.1);L.spawnRock(p,V(e.dx*(.8+R()),.4,e.dz*(.8+R())),.12+R()*(L.hazard?.22:.1),false);
    if(R()<.45)for(let j=0;j<3;j++)L.spawnRock(p,V(e.dx*(.5+R()),R()*.5,e.dz*(.5+R())),.06+R()*.06);break}}

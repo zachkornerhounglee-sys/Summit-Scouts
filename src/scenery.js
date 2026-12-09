@@ -113,10 +113,13 @@ const Scenery=(()=>{
   const bush=(n,a,b,tint)=>{const pts=scatter(n,a,b,.8,[.9,2]);GLB.parts('bush').forEach(part=>{const m=Props.windMat(part.material.clone(),.3);if(tint)m.color.set(tint);inst(part.geometry,m,pts,(M,p)=>H.compose(M,p,p.s,p.yaw,-.05),70,150)})};
   // Grass is a meadow, not shrubs: the terrain surface samples sit on a fixed 2 m lattice (and there are fewer samples than tufts), so planting straight on them stacked many tufts on
  // identical spots. Instead every sample is jittered by up to +-1.1 m and re-snapped onto the real surface, so blades land at random positions and overlap into a continuous field.
- const meadow=(n,a,b,ny)=>{const base=H.spots(n,a,b,ny,400000),out=[];for(const q of base){const x=q.x+(rnd()-.5)*2.3,z=q.z+(rnd()-.5)*2.3,y=floorAt(x,z,q.y+1.2,q.y-1.2);if(y===null)continue;const v=V(x,y,z);v.s=.65+rnd()*.85;v.yaw=rnd()*6.28;out.push(v)}return out};
+ const nearFloor=(x,z,y0)=>{let a,b,k=0;   // sdf<0 is solid; start at a known surface height, bracket the surface within +-1.5 m, then bisect
+  if(sdf(x,y0,z)<0){a=y0;b=y0+.3;while(sdf(x,b,z)<0){if(++k>5)return null;a=b;b+=.3}}else{b=y0;a=y0-.3;while(sdf(x,a,z)>=0){if(++k>5)return null;b=a;a-=.3}}
+  for(let i=0;i<6;i++){const m=(a+b)/2;if(sdf(x,m,z)<0)a=m;else b=m}return(a+b)/2};
+ const meadow=(n,a,b,ny)=>{const base=H.spots(n,a,b,ny,400000),out=[];for(const q of base){const x=q.x+(rnd()-.5)*2.3,z=q.z+(rnd()-.5)*2.3,y=nearFloor(x,z,q.y);if(y===null)continue;const v=V(x,y,z);v.s=.65+rnd()*.85;v.yaw=rnd()*6.28;out.push(v)}return out};
  const grass=(n,a,b,c0,c1,h,far)=>{n=Math.max(200,Math.round(n*(+S.grass||1)));const pts=meadow(n,a,b,.86),w=Math.max(.2,h*.36),bl=n>6000?8:10;
   // two clump shapes, mixed at random, so the field has no visible repeat
-  [0,1].forEach(v=>inst(tuft(c0,c1,h,w,n+v*131,bl),tuftMat(),pts.filter((p,i)=>(i&1)===v),(M,p)=>H.compose(M,p,p.s,p.yaw,-.02),48,far||100))};
+  [0,1].forEach(v=>inst(tuft(c0,c1,h,w,n+v*131,bl),tuftMat(),pts.filter((p,i)=>(i&1)===v),(M,p)=>H.compose(M,p,p.s,p.yaw,-.02),48,far||100).forEach(m=>m.userData.noShadow=1))};
   if(id===1){
    const pp=scatter(760,12,125,.84,[.8,1.5]);inst(Props.pine(false),pineMat(),pp.filter(p=>p.y<112),(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);inst(Props.pine(true),pineMat(),pp.filter(p=>p.y>=112),(M,p)=>H.compose(M,p,p.s,p.yaw,-.2),64,360);
    bush(260,6,130);rocks(300,2,200);grass(20000,6,120,[.2,.42,.14],[.5,.72,.28],.7);grass(3500,6,100,[.2,.4,.14],[.95,.82,.3],.6);grass(2600,6,100,[.2,.4,.14],[.96,.5,.62],.6);grass(2000,8,110,[.2,.4,.14],[.96,.96,.98],.55);

@@ -37,7 +37,7 @@ const Net={
   startGame(info){if(this.role!=='host')return;if(info){this.level=info.lvl;this.variant=info.var;this.hash=info.hash||''}this.started=true;for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'go',lvl:this.level,var:this.variant,hash:this.hash,dif:this.hostDiff(),mode:this.hostMode()})},
   // the HOST decides the difficulty and daily/classic mode for the whole room; guests adopt them (in memory only, their saved choice comes back on leaving)
   hostDiff(){return typeof DIFF!=='undefined'&&typeof Mod!=='undefined'?DIFF.indexOf(Mod.d):1},hostMode(){return typeof Mode!=='undefined'?Mode.kind:'classic'},
-  adoptHost(m){try{if(typeof DIFF!=='undefined'&&m.dif!=null&&DIFF[m.dif])Mod.d=DIFF[m.dif];if(m.mode==='daily'||m.mode==='classic')Mode.kind=m.mode}catch(e){}},
+  adoptHost(m){try{if(typeof DIFF!=='undefined'&&m.dif!=null&&DIFF[m.dif])Mod.d=DIFF[m.dif];if(m.mode==='daily'||m.mode==='classic'||m.mode==='wit')Mode.kind=m.mode}catch(e){}},
   // HOST: pick the expedition (level + variant) while friends are still in the lobby; guests are told straight away
   setLevel(lvl,variant){if(this.role!=='host')return;this.level=lvl;this.variant=variant;this.hash='';for(const s of this.slots)if(!s.gone&&s.conn.open)s.conn.send({t:'lvl',lvl,var:variant})},
   // GUEST: join a room by its 4-digit code

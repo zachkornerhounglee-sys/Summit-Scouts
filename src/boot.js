@@ -20,8 +20,8 @@
  var CDN='https://cdn.jsdelivr.net/npm/';
 
  // DEV = every source file separately (what you edit). If dist/game.js exists (node tools/build.js) the game runs from that single protected bundle instead.
- var DEV=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/hazards.js',1],['src/team.js',1],['src/access.js',1],['src/qol.js',1],['src/photomode.js',1],['src/tutorial.js',1],['src/daily.js',1],['src/intro.js',2],['src/death.js',1],['src/lobby.js',1],['src/mp.js',1],['src/main.js',3],['src/skydive.js',1],['src/mobile.js',1],['src/friends.js',1]];
- var BUNDLE=[[CDN+'three@0.149.0/build/three.min.js',9],['dist/game.js?v=ss27-20261209a',91]];
+ var DEV=[[CDN+'three@0.149.0/build/three.min.js',9],['src/core.js',1],['src/net.js',1],['src/ui.js',2],['src/models.js',50],['src/terrain.js',3],['src/levels.js',3],['src/gltf.js',1],['src/gfx.js',2],['src/props.js',1],['src/scenery.js',2],['src/audio.js',2],['src/daynight.js',1],['src/gear.js',1],['src/weather.js',1],['src/life.js',2],['src/anim.js',2],['src/social.js',1],['src/expedition.js',2],['src/hazards.js',1],['src/team.js',1],['src/access.js',1],['src/qol.js',1],['src/profiles.js',1],['src/wit.js',1],['src/photomode.js',1],['src/tutorial.js',1],['src/daily.js',1],['src/intro.js',2],['src/death.js',1],['src/lobby.js',1],['src/main.js',3],['src/skydive.js',1],['src/mobile.js',1],['src/mp.js',1],['src/friends.js',1]];
+ var BUNDLE=[[CDN+'three@0.149.0/build/three.min.js',9],['dist/game.js',91]];
  var L=DEV,total=0,got=0,settled=0,started=false,failed=[],wd,i;
  var canPre=location.protocol!=='file:'&&(function(){try{return document.createElement('link').relList.supports('preload')}catch(e){return false}})();
  function arm(){clearTimeout(wd);wd=setTimeout(go,12000)}
@@ -41,5 +41,5 @@
  // is there a protected bundle next to the page? (a missing file or file:// just means "development mode")
  if(location.protocol==='file:')begin(DEV);
  else{var picked=false,pick=function(ok){if(picked)return;picked=true;clearTimeout(pt);begin(ok?BUNDLE:DEV)},pt=setTimeout(function(){pick(false)},2500);
-  try{fetch('dist/game.js?v=ss27-20261209a',{method:'HEAD',cache:'no-store'}).then(function(r){pick(r.ok)},function(){pick(false)})}catch(e){pick(false)}}
+  try{fetch('dist/game.js',{method:'HEAD',cache:'no-store'}).then(function(r){pick(r.ok)},function(){pick(false)})}catch(e){pick(false)}}
 })();

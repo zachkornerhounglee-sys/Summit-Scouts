@@ -5,7 +5,7 @@ const S={sens:1,qolPerf:true,qolHud:true,qolTimer:false,invertY:false,grass:1,cl
 const ACTIONS=[['grab','Grab, both hands (hold)','Mouse0'],['grab2','Grab, alt (hold)','Mouse2'],['fwd','Forward / climb up','KeyW'],['back','Back / climb down','KeyS'],['left','Left','KeyA'],['right','Right','KeyD'],['run','Run','ShiftLeft'],['jump','Jump / lunge / get up','Space'],
  ['pickup','Interact: pick up, open, revive, help','KeyE'],['limp','Go limp (ragdoll)','KeyC'],['zoom','Binocular zoom (hold)','KeyZ'],['drop','Drop: hold + slot key','KeyQ'],['swap','Swap hands/pack: hold + slot key','KeyR'],
  ...[1,2,3,4,5,6,7].map(n=>['s'+n,n<4?'Hand slot '+n:'Backpack slot '+(n-3),'Digit'+n]),
- ['emote','Ping (tap) / Emote wheel (hold)','KeyG'],['ping','Ping (extra key, optional)',null],['rope','Rope: tie in (tap), belay (hold), swing (in air)','KeyF'],['help','Help teammate (extra key, optional; E does this)',null],['map','Expedition map','KeyM'],['photo','Photo: group photo at summit, free camera elsewhere','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY'],['claw','Fire rescue claw (needs the item)','KeyH'],['stats','Expedition stats (hold)','Tab'],['swing','Rope swing (extra key, optional)',null],['belay','Belay (extra key, optional)',null],['pmode','Photo mode (extra key, optional; P does this)',null]];
+ ['emote','Ping (tap) / Emote wheel (hold)','KeyG'],['ping','Ping (extra key, optional)',null],['rope','Rope: tie in (tap), belay (hold), swing (in air)','KeyF'],['help','Help teammate (extra key, optional; E does this)',null],['map','Expedition map','KeyM'],['photo','Photo: group photo at summit, free camera elsewhere','KeyP'],['voice','Push to talk','KeyV'],['lamp','Headlamp / lantern on-off','KeyL'],['give','Give an item to a teammate','KeyY'],['shove','Shove a rival (Whatever It Takes)','KeyX'],['claw','Fire rescue claw (needs the item)','KeyH'],['stats','Expedition stats (hold)','Tab'],['swing','Rope swing (extra key, optional)',null],['belay','Belay (extra key, optional)',null],['pmode','Photo mode (extra key, optional; P does this)',null]];
 const DEFAULT_KEYS=Object.fromEntries(ACTIONS.map(a=>[a[0],a[2]]));
 const keyName=c=>c==null||c===''?'Unbound':/^Wheel/.test(c)?(c==='WheelUp'?'Wheel Up':'Wheel Down'):/^Mouse\d/.test(c)?({Mouse0:'Left Click',Mouse1:'Middle Click',Mouse2:'Right Click',Mouse3:'Back Button',Mouse4:'Forward Button'}[c]||'Mouse '+(+c.slice(5)+1)):({Space:'Space',ShiftLeft:'L-Shift',ShiftRight:'R-Shift',ControlLeft:'L-Ctrl',ControlRight:'R-Ctrl',AltLeft:'L-Alt',AltRight:'R-Alt',Tab:'Tab',Backquote:'`',ArrowUp:'Up',ArrowDown:'Down',ArrowLeft:'Left',ArrowRight:'Right',Enter:'Enter',CapsLock:'Caps',Backspace:'Backspace',Minus:'-',Equal:'=',Comma:',',Period:'.',Slash:'/',Backslash:'\\',Semicolon:';',Quote:"'",BracketLeft:'[',BracketRight:']',Insert:'Insert',Home:'Home',End:'End',PageUp:'Page Up',PageDown:'Page Down'}[c])||(/^Key/.test(c)?c.slice(3):/^Digit/.test(c)?c.slice(5):/^Numpad/.test(c)?'Num '+c.slice(6):c);
 // ---- touch devices: detected once; S.touchUI (auto | on | off) can override it. First launch on a phone starts on light graphics.
@@ -18,7 +18,7 @@ if(S.ctlv!==2){const OLD={ping:'KeyX',help:'KeyT',swing:'KeyB',belay:'KeyN',pmod
 S.prog=Object.assign({unlocked:1,best:{},badges:{},done:{},runs:0},S.prog||{});S.lvl=S.lvl||1;
 if(S.lookv!==3){Object.assign(S,{skinCol:'#37c6b3',hairCol:null,shirtCol:'#d7c48a',hairStyle:5,faceStyle:3,glasses:1,hatStyle:3,hat:'#caa766'});S.lookv=3}   // one-time switch to the cartoon scout look (teal, round glasses, pout, straw hat); Customise > Look can change anything
 
-const save=()=>{try{localStorage.ss=JSON.stringify(S)}catch{}};
+const save=()=>{if(window.__profSwitch)return;try{localStorage.ss=JSON.stringify(S)}catch{}};
 const Game={ready:false,error:null,start:null,applyGfx:null,msg:()=>{},level:0,variant:0,hash:'',played:false,showResult:()=>{},inGame:()=>false};
 // ---- progression (saved in localStorage with the settings). Level 1 is open; finishing an expedition unlocks the next. Multiplayer: whoever reaches a summit unlocks the next level for themselves.
 const NLV=()=>typeof LEVELS!=='undefined'?LEVELS.length:6;
@@ -47,7 +47,7 @@ addEventListener('unhandledrejection',e=>banner('Error: '+(e.reason&&e.reason.me
 let pauseContext=false;
 let settingsReturn='home';
 const page=p=>{
-['home','pmp','phost','pjoin','pcust','pset','pkeys','plevels','presult','pexp','pjournal','plog','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
+['home','pmp','phost','pjoin','pcust','pprof','pset','pkeys','plevels','presult','pexp','pjournal','plog','ppause'].forEach(i=>$(i).classList.toggle('hide',i!=p));
 const menu=$('menu');menu.classList.toggle('pause-mode',p==='ppause'||((p==='pset'||p==='pkeys')&&pauseContext));menu.classList.toggle('keys',p==='pkeys');try{Rebind.stop();if(p==='pkeys')Rebind.render()}catch{}
 document.querySelector('#menu .wrap').classList.toggle('wide',p==='plevels'||p==='presult'||p==='pset');
 $('menu').classList.toggle('widepage',p==='plevels'||p==='presult'||p==='pset'||p==='pkeys');   // the Tip note would sit on top of wide pages
@@ -190,7 +190,7 @@ document.querySelectorAll('[data-s]').forEach(e=>{const k=e.dataset.s,cb=e.type=
 document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t===b));document.querySelectorAll('.tabp').forEach(p=>p.classList.toggle('on',p.id==='t'+b.dataset.t))});
 // ---------- rebind keys (Settings > Controls): any keyboard key, any mouse button (left / right / middle / side) and the mouse wheel ----------
 // Bindings live in S.keys (same object every module reads), so changes apply instantly and are saved with the other settings. Always mutate S.keys in place.
-const KEY_GROUPS=[['Movement',['fwd','back','left','right','run','jump']],['Climbing & items',['grab','grab2','pickup','limp','zoom','drop','swap','claw']],['Inventory slots',['s1','s2','s3','s4','s5','s6','s7']],['Team & social',['emote','ping','rope','help','give','voice','photo']],['Interface',['map','lamp','stats']]];
+const KEY_GROUPS=[['Movement',['fwd','back','left','right','run','jump']],['Climbing & items',['grab','grab2','pickup','limp','zoom','drop','swap','claw']],['Inventory slots',['s1','s2','s3','s4','s5','s6','s7']],['Team & social',['emote','ping','rope','help','give','shove','voice','photo']],['Interface',['map','lamp','stats']]];
 const KEY_RESERVED=new Set(['Escape','F5','F11','F12','MetaLeft','MetaRight','ContextMenu']);
 const Rebind=(()=>{const list=$('kbl'),note=$('kbn');if(!list)return{stop(){}};
  const label=Object.fromEntries(ACTIONS.map(a=>[a[0],a[1]]));let listening=null,swallowClick=0;
@@ -229,13 +229,14 @@ const xsel={mode:Mode.kind,diff:DIFF.indexOf(Mod.d),ch:new Set(Store.get('chall'
 function buildExp(){const card=(on,html,fn)=>{const d=document.createElement('div');d.className='xc'+(on?' sel':'');d.innerHTML=html;d.onclick=fn;return d};
  const B=$('xmode');B.innerHTML='';
  B.append(card(xsel.mode==='classic','<b>\u{1F3DD}\uFE0F Classic run</b><small>A fresh random route variant on every mountain.</small>',()=>{xsel.mode='classic';buildExp()}),
-  card(xsel.mode==='daily','<b>\u{1F4C5} Daily expedition</b><small>'+Cal.dayLabel()+': the same route variants, cairns and weather for everyone today.</small>',()=>{xsel.mode='daily';buildExp()}));
- const D=$('xdiff');D.innerHTML='';DIFF.forEach((d,i)=>{const key=(xsel.mode==='daily'?'daily'+Cal.day():'classic')+':'+d.id,best=(Exped.best[key]||[])[0];
+  card(xsel.mode==='daily','<b>\u{1F4C5} Daily expedition</b><small>'+Cal.dayLabel()+': the same route variants, cairns and weather for everyone today.</small>',()=>{xsel.mode='daily';buildExp()}),
+  card(xsel.mode==='wit','<b>\u{1F94A} Whatever It Takes</b><small>Race your friends to the summit and shove them down the hill to get ahead. First to the top wins.</small>',()=>{xsel.mode='wit';buildExp()}));
+ const D=$('xdiff');D.innerHTML='';DIFF.forEach((d,i)=>{const key=(xsel.mode==='daily'?'daily'+Cal.day():xsel.mode==='wit'?'wit':'classic')+':'+d.id,best=(Exped.best[key]||[])[0];
   D.append(card(xsel.diff===i,'<b>'+d.n+' <span class="st">'+'\u2605'.repeat(d.stars)+'</span></b><small>'+d.desc+'</small><small>'+(best?'Best: '+Exped.fmt(best):'No summit yet')+'</small>',()=>{xsel.diff=i;buildExp()}))});
  $('xch').innerHTML=Exped.CHALL.map(c=>'<label class="chk"><input type="checkbox" data-c="'+c.id+'" '+(xsel.ch.has(c.id)?'checked':'')+'><span><b>'+c.n+'</b> <small>'+c.d+'</small></span></label>').join('');
  $('xch').querySelectorAll('input').forEach(i=>i.onchange=()=>{i.checked?xsel.ch.add(i.dataset.c):xsel.ch.delete(i.dataset.c)});
  const wk=Exped.weekly();$('xwk').innerHTML='<b>Weekly challenge: '+wk.n+'</b> <small>'+wk.d+(wk.wx?' (weather gets rough)':'')+'</small>';$('xweekly').checked=xsel.weekly;$('xweekly').onchange=e=>xsel.weekly=e.target.checked;
- $('xnote').textContent=xsel.mode==='daily'?'Daily: every mountain uses today\'s route variant, so everyone climbs the same routes today.':'';if(typeof Daily!=='undefined'){Daily.attach($('xnote'));const lb=$('lbbtn');if(lb)lb.style.display=xsel.mode==='daily'?'':'none'}}
+ $('xnote').textContent=xsel.mode==='daily'?'Daily: every mountain uses today\'s route variant, so everyone climbs the same routes today.':xsel.mode==='wit'?'Whatever It Takes is best with friends: host a room, everyone starts together after a 3-2-1, and X shoves the rival in front of you. Alone it is a plain race against the clock.':'';if(typeof Daily!=='undefined'){Daily.attach($('xnote'));const lb=$('lbbtn');if(lb)lb.style.display=xsel.mode==='daily'?'':'none'}}
 $('xstart').onclick=()=>{Mod.set(xsel.diff);Store.set('chall',[...xsel.ch]);Exped.selChall=[...xsel.ch];Store.set('weeklyOn',xsel.weekly);
  Mode.kind=xsel.mode;Store.set('mode',Mode.kind);begin({id:1,campaign:true})};
 // ---------- customise (locked cosmetics show what unlocks them) ----------

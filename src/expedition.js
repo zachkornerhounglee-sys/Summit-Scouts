@@ -127,7 +127,7 @@ const Exped=(()=>{
 X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not recorded','Integrity checks detected modified game state');return}const r=R(),P=Ctx.P,d=Mod.d,ch=X.selChall.map(id=>CHALL.find(c=>c.id===id)).filter(Boolean),wk=X.weekly(),weeklyOn=Store.get('weeklyOn',false);
   r.maxLoad=Math.max(r.maxLoad,P.W||0);X.stats.summits++;X.stats.time+=r.t;award('summit');if(r.t<20*6e4)award('fast');if(r.falls===0)award('clean');if(r.maxLoad>=15||P.W>=15)award('mule');if(r.slips<=2)award('grip');if(d.stars>=3)award('hard');if(Mode.daily)award('daily');if(r.falls>=3)award('comeback');
   const done=ch.filter(c=>c.chk(r)).map(c=>c.n),wkOK=weeklyOn&&wk.chk(r);if(wkOK)award('weekly_'+Cal.week());
-  const key=(Mode.daily?'daily'+Cal.day():'classic')+':'+d.id+':L'+Zone.level,arr=(X.best[key]||[]).concat(r.t).sort((a,b)=>a-b).slice(0,5),rank=arr.indexOf(r.t)+1;X.best[key]=arr;
+  const key=(Mode.daily?'daily'+Cal.day():Mode.kind==='wit'?'wit':'classic')+':'+d.id+':L'+Zone.level,arr=(X.best[key]||[]).concat(r.t).sort((a,b)=>a-b).slice(0,5),rank=arr.indexOf(r.t)+1;X.best[key]=arr;
   const hue=hash32(Cal.day()+'|'+r.t)%360,info={key:key+r.t,hue,time:fmt(r.t),stars:d.stars+done.length,label:Mode.daily?Cal.dayLabel().slice(5):d.n};
   X.journal.unshift({t:r.t,date:Date.now(),diff:d.n,mode:Mode.kind,key:info.key,hue,stars:info.stars,label:info.label,done,falls:r.falls,slips:r.slips});X.journal=X.journal.slice(0,30);saveAll();Evt.emit('runDone',{daily:Mode.daily,level:Zone.level,diff:d.id,t:r.t,falls:r.falls,slips:r.slips,unrecorded:!!(typeof Game!=='undefined'&&Game.antiCheatInvalid)});
   r.summary={info,done,wkOK,wk,rank,best:arr[0],key};
@@ -217,5 +217,5 @@ X.finish=(quick)=>{if(Game.antiCheatInvalid){toast('🛡️','Expedition not rec
  Evt.on('levelReady',()=>{if(X.inited)X.buildWorld()});
  if(document.body)ui();else document.addEventListener('DOMContentLoaded',()=>{if(!el.hud)ui()});
  X.spawn=()=>{const r=R();if(!r||!r.cp||Mod.d.id==='expert')return Ctx.SPAWN.clone();const f=Ctx.FIRES[r.cp.i];if(!f)return Ctx.SPAWN.clone();const x=f.pos.x+2.6,z=f.pos.z+.5;let y=Ctx.floorAt(x,z,f.pos.y+4,f.pos.y-4);if(y===null)y=f.pos.y;return V(x,y+Ctx.EYE+.1,z)};
- X.card=()=>{const key=(Mode.daily?'daily'+Cal.day():'classic')+':'+Mod.d.id+':L'+Zone.level;return{best:(X.best[key]||[])[0]}};
+ X.card=()=>{const key=(Mode.daily?'daily'+Cal.day():Mode.kind==='wit'?'wit':'classic')+':'+Mod.d.id+':L'+Zone.level;return{best:(X.best[key]||[])[0]}};
  return X})();

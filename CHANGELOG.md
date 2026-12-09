@@ -1,3 +1,29 @@
+## v2.11: Random mishaps only on No Mercy
+- Crumbling holds ("The rock is crumbling!"), slips ("Slipped!", "Ice! Your hands slip!"), gusts that tear a hand off or rip you off the wall, and falling rockfall now only happen on the hardest difficulty, No Mercy. On Day Hike, Expedition and Storm Season the rock holds, your grip only fails when you run out of stamina, and gusts, rain and ice still drain stamina but never throw you off. In multiplayer everyone uses the host's difficulty.
+
+## v2.10: Whatever It Takes (new game mode)
+- New mode: race your friends to the summit and shove them down the hill to get ahead. Pick it under Play > Expedition, or as the host in the lobby (Mode: Whatever It Takes).
+- Everyone starts together: once every player has loaded the mountain, the host starts a 3-2-1 and everybody is held at the start until GO. A live standings bar shows the clock and how high everyone is.
+- Shove (default X, rebindable under Team & social; a Shove button on touch): hits the nearest rival within about 3 m in front of you, knocks them off their holds and sends them tumbling (costs 12 stamina, 1.4 s cooldown). Players who have already reached the summit are safe. The victim's game checks that the shover is really next to them and ignores spam.
+- First to the summit fire wins. Everyone else can keep going for 2nd, 3rd and so on: 60 s after the first finish (or as soon as everyone is up) the race ends and a results card shows finish times, unfinished players ranked by height, your shoves landed and your total race wins. Then light the summit fire to race the next mountain.
+- No knock-outs in this mode: at 0 health you wipe out and respawn at your last camp. Loot sharing, giving items (Y) and falling damage work as in normal play.
+- Whatever It Takes keeps its own best times. It works solo as a plain race against the clock.
+
+## v2.9: Shared loot, foraging, and where players look
+- Other players' heads now follow where they look (up and down), so you can see what a teammate is looking at, not just which way their body faces.
+- Loot is shared in multiplayer. The host decides what a suitcase holds and who reached an item first, so everyone sees the same cases open with the same contents in the same places, an item picked up is gone for everybody (no more two players taking the same one), and dropped items appear for the whole team. Someone who joins late is brought up to date.
+- Mushrooms are out of the suitcase loot pool. Mushrooms, new Apples and new Coconuts are scattered at random around each mountain instead (about 10 mushrooms, 8 apples and 6 coconuts: coconuts low down, apples low to mid, mushrooms mid to high). One more grows back every 2 to 4 minutes while fewer than 16 are left. The host picks the seed, so everyone sees the same food. The starter luggage at the landing zone still has its mushroom.
+- Apple: +16 hunger, +10 stamina. Coconut: +14 hunger, +22 stamina.
+
+## v2.8: Fall damage
+- Fall damage is about 17% higher (4.9 hp per m/s over the 12 m/s limit, was 4.2). Safe landing speed is unchanged.
+- Fall damage is now consistent: one fall is charged once, for its hardest impact. Landing and then tumbling or bouncing no longer stacks several hits (only a harder follow-up impact adds the difference), and ragdoll landings on slopes use the same downward speed as a standing landing instead of hurting less.
+
+## v2.7: Local profiles and optimization
+- Local profiles: a Profile button on the home menu opens a Profiles page. Create up to 8 profiles on one device; each keeps its own look, settings, progress, best times, journal and stats. Play, rename, delete, export a profile to a .json file, or import one. Your existing save became profile 1. The anti-cheat record and leaderboard device id are shared by all profiles on purpose.
+- Faster: grass no longer casts shadows (thousands of blades dropped from the shadow pass); culling is skipped while the camera is still and otherwise re-run only when it moved; the meadow is placed with a much cheaper surface search, so mountains load faster.
+- Auto performance now also scales render resolution (down to 60%) after view distance, and updates shadows every 2nd frame while under ~52 fps. All of it is given back when the frame rate recovers.
+
 ## v2.6: Cartoon scout look
 - Scouts now match the cartoon reference: cream eyes with big dark pupils, highlights and lashes, round dark-framed glasses, a small pout, blush in a darker shade of the skin colour, and a dark ink outline around the head.
 - New default look: teal skin, khaki shirt, no hair, and a woven straw hat with a dark band (the Wide brim hat was redesigned). Existing saves are switched to this look once; change anything in Customise > Look.

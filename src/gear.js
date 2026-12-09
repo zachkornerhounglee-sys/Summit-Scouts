@@ -37,6 +37,8 @@ const Gear=(()=>{
   else if(kind==='dowse'){const wd=MS(0x8a5a2a,{metalness:0,roughness:.9});const h=new THREE.Mesh(new THREE.CylinderGeometry(.04,.05,.6,6),wd);h.position.y=.3;g.add(h);for(const s of[-1,1]){const a=new THREE.Mesh(new THREE.CylinderGeometry(.035,.04,.6,6),wd);a.position.set(s*.16,.82,0);a.rotation.z=-s*.5;g.add(a)}const gm=new THREE.Mesh(new THREE.OctahedronGeometry(.07,0),MS(0x8ff0ff,{emissive:0x30c8e8,emissiveIntensity:1,metalness:.2}));gm.position.set(0,.6,0);g.add(gm)}
   else if(kind==='salts'){const v=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,.42,10),MS(0xe8f4ff,{metalness:.1,roughness:.15,transparent:true,opacity:.8}));v.position.y=.26;g.add(v);const cp=new THREE.Mesh(new THREE.CylinderGeometry(.11,.11,.1,10),MS(0x2a6ad8,{metalness:0}));cp.position.y=.52;g.add(cp);b(.2,.02,.2,MS(0xffffff,{metalness:0}),0,.26,.0).scale.set(.01,1,1);b(.05,.14,.01,MS(0xd8281c,{metalness:0}),0,.26,.105);b(.14,.05,.01,MS(0xd8281c,{metalness:0}),0,.26,.105)}
   else if(kind==='lucky'){const cn=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.07,16),MS(0xf0c040,{emissive:0xc08a10,emissiveIntensity:.5,metalness:.8,roughness:.25}));cn.rotation.x=Math.PI/2;cn.position.y=.5;g.add(cn);for(let k=0;k<4;k++){const a=k*Math.PI/2+.4,lf=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),MS(0x3aa84a,{emissive:0x1a6a2a,emissiveIntensity:.6,metalness:0}));lf.position.set(Math.cos(a)*.1,.5+Math.sin(a)*.1,.05);g.add(lf)}}
+  else if(kind==='apple'){const a=new THREE.Mesh(new THREE.SphereGeometry(.34,14,10),MS(0xd23a2e,{metalness:0,roughness:.45}));a.scale.y=.92;a.position.y=.34;g.add(a);const st=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.16,5),MS(0x5a3a1c,{metalness:0}));st.position.y=.7;g.add(st);const lf=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),MS(0x3aa84a,{metalness:0}));lf.scale.set(1.6,.35,.8);lf.position.set(.1,.72,0);lf.rotation.z=.4;g.add(lf)}
+  else if(kind==='coconut'){const c=new THREE.Mesh(new THREE.SphereGeometry(.36,14,10),MS(0x5b3b22,{metalness:0,roughness:.95}));c.position.y=.36;g.add(c);for(let k=0;k<3;k++){const a=k*2.094+.5,e=new THREE.Mesh(new THREE.SphereGeometry(.05,6,5),MS(0x2b1a0e,{metalness:0}));e.position.set(Math.cos(a)*.14,.62,Math.sin(a)*.14);g.add(e)}}
   return g};
  // ---------- pitons ----------
  const pitonMesh=(p,n)=>{const m=D.proc('piton');m.scale.setScalar(.3);m.position.copy(p);m.quaternion.setFromUnitVectors(V(0,1,0),n.clone());Ctx.world.add(m);return m};
@@ -68,7 +70,7 @@ const Gear=(()=>{
  const cell=pt=>Math.floor(pt.x/1.4)+','+Math.floor(pt.y/1.4)+','+Math.floor(pt.z/1.4),loose=c=>hash32(c+'|'+(Mode.daily?Cal.day():'k'))%100<6;
  D.broken_=pt=>{const t=D.broken.get(cell(pt));return t&&t>performance.now()};
  D.isBroken=D.broken_;
- function crumble(dt,hang){const P=Ctx.P;if(!hang||D.rest){D.strain.clear();return}const wet=typeof Weather!=='undefined'?1+Weather.wetAmt*1.2:1;
+ function crumble(dt,hang){const P=Ctx.P;if(!hang||D.rest||!Mod.rough()){D.strain.clear();return}const wet=typeof Weather!=='undefined'?1+Weather.wetAmt*1.2:1;
   for(let i=0;i<2;i++){const h=P.hand[i];if(!h)continue;const c=cell(h.pt);if(!loose(c))continue;if(D.broken.get(c)>performance.now())continue;
    let s=(D.strain.get(c)||0);if(s===0){Evt.emit('crumbleWarn',{pt:h.pt});if(typeof Sfx!=='undefined')Sfx.pebbles(h.pt.clone(),3);if(typeof Life!=='undefined')Life.puff(h.pt,'rock',4,.8,.3)}
    s+=dt*wet;D.strain.set(c,s);if(s>.55&&!D._warned[c]){D._warned[c]=1;Ctx.msg('The rock is crumbling!',1.4)}
@@ -100,6 +102,7 @@ const Gear=(()=>{
  D.kind='solo';   // why D.dead() last returned true: 'void' | 'giveup' | 'team' | 'solo'  (main.js passes it to Death.begin)
  D.dead=()=>{const P=Ctx.P;if(P.p.y<-40||!isFinite(P.p.y)){P.down=null;D.kind='void';return true}
   if(P.down){if(P.hp<=0)P.hp=1;if(P.down.giveUp){D.kind='giveup';return true}if(!alivePeers().length){D.kind='team';return true}return false}   // knocked out: wait for a revive, no timer
+  if(P.hp<=0&&typeof Wit!=='undefined'&&Wit.wipe())return false;   // Whatever It Takes: no knock-out, you wipe out and respawn
   if(P.hp<=0){if(Net.open&&alivePeers().length>0){P.down={t:0,spec:0,gu:0,giveUp:false};P.hp=5;D._dnMsg=0;Ctx.startRag(P.v.clone(),999);if(P.rag)P.rag.min=1e9;   // already ragdolled when you died? keep the body limp too
     Ctx.msg('You are knocked out! A teammate can revive you',3);Evt.emit('down',{});return false}D.kind=Net.open?'team':'solo';return true}return false};
  D.revived=()=>{const P=Ctx.P;P.down=null;P.hp=Math.max(P.hp,35);Ctx.getUp();Ctx.msg('You were revived!',2.5)};
