@@ -1120,7 +1120,9 @@ const Ctx={placeFire,spawnFlare,hearWhistle,THREE,V,P,S,K,keys,scene,camera,rend
 Evt.on('slip',()=>{P.slipT=1});
 // per-level modules rebuild whatever depends on the mountain when a level is ready (they add world objects to worldGroup, so clearWorld() disposes them)
 function initMods(){Sys.run('life-init',()=>{Life.hazard=Mod.rough();Life.init()});Sys.run('exp-init',()=>Exped.init());Sys.run('gear-init',()=>Gear.init());Exped.selChall=Store.get('chall',[])}
-tick();
+// Start on the next browser frame. In the protected bundle, later modules share this lexical scope;
+// calling tick() immediately would access MP before its const binding in mp.js has initialized.
+requestAnimationFrame(tick);
 // one summit: at the top fire the fog rolls in, the next mountain is built behind it, and the fog clears to reveal it (the host leads in multiplayer)
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fogSwap(job){if(swapping||LV.busy)return;swapping=true;const mist=$('mist');fogTo=14;mist.style.transition='opacity 3s ease-in';mist.style.opacity=1;await sleep(3100);
