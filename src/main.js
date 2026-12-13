@@ -150,41 +150,41 @@ function raiseArms(h,t){if(t<=.001)return;const L=h.nodes.upperarm_L,R=h.nodes.u
 // ---- items (GLB models) and what they do
 const KINDS=[
  {n:'Mushroom',m:'mushroom',e:'\u{1F344}',kg:.5,s:.85,c:0xffa060,w:5,msg:'Tasty! Hunger and stamina restored',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?55:30));P.st=Math.min(P.stMax,P.st+(f?32:15));if(f)P.te=Math.min(100,P.te+12);KINDS[0].msg=f?'Roasted over the fire: a big hunger, stamina and warmth boost!':'Tasty! Hunger and stamina restored'}},
- {n:'Bandage',m:'medkit',e:'\u{1FA79}',kg:.3,s:.5,tint:0xd8ffd8,c:0xb0ffb0,w:6,msg:'Bandage applied (+20 health)',use:()=>{if(P.hp>=100){msg('Already at full health',1.2);return false}P.hp=Math.min(100,P.hp+20)}},
- {n:'Medkit',m:'medkit',e:'\u{1F9F0}',kg:2,s:.8,c:0x7dffb0,w:2,msg:'Patched up (+50 health)',use:()=>{if(P.hp>=100){msg('Already at full health',1.2);return false}P.hp=Math.min(100,P.hp+50)}},
+ {n:'Bandages',m:'medkit',e:'\u{1FA79}',kg:.3,s:.5,tint:0xd8ffd8,c:0xb0ffb0,w:6,heal:30,msg:'Bandages applied (+30 health)',use:()=>{if(P.hp>=100){msg('Already at full health',1.2);return false}P.hp=Math.min(100,P.hp+30)}},
+ {n:'First Aid Kit',m:'medkit',e:'\u{1F9F0}',kg:2,s:.8,c:0x7dffb0,w:2,heal:100,msg:'First aid kit: fully healed',use:()=>{if(P.hp>=100){msg('Already at full health',1.2);return false}P.hp=100}},
  {n:'Lantern',m:'lantern',e:'\u{1F3EE}',kg:3,s:.9,c:0xffc060,w:2,reuse:true,cd:45,msg:'Warm glow: you feel warmer (reusable, 45 s to refuel)',use:()=>{P.te=Math.min(100,P.te+45);P.hu=Math.min(100,P.hu+5)}},
  {n:'Compass',m:'compass',e:'\u{1F9ED}',kg:.5,s:.6,c:0xffe070,w:1,reuse:true,msg:'Compass: the arrow points to the summit (reusable)',use:()=>{if(P.compass>20){msg('Compass is already pointing the way ('+Math.ceil(P.compass)+' s)',1.4);return false}P.compass=180}},
- {n:'Rope',m:'rope',e:'\u{1FAA2}',kg:4,s:.85,c:0xf0e0b0,w:2,uses:3,msg:'Rope: climbing costs less stamina for 90 s',use:()=>{if(P.rope>20){msg('Already roped up',1.2);return false}P.rope=90}},
+ {n:'Rope Spool',m:'rope',e:'\u{1FAA2}',kg:4,s:.85,c:0xf0e0b0,w:2,uses:3,msg:'Rope: climbing costs less stamina for 90 s',use:()=>{if(P.rope>20){msg('Already roped up',1.2);return false}P.rope=90}},
  {n:'Binoculars',m:'binoculars',e:'\u{1F52D}',kg:1.5,s:.6,c:0x90c0ff,w:1,msg:'Binoculars: hold Z to zoom (works from any slot)',use:'pass'},
  {n:'Supply pack',m:'backpack',e:'\u{1F392}',kg:5,s:1,c:0xff8060,w:1,uses:2,msg:'Supply pack: food and rest (no healing)',use:()=>{const f=Gear.nearFire();P.hu=Math.min(100,P.hu+(f?22:11));P.st=Math.min(P.stMax,P.st+(f?28:17));if(f)P.te=Math.min(100,P.te+11);KINDS[7].msg=f?'A hot meal by the fire: big recovery!':'Supply pack: food and rest (no healing)'}},
  {n:'Piton',m:'piton',proc:'piton',e:'\u{1F529}',kg:.4,s:.5,c:0xcfd8e8,w:5,msg:'Piton hammered in. Look at it and press grab to hang on it and recover stamina. It also catches falls',use:()=>Gear.usePiton()},
  {n:'Ice axe',m:'iceaxe',proc:'axe',e:'\u26CF\uFE0F',kg:1.4,s:.95,c:0x9fd8ff,w:2,msg:'Ice axe: keep it in a hand slot for icy rock',use:'pass'},
  {n:'Headlamp',m:'headlamp',proc:'lamp',e:'\u{1F526}',kg:.4,s:.45,c:0xfff0b0,w:3,msg:'Headlamp: press L to switch it on or off (battery)',use:'pass'},
- {n:'Rescue claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,uses:3,msg:'Rescue claw (3 uses): aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'},
- {n:'Golden elixir',m:'elixir',proc:'elixir',e:'\u{1F9EA}',kg:.6,s:.6,c:0xffd24a,w:0,msg:'Golden elixir: fully restored!',use:()=>{P.hp=100;P.st=P.stMax;P.hu=Math.min(100,P.hu+60);P.te=Math.min(100,P.te+40)}},
+ {n:'Rescue Claw',m:'claw',proc:'claw',e:'\u{1FA9D}',kg:2.2,s:.7,c:0xffd27a,w:2,uses:3,msg:'Rescue claw (3 uses): aim and press H. Hook rock to pull yourself up, or hook a teammate to reel to them (or haul them in if they are stuck). 5 s recharge',use:'pass'},
+ {n:'Cure-All',m:'elixir',proc:'elixir',e:'\u{1F9EA}',kg:.6,s:.6,c:0xffd24a,w:0,heal:100,msg:'Cure-All: fully restored!',use:()=>{P.hp=100;P.st=P.stMax;P.hu=Math.min(100,P.hu+60);P.te=Math.min(100,P.te+40)}},
  {n:'Feather charm',m:'charm',proc:'charm',e:'\u{1FAB6}',kg:.2,s:.5,c:0x7ff0e0,w:0,msg:'Feather charm: no fall damage for 90 s',use:()=>{if(P.feather>25){msg('The charm is already active',1.2);return false}P.feather=90}},
  {n:'Roasted mushroom',m:'mushroom',e:'\u{1F344}',kg:.5,s:.85,c:0xffc078,w:0,msg:'A warm roasted mushroom: a hearty meal (+50 hunger, +35 stamina, +18 warmth)',use:()=>{P.hu=Math.min(100,P.hu+50);P.st=Math.min(P.stMax,P.st+35);P.te=Math.min(100,P.te+18)}},
  // ---- v2.1 items: every one does something different (appended, so existing item numbers never change). Timers live on P (chalk, cramp, boots, chuteArm, dowse, luck). ----
  {n:'Chalk bag',m:'chalk',proc:'chalk',e:'\u{1F4A8}',kg:.3,s:.6,c:0xf4f4f4,w:0,uses:2,msg:'Chalk bag (2 dips): for 75 s your hands never slip and your forearms tire much slower',use:()=>{if(P.chalk>20){msg('Your hands are already chalked',1.2);return false}P.chalk=75}},
  {n:'Whistle',m:'whistle',proc:'whistle',e:'\u{1F4EF}',kg:.1,s:.45,c:0xffe070,w:0,reuse:true,cd:30,msg:'Whistle: scares animals away and calls your team to you (reusable)',use:()=>{if(typeof Life!=='undefined'&&Life.scare)Life.scare(35);Net.open&&Net.send({t:'x',k:'$whistle',p:P.p.toArray().map(v=>+v.toFixed(1))});hearWhistle(P.p.clone(),Net.myId,S.name,true);msg('You blow the whistle: animals scatter and your team can see where you are',2.4)}},
- {n:'Signal flare',m:'flare',proc:'flare',e:'\u{1F6A8}',kg:.5,s:.7,c:0xff6a50,w:0,uses:2,msg:'Signal flare (2): a red beacon everyone can see for 75 s, plus a map ping',use:()=>{const p=P.p.clone();p.y-=EYE-.2;spawnFlare(p,Net.myId,S.name);Net.open&&Net.send({t:'x',k:'$flare',p:p.toArray().map(v=>+v.toFixed(1))});msg('Flare lit! Your team can see it from far away',2.2)}},
+ {n:'Flare',m:'flare',proc:'flare',e:'\u{1F6A8}',kg:.5,s:.7,c:0xff6a50,w:0,uses:2,msg:'Signal flare (2): a red beacon everyone can see for 75 s, plus a map ping',use:()=>{const p=P.p.clone();p.y-=EYE-.2;spawnFlare(p,Net.myId,S.name);Net.open&&Net.send({t:'x',k:'$flare',p:p.toArray().map(v=>+v.toFixed(1))});msg('Flare lit! Your team can see it from far away',2.2)}},
  {n:'Fire starter',m:'firestarter',proc:'firestarter',e:'\u{1F525}',kg:1,s:.7,c:0xffa040,w:0,msg:'Fire starter: lights a campfire right here for 4 minutes. Warm up, cook, and it sets your respawn point',use:()=>{const f=P.yaw,x=P.p.x-Math.sin(f)*1.8,z=P.p.z-Math.cos(f)*1.8,r=placeFire(x,z,P.p.y-EYE,240);if(!r){msg('No flat ground to light a fire here',1.6);return false}Net.open&&Net.send({t:'x',k:'$fire',p:r.toArray().map(v=>+v.toFixed(1))});msg('Campfire lit! Rest here to warm up and set your respawn point',2.6)}},
  {n:'Crampons',m:'crampons',proc:'crampons',e:'\u{1F9B6}',kg:1.2,s:.7,c:0x9fd8ff,w:0,msg:'Crampons: for 2.5 minutes icy rock grips like an ice axe is in your hand',use:()=>{if(P.cramp>20){msg('You are already wearing crampons',1.2);return false}P.cramp=150}},
  {n:'Spring boots',m:'boots',proc:'boots',e:'\u{1F462}',kg:1.6,s:.8,c:0x70e090,w:0,msg:'Spring boots: for 90 s you jump much higher and jumping costs half the stamina',use:()=>{if(P.boots>20){msg('You are already wearing the boots',1.2);return false}P.boots=90}},
  {n:'Parachute',m:'chute',proc:'chute',e:'\u{1FA82}',kg:3,s:.85,c:0xff8a40,w:0,msg:'Parachute: armed for 2.5 minutes. If you fall fast it opens by itself and floats you down safely (single use)',use:()=>{if(P.chuteArm>20){msg('Your parachute is already armed',1.2);return false}P.chuteArm=150}},
  {n:'Dowsing rod',m:'dowse',proc:'dowse',e:'\u{1F52E}',kg:.6,s:.8,c:0x8ff0ff,w:0,msg:'Dowsing rod: for 90 s every unopened suitcase glows through fog and far away',use:()=>{P.dowse=90;let n=0,best=1e9,rar={basic:0,rare:0,ancient:0};for(const it of items){const d=it.userData;if(d.k.use!=='case'||d.opening)continue;const r=it.position.distanceTo(P.p);if(r<420){n++;rar[d.rar||'basic']++;if(r<best)best=r}}msg(n?`The rod hums: ${n} suitcase${n>1?'s':''} within 420 m (${rar.basic} basic, ${rar.rare} rare, ${rar.ancient} ancient). Nearest ${Math.round(best)} m`:'The rod is silent: no suitcases nearby',4)}},
- {n:'Smelling salts',m:'salts',proc:'salts',e:'\u{1F48A}',kg:.1,s:.5,c:0xaad0ff,w:0,msg:'Smelling salts: instantly revives a knocked-out teammate within 12 m (no holding needed)',use:()=>{let best=null,bd=144;for(const [id,p] of peers){if(!p.dn)continue;const d=p.g.position.distanceToSquared(P.p);if(d<bd){bd=d;best=id}}if(best===null){msg('No knocked-out teammate within 12 m',1.8);return false}Net.send({t:'x',k:'revive',to:best,n:S.name});Evt.emit('help',{id:best});msg('Smelling salts! You revived '+(peers.get(best).n||'your teammate'),2.6)}},
+ {n:'Smelling salts',m:'salts',proc:'salts',e:'\u{1F48A}',kg:.1,s:.5,c:0xaad0ff,w:0,heal:25,msg:'Smelling salts: used on a knocked-out teammate they heal 25',use:()=>{P.st=Math.min(P.stMax,P.st+5)}},
  {n:'Lucky charm',m:'lucky',proc:'lucky',e:'\u{1F340}',kg:.1,s:.55,c:0x7fe08a,w:0,msg:'Lucky charm: the next suitcase you open drops one extra item',use:()=>{if(P.luck>0){msg('You already feel lucky',1.2);return false}P.luck=1}},
  // v2.9: foraged food (scarce, scattered around the mountain; not in suitcases)
  {n:'Apple',m:'apple',proc:'apple',e:'\u{1F34E}',kg:.3,s:.55,c:0xff6a5a,w:0,msg:'Crisp and sweet! A little hunger and stamina back',use:()=>{P.hu=Math.min(100,P.hu+16);P.st=Math.min(P.stMax,P.st+10)}},
  {n:'Coconut',m:'coconut',proc:'coconut',e:'\u{1F965}',kg:.6,s:.6,c:0xd9b48a,w:0,msg:'Fresh coconut water: some hunger and a good stamina boost',use:()=>{P.hu=Math.min(100,P.hu+14);P.st=Math.min(P.stMax,P.st+22)}}];
 // Using an item takes time: a windup animation with a progress bar. [animation, seconds, label]. ok() returns a reason if the item can't be used right now (checked BEFORE the windup).
-const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Apple:['eat',1,'Eating\u2026'],Coconut:['eat',1.5,'Drinking coconut water\u2026'],Bandage:['wrap',1.6,'Applying bandage\u2026'],Medkit:['open',2.6,'Using medkit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],Rope:['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026'],'Golden elixir':['eat',1.4,'Drinking the elixir\u2026'],'Feather charm':['inspect',.9,'Activating the charm\u2026'],'Roasted mushroom':['eat',1.25,'Eating a roasted mushroom\u2026'],'Chalk bag':['raise',1.1,'Chalking up\u2026'],Whistle:['check',.8,'Blowing the whistle\u2026'],'Signal flare':['inspect',1,'Lighting the flare\u2026'],'Fire starter':['hammer',1.6,'Striking a spark\u2026'],Crampons:['coil',1.8,'Strapping on crampons\u2026'],'Spring boots':['coil',1.6,'Lacing up the boots\u2026'],Parachute:['open',1.7,'Packing the parachute\u2026'],'Dowsing rod':['inspect',1.2,'Reaching out with the rod\u2026'],'Smelling salts':['open',.8,'Snapping the smelling salts\u2026'],'Lucky charm':['inspect',.7,'Rubbing the charm\u2026']};
+const USEFX={Mushroom:['eat',1.1,'Eating\u2026'],Apple:['eat',1,'Eating\u2026'],Coconut:['eat',1.5,'Drinking coconut water\u2026'],Bandages:['wrap',1.6,'Applying bandages\u2026'],'First Aid Kit':['open',3.2,'Using the first aid kit\u2026'],Lantern:['raise',1.2,'Warming up by the lantern\u2026'],Compass:['check',.8,'Checking compass\u2026'],'Rope Spool':['coil',1.8,'Tying in\u2026'],Binoculars:['binos',.7,'Raising binoculars\u2026'],'Supply pack':['eat',2.2,'Eating a meal\u2026'],Piton:['hammer',1.6,'Hammering in a piton\u2026'],'Ice axe':['inspect',.8,'Checking ice axe\u2026'],Headlamp:['lamp',.8,'Adjusting headlamp\u2026'],'Cure-All':['eat',1.4,'Drinking the elixir\u2026'],'Feather charm':['inspect',.9,'Activating the charm\u2026'],'Roasted mushroom':['eat',1.25,'Eating a roasted mushroom\u2026'],'Chalk bag':['raise',1.1,'Chalking up\u2026'],Whistle:['check',.8,'Blowing the whistle\u2026'],'Flare':['inspect',1,'Lighting the flare\u2026'],'Fire starter':['hammer',1.6,'Striking a spark\u2026'],Crampons:['coil',1.8,'Strapping on crampons\u2026'],'Spring boots':['coil',1.6,'Lacing up the boots\u2026'],Parachute:['open',1.7,'Packing the parachute\u2026'],'Dowsing rod':['inspect',1.2,'Reaching out with the rod\u2026'],'Smelling salts':['open',.8,'Snapping the smelling salts\u2026'],'Lucky charm':['inspect',.7,'Rubbing the charm\u2026']};
 for(const k of KINDS){const f=USEFX[k.n];if(f){k.anim=f[0];k.t=f[1];k.lbl=f[2]}}
 {const kf=n=>KINDS.find(k=>k.n===n);
- kf('Bandage').ok=kf('Medkit').ok=()=>P.hp>=100?'Already at full health':null;
+ kf('Bandages').ok=kf('First Aid Kit').ok=()=>P.hp>=100&&!(typeof Gear!=='undefined'&&Gear.downedNear())?'Already at full health':null;
  kf('Compass').ok=()=>P.compass>20?'Compass is already pointing the way':null;
- kf('Rope').ok=()=>P.rope>20?'Already roped up':null;
+ kf('Rope Spool').ok=()=>P.rope>20?'Already roped up':null;
  kf('Feather charm').ok=()=>P.feather>25?'The charm is already active':null;
  kf('Piton').ok=()=>Gear.canPiton()?null:'Aim at solid rock within reach';
  kf('Chalk bag').ok=()=>P.chalk>20?'Your hands are already chalked':null;kf('Crampons').ok=()=>P.cramp>20?'You are already wearing crampons':null;kf('Spring boots').ok=()=>P.boots>20?'You are already wearing the boots':null;
@@ -225,9 +225,9 @@ const RARITY={
  rare:{label:'rare',cols:[0xe2761f],glow:0xff9a3a,glowA:.6,msg:'RARE suitcase! Something good inside\u2026',far:210,beam:5},
  ancient:{label:'ancient',cols:[0x3b342c],glow:0x8ff0ff,glowA:.85,msg:'ANCIENT SUITCASE! A relic stirs\u2026',far:280,beam:12}};
 const CASE_LOOT={
- basic:[['Bandage',6],['Piton',5],['Headlamp',3],['Rope',1],['Compass',1],['Chalk bag',4],['Whistle',3],['Signal flare',3],['Fire starter',3],['Lucky charm',1]],
- rare:[['Medkit',4],['Lantern',3],['Rope',3],['Ice axe',3],['Supply pack',3],['Rescue claw',3],['Binoculars',2],['Compass',2],['Headlamp',1],['Crampons',3],['Spring boots',3],['Parachute',3],['Dowsing rod',3],['Smelling salts',3],['Fire starter',2],['Lucky charm',2]],
- ancient:[['Golden elixir',4],['Feather charm',4],['Rescue claw',2],['Medkit',2],['Parachute',2],['Spring boots',2]]};
+ basic:[['Bandages',6],['Piton',5],['Headlamp',3],['Rope Spool',1],['Compass',1],['Chalk bag',4],['Whistle',3],['Flare',3],['Fire starter',3],['Lucky charm',1]],
+ rare:[['First Aid Kit',4],['Lantern',3],['Rope Spool',3],['Ice axe',3],['Supply pack',3],['Rescue Claw',3],['Binoculars',2],['Compass',2],['Headlamp',1],['Crampons',3],['Spring boots',3],['Parachute',3],['Dowsing rod',3],['Smelling salts',3],['Fire starter',2],['Lucky charm',2]],
+ ancient:[['Cure-All',4],['Feather charm',4],['Rescue Claw',2],['First Aid Kit',2],['Parachute',2],['Spring boots',2]]};
 const _caseMats={};
 let _cg=null;
 function caseParts(){if(_cg)return _cg;const B=(w,h,d)=>new THREE.BoxGeometry(w,h,d);return _cg={base:B(.92,.2,.6),lid:B(.92,.14,.6),band:B(.94,.04,.62),latch:B(.07,.06,.03),cap:B(.09,.09,.09),hA:B(.04,.1,.04),hB:B(.3,.04,.05),strapB:B(.07,.205,.63),strapL:B(.07,.145,.63),plate:B(.17,.11,.025),wheel:new THREE.CylinderGeometry(.055,.055,.05,12).rotateZ(Math.PI/2),foot:B(.14,.08,.14),lining:B(.84,.022,.52),gem:new THREE.OctahedronGeometry(.085),crys:new THREE.OctahedronGeometry(.06).scale(1,2.4,1)}}
@@ -302,7 +302,8 @@ function lootPick(pool,n){const bag=pool.map(([nm,w])=>[KINDS.findIndex(q=>q.n==
  for(let i=0;i<n&&bag.length;i++){const tot=bag.reduce((t,a)=>t+a[1],0);let x=Math.random()*tot,j=0;for(;j<bag.length-1;j++){x-=bag[j][1];if(x<=0)break}out.push(bag[j][0]);bag.splice(j,1)}return out}
 function rollList(it,lk){const d=it.userData,rar=d.rar||'basic',names=d.contents;let list=[];
  if(names){for(const n of names){const i=KINDS.findIndex(q=>q.n===n);if(i>=0)list.push(i)}}
- else{list=lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,rar==='ancient'?1:rar==='rare'?2+(Math.random()<.5?1:0):1+(Math.random()<.3?1:0));   // common (basic) cases: 1 item, 30% chance of a 2nd
+ else if(typeof Peak!=='undefined'){list=Peak.roll(it.position.y,rar,!!Net.open);if(lk)list.push(...Peak.roll(it.position.y,rar,!!Net.open,1))}   // v2.12: PEAK luggage tables
+ else{list=lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,rar==='ancient'?1:rar==='rare'?2+(Math.random()<.5?1:0):1+(Math.random()<.3?1:0));
   if(lk)list.push(...lootPick(CASE_LOOT[rar]||CASE_LOOT.basic,1))}
  return list}
 function openCase(it,fixed){const d=it.userData;let list;
@@ -387,7 +388,7 @@ async function buildProps(){
  TIERS.forEach(([a,b])=>{for(let i=0;i<5;i++){const p=flat(a,b);if(!p)continue;mkCase(p)}});
  for(const f of FEAT)if(f.k==='cave'){const y=floorAt(f.ex+1.5,f.ez+1.5,f.ey+2,f.ey-4);if(y!==null)mkCase(V(f.ex+1.5,y,f.ez+1.5),null,hash32('cave'+Math.round(f.ex)+','+Math.round(f.ez))%100<40?'ancient':'rare')}
  // luggage scattered around the landing zone: the first supplies (incl. healing) for a rough arrival
- {const ct=[['Bandage','Bandage','Mushroom'],['Medkit','Mushroom'],null];ct.forEach((c,k)=>{const a=k*2.1+.6,d=7+k*2.6;placeCase(SPAWN.x+Math.cos(a)*d,SPAWN.z+Math.sin(a)*d,SPAWN.y-1.8,c)})}
+ {const ct=[['Bandages','Bandages','Mushroom'],['First Aid Kit','Mushroom'],null];ct.forEach((c,k)=>{const a=k*2.1+.6,d=7+k*2.6;placeCase(SPAWN.x+Math.cos(a)*d,SPAWN.z+Math.sin(a)*d,SPAWN.y-1.8,c)})}
  for(const f of FEAT)if(f.k==='badge')mkBadge(f);
  // the campfire at the very top
  {const sf=FEAT.find(f=>f.k==='summitfire');SUMFIRE=null;if(sf){const y=floorAt(sf.x,sf.z,sf.y+3,sf.y-4);if(y!==null){const o=prop('campfire',2.1,sf.x,sf.z,y,rnd()*6.28,1.5),fl=[];if(o)o.traverse(c=>{if(c.isMesh&&/flame/.test(c.name))fl.push(c)});const py=o?o.position.y:y,sp=Props.sparks(26,0xffa050);sp.position.set(sf.x,py,sf.z);worldGroup.add(sp);
@@ -453,7 +454,7 @@ const ScoutShield=(()=>{
  const flag=(why,weight=1,ban=0)=>{state.flags+=weight;try{console.warn('[Summit Scouts integrity]',why)}catch(e){}if(state.flags>=3)notify();
   if(ban){try{window.__Ban&&window.__Ban.signal(why,ban,true)}catch(e){}}};   // ban.js adds it to the shared score (60 s window, BAN_AT = 8)
  const reset=()=>{state.last=pack();state.allow={hp:false,st:false,hu:false,te:false,rope:false,compass:false};state.inventoryEvent=false};
- Evt.on('item',e=>{if(e&&['pickup','drop','use','cook'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandage'||n==='Medkit')state.allow.hp=true;if(n==='Golden elixir'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Roasted mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope')state.allow.rope=true;if(n==='Compass')state.allow.compass=true;{const kk=KINDS.find(q=>q.n===n);if(kk&&kk.al)for(const a of kk.al)state.allow[a]=true}}}});
+ Evt.on('item',e=>{if(e&&['pickup','drop','use','cook'].includes(e.act)){state.inventoryEvent=true;if(e.act==='use'){const n=e.name||'';if(n==='Bandages'||n==='First Aid Kit')state.allow.hp=true;if(n==='Cure-All'){state.allow.hp=state.allow.hu=state.allow.st=state.allow.te=true}if(n==='Mushroom'||n==='Roasted mushroom'||n==='Supply pack'){state.allow.hu=true;state.allow.st=true;state.allow.te=true}if(n==='Lantern'){state.allow.hu=true;state.allow.te=true}if(n==='Rope Spool')state.allow.rope=true;if(n==='Compass')state.allow.compass=true;{const kk=KINDS.find(q=>q.n===n);if(kk&&kk.al)for(const a of kk.al)state.allow[a]=true}}}});
  const apiCheck=()=>{
   try{if(typeof window.__ssNativeCheck==='function'&&!window.__ssNativeCheck())flag('a native browser API was replaced',1)}catch(e){flag('browser API integrity check failed',1)}
  };
@@ -670,13 +671,14 @@ function startUse(i){const ki=P.bag[i];if(ki==null||P.rag||P.use)return;const k=
  const now=performance.now()/1000;if(k.cd&&(P.cd[ki]||0)>now){msg(k.n+' not ready ('+Math.ceil(P.cd[ki]-now)+' s)',1.2);return}
  const why=k.ok&&k.ok();if(why){msg(why,1.4);return}
  const item=heldModel(ki),tool=k.anim==='hammer'?mkHammer():null;if(item)camera.add(item);if(tool)camera.add(tool);
- P.use={slot:i,ki,k,t:0,dur:k.t||1,item,tool};invDirty=true;if(typeof Sfx!=='undefined'&&Sfx.rustle)Sfx.rustle(null,.5)}
+ P.use={slot:i,ki,k,t:0,dur:k.t||1,item,tool,tgt:k.heal&&typeof Gear!=='undefined'?Gear.downedNear():null};invDirty=true;if(typeof Sfx!=='undefined'&&Sfx.rustle)Sfx.rustle(null,.5)}
 function tickUse(dt){const U=P.use;if(!U)return;if(P.rag||P.bag[U.slot]!==U.ki){cancelUse();return}
+ if(U.tgt!=null&&Gear.downedNear(U.tgt)!==U.tgt){cancelUse();msg('They are no longer in reach',1.4);return}
  U.t+=dt;const p=U.t/U.dur;
  if(U.k.anim==='hammer'){if(!U.a&&p>=.415){U.a=1;thump(800,.05,.22)}if(!U.b&&p>=.805){U.b=1;thump(800,.05,.22)}}
- if(U.t>=U.dur){const i=U.slot;cancelUse(true);useSlot(i)}}
+ if(U.t>=U.dur){const i=U.slot;P._tgt=U.tgt;cancelUse(true);useSlot(i);P._tgt=null}}
 const UB={el:$('usebar'),l:$('usel'),f:$('usef')};
-function updateUseBar(){let f=-1,l='';if(P.use){f=P.use.t/P.use.dur;l=P.use.k.lbl||'Using\u2026'}else if(P.dig){f=1-P.dig.t/.9;l='Digging through your backpack\u2026'}
+function updateUseBar(){let f=-1,l='';if(P.use){f=P.use.t/P.use.dur;l=P.use.tgt!=null&&peers.get(P.use.tgt)?'Treating '+(peers.get(P.use.tgt).n||'your teammate')+'\u2026':P.use.k.lbl||'Using\u2026'}else if(P.dig){f=1-P.dig.t/.9;l='Digging through your backpack\u2026'}
  if(f<0){if(!UB.el.classList.contains('hide'))UB.el.classList.add('hide');return}
  UB.el.classList.remove('hide');if(UB.l.textContent!==l)UB.l.textContent=l;UB.f.style.width=Math.min(100,Math.max(0,f*100)).toFixed(1)+'%'}
 function updateCompass(){const el=$('compass'),on=P.on&&P.compass>0;el.classList.toggle('hide',!on);if(!on)return;
@@ -732,7 +734,7 @@ function update(dt){tAcc+=dt;frame++;
   }else{
    const g=P.groundT>0;let mx=(keys[K.right]?1:0)-(keys[K.left]?1:0),mz=(keys[K.fwd]?1:0)-(keys[K.back]?1:0);if(P.tumble>0)mx=mz=0;
    let sl=1;if(g&&P.gn&&(mx||mz)){const hn=Math.hypot(P.gn.x,P.gn.z);if(hn>.02){const l0=Math.hypot(mx,mz)||1,wxn=(fwd.x*mz+right.x*mx)/l0,wzn=(fwd.z*mz+right.z*mx)/l0,upv=-(wxn*P.gn.x+wzn*P.gn.z)/hn,tn=hn/Math.max(.25,P.gn.y);sl=Math.min(1.25,Math.max(.62,1-upv*Math.min(.45,tn*.5)))}}
-   const run=keys[K.run]&&P.st>5&&(mx||mz),sp=(run?9:5.5)*(1-Math.min(.25,P.W*.01))*sl*(P.use?.6:1),acc=g?28:4,len=Math.hypot(mx,mz)||1;
+   const run=keys[K.run]&&P.st>5&&(mx||mz),sp=(run?9:5.5)*(1-Math.min(.25,P.W*.01))*sl*(P.use?.6:1)*(typeof Peak!=='undefined'?Peak.spd():1),acc=g?28:4,len=Math.hypot(mx,mz)||1;
    const wx=(fwd.x*mz+right.x*mx)/len*sp*(mx||mz?1:0),wz=(fwd.z*mz+right.z*mx)/len*sp*(mx||mz?1:0);
    if(g&&(mx||mz)&&P.v.y<=.5&&!P.tumble){const l2=Math.hypot(wx,wz)||1,ax=P.p.x+wx/l2*.55,az=P.p.z+wz/l2*.55,ft=P.p.y-EYE,fl=floorAt(ax,az,ft+.62,ft-.05);if(fl!==null&&fl>ft+.08&&fl<ft+.55&&sdf(ax,fl+1,az)>.45)P.p.y=Math.min(fl+EYE+.02,P.p.y+7*sdt)}
    P.v.x+=(wx-P.v.x)*Math.min(1,acc*sdt);P.v.z+=(wz-P.v.z)*Math.min(1,acc*sdt);
@@ -746,7 +748,7 @@ function update(dt){tAcc+=dt;frame++;
    if(hit&&hit.y>.4&&vy<-4)lv=Math.max(lv,-vy);if(hit&&hit.y>.4&&vy<-10)impact=Math.max(impact,-vy)}}
  if(!P.mantle&&!P.rag){const by=P.p.y-.85,dd=sdf(P.p.x,by,P.p.z);if(dd<-.15){const n=nrm(P.p.x,by,P.p.z);P.p.addScaledVector(n,Math.min(1.5,.5-dd));const vn=P.v.dot(n);if(vn<0)P.v.addScaledVector(n,-vn)}}   // unstick
  if(lv>4&&!P.rag&&!hang)Evt.emit('land',{v:lv});
- if(impact){const d=P.feather>0?0:fallApply(impact);P.hp-=d;msg(d>0?(d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp':'Feather charm: soft landing',2);if(d>0)Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
+ if(impact){const d=(P.feather>0?0:fallApply(impact))*Gear.dmgMul();P.hp-=d;msg(d>0?(d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp':'Feather charm: soft landing',2);if(d>0)Evt.emit('hurt',{d});if(!P.rag){const hv=V(P.v.x*1.2+fwd.x*2.5,impact*.1,P.v.z*1.2+fwd.z*2.5);startRag(hv,.9+Math.min(2,(impact-10)*.12));P.rag.cd=.5}}
  else if(!P.rag&&!hang&&!P.mantle&&P.groundT<=0&&P.v.y<-15)startRag(P.v.clone().multiplyScalar(.9),1.2);
  fallFx(dt,hang);Claw.safe(dt);CaseFx.safe(dt);
  if(P.tumble>0)P.tumble-=dt;if(P.rope>0)P.rope-=dt;if(P.compass>0)P.compass-=dt;
@@ -766,7 +768,7 @@ if(rest)P.st=Math.min(P.stMax,P.st+dt*16*FX.R*(1-Math.min(.45,P.W*.012)));else i
 if(tte<60&&P.shel)tte+=26;if(FX.k==='blizzard')tte=Math.max(0,tte-30*FX.v);P.te+=(tte-(typeof Weather!=='undefined'?Weather.coldOffset():0)-P.te)*dt*.08;
  if(LAVA.length){
 const bp=P.rag?rp[2]:P.p,bx=bp.x,bz=bp.z,feet=P.rag?rp[2].y-.85:P.p.y-EYE;for(const f of LAVA){let hit=false;if(f.kind==='lake')hit=Math.hypot(bx-f.x,bz-f.z)<f.r-3&&feet<f.y+1.3&&feet>f.y-8;else{const r=W.poly(bx,bz,f.pts);hit=r[0]<f.w/2+.3&&feet<f.y+1.4&&feet>f.y-10}if(hit){P.hp-=dt*38;if(typeof Death!=='undefined')Death.note('lava');msg('LAVA! Get out!',.3);if(frame%10==0)thump(60,.15,.4)}}}
- const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.3:.6);
+ const cold=P.te<25;if(P.hu<=0||cold)P.hp-=dt*(cold?.3:.6)*Gear.dmgMul();
 
  if(P.death){ScoutShield.reset();Death.tick(dt)}   // dead: death.js owns the camera and the stats card; nothing is audited or drained meanwhile
  else{ScoutShield.audit(dt);
@@ -809,7 +811,7 @@ function tick(){requestAnimationFrame(tick);const now=performance.now(),dt=Math.
  fpsN++;fpsT+=dt;if(fpsT>.5){if(S.fps){if(!fpsEl){fpsEl=document.createElement('div');fpsEl.style.cssText='position:fixed;right:10px;bottom:4px;color:#fff;font:700 12px monospace;text-shadow:0 1px 0 #000;z-index:5;pointer-events:none';document.body.appendChild(fpsEl)}fpsEl.textContent=Math.round(fpsN/fpsT)+' fps'}else if(fpsEl){fpsEl.remove();fpsEl=null}fpsN=0;fpsT=0}}
 // ================= INVENTORY: 3 hand slots (keys 1-3) + 4 backpack slots (keys 4-7, slower to reach) =================
 let invDirty=true;
-const carried=()=>{let w=0;for(const k of P.bag)if(k!=null)w+=KINDS[k].kg;return w};
+const carried=()=>{let w=0;for(const k of P.bag)if(k!=null)w+=KINDS[k].kg;return w+(P.carry?30:0)};   // carrying a knocked-out teammate weighs like a heavy pack
 const freeSlot=()=>P.bag.indexOf(null);
 function renderSlots(){invDirty=false;const cell=i=>{const ki=P.bag[i],k=ki==null?null:KINDS[ki];return `<div class="sl${i>=3?' pk':''}${k?'':' em'}${(P.dig&&P.dig.slot===i)||(P.use&&P.use.slot===i)?' dig':''}"><i>${keyName(K['s'+(i+1)])}</i>${k?`<b>${k.e}</b><span>${k.n}${k.uses?' \u00D7'+(P.uses[i]==null?k.uses:P.uses[i]):''}</span>`:''}</div>`};
  const w=carried(),cls=w>22?'hv':w>14?'md':'';
@@ -817,7 +819,7 @@ function renderSlots(){invDirty=false;const cell=i=>{const ki=P.bag[i],k=ki==nul
 function useSlot(i){invDirty=true;const ki=P.bag[i];if(ki==null)return;const k=KINDS[ki];
  if(k.use==='pass'){msg(k.msg,2.4);return}
  const now=performance.now()/1000;if(k.cd&&(P.cd[ki]||0)>now){msg(k.n+' not ready ('+Math.ceil(P.cd[ki]-now)+' s)',1.2);return}
- if(k.use()===false)return;if(k.cd)P.cd[ki]=now+k.cd;
+ {const dn=k.heal&&typeof Gear!=='undefined'?Gear.downedNear(P._tgt):null;if(dn!==null){if(Gear.healDowned(dn,k)===false)return}else if(k.use()===false)return}if(k.cd)P.cd[ki]=now+k.cd;
  if(k.reuse){msg(k.msg,2.4);Evt.emit('item',{act:'use',name:k.n});return}                       // reusable tool: stays in your slot
  if(k.uses){const left=(P.uses[i]==null?k.uses:P.uses[i])-1;if(left>0){P.uses[i]=left;invDirty=true;msg(k.msg+' ('+left+' use'+(left>1?'s':'')+' left)',2.4);Evt.emit('item',{act:'use',name:k.n});return}}  // limited charges
  P.bag[i]=null;P.uses[i]=null;invDirty=true;msg(k.msg,2.4);Evt.emit('item',{act:'use',name:k.n})}
@@ -831,7 +833,7 @@ function dropSlot(i){const ki=P.bag[i];if(ki==null||P.rag)return;if(P.hand[0]||P
  const du=P.uses[i];P.bag[i]=null;P.uses[i]=null;invDirty=true;if(P.dig&&P.dig.slot===i)P.dig=null;if(P.use&&P.use.slot===i)cancelUse();{const o=mkItem(ki,V(fx,y,fz),du);if(o&&Loot.live())Loot.sendDrop(o)}msg('Dropped '+KINDS[ki].n,1.5);Evt.emit('item',{act:'drop'})}
 function moveSlot(i){if(P.rag||P.bag[i]==null)return;const lo=i<3?3:0,hi=i<3?7:3;let j=-1;for(let k=lo;k<hi;k++)if(P.bag[k]==null){j=k;break}
  if(j<0)j=lo;[P.bag[i],P.bag[j]]=[P.bag[j],P.bag[i]];[P.uses[i],P.uses[j]]=[P.uses[j],P.uses[i]];P.dig=null;cancelUse();invDirty=true;msg(i<3?'Moved to backpack':'Moved to hands',1.2)}
-function pickup(){const it=it_near;if(!it){if(typeof Summit!=='undefined'&&Summit.tryLight())return;if(typeof Gear!=='undefined'&&Gear.interactFire&&Gear.interactFire())return;if(typeof Gear!=='undefined'&&Gear.tryRevive&&Gear.tryRevive())return;if(typeof Social!=='undefined'&&Social.helpNearby&&Social.helpNearby())return;return}const k=it.userData.k;
+function pickup(){if(P.carry&&typeof Gear!=='undefined'&&Gear.tryRevive())return;const it=it_near;if(!it){if(typeof Summit!=='undefined'&&Summit.tryLight())return;if(typeof Gear!=='undefined'&&Gear.interactFire&&Gear.interactFire())return;if(typeof Gear!=='undefined'&&Gear.tryRevive&&Gear.tryRevive())return;if(typeof Social!=='undefined'&&Social.helpNearby&&Social.helpNearby())return;return}const k=it.userData.k;
  if(k.use==='case'){if(Loot.live()){Loot.open(it);return}items.splice(items.indexOf(it),1);it_near=null;openCase(it);msg(k.msg,2.4);Evt.emit('item',{act:'pickup'});return}
  const slot=freeSlot();if(slot<0){msg(`Inventory full. Drop something: hold ${keyName(K.drop)} and press its slot key`,2.2);return}
  if(Loot.live()){Loot.take(it);return}   // multiplayer: the host decides who got it, so two players can never both take the same item
@@ -979,7 +981,10 @@ function ragUI(){if(!RUI.el){const st=document.createElement('style');st.textCon
  const on=!!(P.rag&&P.on&&!P.down&&!P.death);if(on!==RUI.on){RUI.on=on;RUI.el.classList.toggle('on',on);if(!on){const j=document.getElementById('tjump');if(j)j.classList.remove('getup')}}
  if(on){const R=P.rag,spd=R.spd===undefined?99:R.spd,ready=R.t>.8&&spd<4,fill=ready?1:clamp(1-(spd-4)/14,0,.95);RUI.el.classList.toggle('ready',ready);{const j=document.getElementById('tjump');if(j)j.classList.toggle('getup',ready)}RUI.bar.style.width=(fill*100)+'%';
   const k=TouchUI.on()?'JUMP':keyName(K.jump),t=ready?'Press '+k+' to get up':'Tumbling\u2026 wait until you stop moving';if(RUI.sub.textContent!==t)RUI.sub.textContent=t}}
-function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/sub;let hit=0;
+function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;
+ // being carried by a teammate: no physics, the whole skeleton rides on their back (no fall damage, no tumbling)
+ if(P.down&&P.down.carry){const t=Gear.carryTarget();if(t){const k=Math.min(1,dt*14),pel=rp[2],dx=(t.x-pel.x)*k,dy=(t.y-pel.y)*k,dz=(t.z-pel.z)*k;for(let i=0;i<RN;i++){rp[i].x+=dx;rp[i].y+=dy;rp[i].z+=dz;rq[i].copy(rp[i])}R.t=0;R.spd=0;P.p.copy(rp[0]);drawRag();return}}
+ const sub=4,sdt=dt*RAG_TS/sub;let hit=0;
  for(let s=0;s<sub;s++){
   for(let i=0;i<RN;i++){const p=rp[i],q=rq[i],x=p.x,y=p.y,z=p.z;p.x+=(x-q.x)*.9995;p.y+=(y-q.y)*.9995-RAG_G*sdt*sdt;p.z+=(z-q.z)*.9995;q.set(x,y,z)}
   let cvx=0,cvy=0,cvz=0;for(let i=0;i<RN;i++){cvx+=rp[i].x-rq[i].x;cvy+=rp[i].y-rq[i].y;cvz+=rp[i].z-rq[i].z}cvx/=RN*sdt;cvy/=RN*sdt;cvz/=RN*sdt;   // body velocity this sub-step (before contacts and bones slow parts of it)
@@ -987,7 +992,7 @@ function stepRag(dt){const R=P.rag;R.t+=dt;R.cd-=dt;const sub=4,sdt=dt*RAG_TS/su
    for(let k=0;k<RPAIR.length;k++){const a=rp[RPAIR[k][0]],b=rp[RPAIR[k][1]],dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z,l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1e-6,f=(l-RL[k])/l*.5;a.x+=dx*f;a.y+=dy*f;a.z+=dz*f;b.x-=dx*f;b.y-=dy*f;b.z-=dz*f}
    if(it>=2)for(let i=0;i<RN;i++){const p=rp[i],r=RR[i],d=sdf(p.x,p.y,p.z);if(d<r){const n=nrm(p.x,p.y,p.z),q=rq[i],vx=p.x-q.x,vy=p.y-q.y,vz=p.z-q.z,vn=vx*n.x+vy*n.y+vz*n.z;p.addScaledVector(n,Math.min(1,r-d));
      if(vn<0){hit=Math.max(hit,n.y>.4?-cvy:-(cvx*n.x+cvy*n.y+cvz*n.z));const tx=vx-n.x*vn,ty=vy-n.y*vn,tz=vz-n.z*vn,fr=.93,bn=-vn*.12;q.set(p.x-(tx*fr+n.x*bn),p.y-(ty*fr+n.y*bn),p.z-(tz*fr+n.z*bn))}}}}}
- const hv=hit*RAG_DMGV;if(hv>10&&R.cd<=0){R.cd=.35;if(P.feather>0)msg('Feather charm: soft landing',1.2);else{const d=fallApply(hv);if(d>0){P.hp-=d;Evt.emit('hurt',{d});msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',1.4)}}}   // ragdoll impacts use the same formula as a standing landing (they used to hurt far less)
+ const hv=hit*RAG_DMGV;if(hv>10&&R.cd<=0){R.cd=.35;if(P.feather>0)msg('Feather charm: soft landing',1.2);else{const d=fallApply(hv)*Gear.dmgMul();if(d>0){P.hp-=d;Evt.emit('hurt',{d});msg((d>45?'OUCH!':'Hard landing')+'  -'+Math.round(d)+' hp',1.4)}}}   // ragdoll impacts use the same formula as a standing landing (they used to hurt far less)
  const pel=rp[2],pq=rq[2],spd=Math.hypot(pel.x-pq.x,pel.y-pq.y,pel.z-pq.z)/sdt;R.spd=spd;
  P.p.copy(rp[0]);drawRag();
  if((R.t>R.min&&spd<1.5)||R.t>7)getUp();
@@ -1038,7 +1043,7 @@ applyGfx();
 // 5 s recharge, 8 stamina. Reel speed is capped at 18 m/s so the single-player integrity monitor never sees an impossible move.
 const Claw=(()=>{
  const C={st:null,pull:null,cd:0,reel:false,RANGE:42,CD:5};
- const kindIdx=()=>KINDS.findIndex(k=>k.n==='Rescue claw'),has=()=>P.bag.includes(kindIdx());
+ const kindIdx=()=>KINDS.findIndex(k=>k.n==='Rescue Claw'),has=()=>P.bag.includes(kindIdx());
  let line=null,head=null;const remote=new Map(),rl=new Map();
  // the string is a thin tan cylinder stretched between two points (visible in any light; a 1px Line or a metal material renders black here because the game has no environment map)
  const CORD={},UPV=V(0,1,0),_cd=V();
@@ -1057,7 +1062,7 @@ const Claw=(()=>{
  // each launch costs one of the claw's 3 charges. P.uses[slot]==null means a fresh claw (full charges). The last launch uses the claw up.
  function spend(){const ki=kindIdx(),i=P.bag.indexOf(ki);if(i<0)return 0;const max=KINDS[ki].uses||3,left=(P.uses[i]==null?max:P.uses[i])-1;
   if(left>0)P.uses[i]=left;else{P.bag[i]=null;P.uses[i]=null}
-  invDirty=true;Evt.emit('item',{act:'use',name:'Rescue claw'});return Math.max(0,left)}
+  invDirty=true;Evt.emit('item',{act:'use',name:'Rescue Claw'});return Math.max(0,left)}
  C.fire=()=>{
   if(!P.on||P.rag||P.down||P.mantle||P.use||C.st)return;
   if(!has()){msg('You need a Rescue claw',1.4);return}
@@ -1117,12 +1122,11 @@ const Claw=(()=>{
 const Ctx={placeFire,spawnFlare,hearWhistle,THREE,V,P,S,K,keys,scene,camera,renderer,peers,items,FIRES,CAMPS,KINDS,SPAWN,floorAt,sdf,grad,march,nrm,biomeAt,EYE,msg,wallBasis,look,getUp,arms,makeHiker,mkItem,mkCase,pickKind,startRag,respawn,show,dirty:()=>{invDirty=true},world:worldGroup,
  get SURF(){return SURF},get rp(){return rp},get PEAK(){return PEAK},get PX(){return PX},get PZ(){return PZ},get SPAWN_R(){return SPAWN_R},get post(){return post},
  get menuBase(){return{pos:V(SPAWN.x-48,SPAWN.y+8,SPAWN.z+6),look:V(PX+6,SPAWN.y+(PEAK-SPAWN.y)*.42,PZ+8)}}};
+if(typeof Peak!=='undefined')Peak.install(Ctx);   // v2.12: PEAK's extra items (appended to KINDS) and model hooks
 Evt.on('slip',()=>{P.slipT=1});
 // per-level modules rebuild whatever depends on the mountain when a level is ready (they add world objects to worldGroup, so clearWorld() disposes them)
 function initMods(){Sys.run('life-init',()=>{Life.hazard=Mod.rough();Life.init()});Sys.run('exp-init',()=>Exped.init());Sys.run('gear-init',()=>Gear.init());Exped.selChall=Store.get('chall',[])}
-// Start on the next browser frame. In the protected bundle, later modules share this lexical scope;
-// calling tick() immediately would access MP before its const binding in mp.js has initialized.
-requestAnimationFrame(tick);
+tick();
 // one summit: at the top fire the fog rolls in, the next mountain is built behind it, and the fog clears to reveal it (the host leads in multiplayer)
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function fogSwap(job){if(swapping||LV.busy)return;swapping=true;const mist=$('mist');fogTo=14;mist.style.transition='opacity 3s ease-in';mist.style.opacity=1;await sleep(3100);

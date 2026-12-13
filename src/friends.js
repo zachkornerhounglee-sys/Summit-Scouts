@@ -90,40 +90,73 @@ const Friends=(()=>{
   if(f.st==='host')return['#40d060','Hosting room '+f.room+' ('+(f.np||1)+'/4 players)'];if(f.st==='guest')return['#d0c040','In a multiplayer game'];if(f.st==='solo')return['#d0c040','Online \u00B7 climbing'];if(f.st==='menu')return['#40d060','Online'];
   if(f.st==='nofr')return['#888','Offline'];if(f.st==='off')return['#777','Offline'+(f.seen?' \u00B7 seen '+ago(f.seen):'')];return['#888','Checking\u2026']}
  function buildUI(){if(panel)return;
-  const st=mk('style','',`#frp{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:#000a;font:14px system-ui,sans-serif;color:#fff}
-  #frp .card2{width:min(520px,94vw);max-height:88vh;overflow:auto;background:#1b1209;border:2px solid #f2e6c9;border-radius:12px;padding:14px 16px}
-  #frp h2{margin:0 0 8px;font-size:20px;display:flex;justify-content:space-between;align-items:center}#frp h3{margin:14px 0 6px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#f2e6c9}
-  #frp .row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #fff2}#frp .row .nm{flex:1;min-width:0}#frp .row .nm small{display:block;color:#cbbd9c}
-  #frp i{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none}#frp input[type=text]{flex:1;padding:6px 8px;border-radius:6px;border:2px solid #f2e6c9;background:#000a;color:#fff;font:14px system-ui,sans-serif;text-transform:uppercase}
-  .fb{padding:5px 10px;border-radius:6px;border:2px solid #f2e6c9;background:#3a2a14;color:#fff;font:13px system-ui,sans-serif;cursor:pointer}.fb:hover{background:#5a4220}.fb.x{padding:2px 8px;margin-left:8px}.fb.go{background:#2c6a34;border-color:#8fe29a}
-  #frp .note{color:#cbbd9c;font-size:12px;margin-top:8px}#frp .st{min-height:18px;margin-top:8px;color:#ffe9a8}
-  #frtoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:80;display:none;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:#1b1209f2;border:2px solid #f2e6c9;color:#fff;font:14px system-ui,sans-serif}
-  #frbtn{margin-top:6px}`);document.head.appendChild(st);
+  // The game styles every <button> and <input> globally (full width, big padding, uppercase, decorative ::before), which squashed this panel.
+  // Everything here resets those first (`all:unset`) and scopes under #frp / #frtoast.
+  const st=mk('style','',`#frp,#frtoast{font:600 14px/1.3 "Fredoka","Arial Rounded MT Bold","Trebuchet MS",system-ui,sans-serif;color:#2b1a0e;letter-spacing:0}
+  #frp{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:#000b;padding:12px;box-sizing:border-box}
+  #frp *,#frtoast *{box-sizing:border-box}
+  #frp .card2{width:min(480px,100%);max-height:calc(100vh - 24px);overflow:auto;background:#f4ecd6;border:4px solid #6b4423;border-radius:16px;padding:16px 18px 14px;box-shadow:0 8px 0 #3a230e,0 24px 40px #000a;scrollbar-width:thin}
+  #frp h2{margin:0 0 12px;font-size:26px;line-height:1;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+  #frp h3{margin:16px 0 6px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:#8f6338;font-weight:700}
+  #frp button,#frtoast button{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;flex:none;height:34px;min-width:34px;padding:0 14px;border-radius:10px;background:#cf9a55;color:#2b1a0e;font:700 14px/1 "Fredoka","Arial Rounded MT Bold",system-ui,sans-serif;text-transform:none;letter-spacing:0;cursor:pointer;white-space:nowrap;box-shadow:0 3px 0 #6b4423,inset 0 2px 0 #ffffff55;transition:filter .1s,transform .1s;user-select:none}
+  #frp button::before,#frtoast button::before{content:none!important}
+  #frp button:hover,#frtoast button:hover{filter:brightness(1.08);transform:none}
+  #frp button:active,#frtoast button:active{transform:translateY(2px);box-shadow:0 1px 0 #6b4423,inset 0 2px 0 #ffffff55}
+  #frp button:focus-visible,#frtoast button:focus-visible{outline:3px solid #f7d95e;outline-offset:2px}
+  #frp button.go,#frtoast button.go{background:#5fbf63;color:#10300f;box-shadow:0 3px 0 #2f7a35,inset 0 2px 0 #ffffff55}
+  #frp button.x,#frtoast button.x{width:34px;padding:0;background:#e8dcc0;box-shadow:0 3px 0 #b7a67f,inset 0 2px 0 #ffffff88;font-size:20px}
+  #frp button.sm{height:30px;padding:0 10px;font-size:13px}
+  #frp .code{display:flex;align-items:center;gap:10px;background:#fffaf0;border:3px solid #6b4423;border-radius:12px;padding:8px 10px 8px 14px;box-shadow:inset 0 3px 0 #00000018}
+  #frp .code .lab{flex:1;min-width:0;color:#8f6338;font-size:12px;letter-spacing:.08em;text-transform:uppercase;line-height:1.1}
+  #frp .code .lab b{display:block;margin-top:3px;font:700 22px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.14em;color:#2b1a0e;user-select:all}
+  #frp label.opt{display:flex;align-items:flex-start;gap:8px;margin-top:10px;color:#6b4423;font-size:12.5px;font-weight:600;cursor:pointer}
+  #frp label.opt input{all:revert;flex:none;width:18px;height:18px;margin:0;padding:0;box-shadow:none;accent-color:#5fbf63}
+  #frp .row{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:2px solid #6b44231f;min-width:0}
+  #frp .row:last-of-type{border-bottom:0}
+  #frp .row.add{border:0;padding:0}
+  #frp .av{flex:none;width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;color:#fff;text-shadow:0 1px 0 #0006;border:3px solid #6b4423;box-shadow:inset 0 -3px 0 #0003}
+  #frp .nm{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #frp .nm small{display:flex;align-items:center;gap:6px;margin-top:3px;color:#8f6338;font-size:12px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #frp .nm small i{flex:none;width:8px;height:8px;border-radius:50%;display:inline-block}
+  #frp .acts{display:flex;gap:6px;flex:none;align-items:center}
+  #frp input[type=text]{all:unset;box-sizing:border-box;flex:1;min-width:0;height:38px;padding:0 12px;border-radius:10px;border:3px solid #6b4423;background:#fffaf0;color:#2b1a0e;font:700 15px "Fredoka",system-ui,sans-serif;text-transform:uppercase;box-shadow:inset 0 3px 0 #00000018}
+  #frp input[type=text]::placeholder{color:#b49a74;text-transform:none;font-weight:600}
+  #frp input[type=text]:focus{border-color:#cf9a55;outline:0}
+  #frp .note{color:#8f6338;font-size:12px;font-weight:600;margin-top:10px;line-height:1.35}
+  #frp .empty{padding:12px 4px;color:#8f6338;font-weight:600;font-size:13px;text-align:center}
+  #frp .st{min-height:18px;margin-top:8px;color:#2f7a35;font-size:13px;font-weight:700}
+  #frp .foot{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-top:6px}
+  #frtoast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:80;display:none;align-items:center;gap:8px;padding:8px 8px 8px 14px;border-radius:12px;background:#f4ecd6;border:3px solid #6b4423;box-shadow:0 5px 0 #3a230e,0 14px 24px #0008;max-width:min(560px,94vw);font-weight:700}
+  #frtoast button{height:30px;font-size:13px}#frtoast button.x{width:30px}
+  #frbtn{margin-top:6px}
+  @media(max-width:420px){#frp .card2{padding:14px 12px}#frp .code .lab b{font-size:18px}#frp .acts button.sm{padding:0 8px}}`);
+  document.head.appendChild(st);
   panel=mk('div');panel.id='frp';panel.addEventListener('mousedown',e=>{if(e.target===panel)close()});body=mk('div','card2');panel.appendChild(body);document.body.appendChild(panel);
   toastEl=mk('div');toastEl.id='frtoast';document.body.appendChild(toastEl);
   panel.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')close()});panel.addEventListener('keyup',e=>e.stopPropagation());
   const mp=document.getElementById('mp');if(mp){const b=mk('button','alt','Friends');b.id='frbtn';b.onclick=()=>X.open();mp.insertAdjacentElement('afterend',b)}
   const pm=document.getElementById('pmp');if(pm){const b=mk('button','alt','Friends');b.onclick=()=>X.open();const l=document.getElementById('leaveb');if(l)l.insertAdjacentElement('beforebegin',b)}}
  function render(){if(!open||!body)return;body.textContent='';
+  const av=(n,c)=>{const d=mk('div','av',(String(n||'?').trim()[0]||'?').toUpperCase());d.style.background=cc(c);return d};
   const h=mk('h2','','Friends');h.appendChild(btn('\u00D7',close,'x'));body.appendChild(h);
-  const me=mk('div','row');const nm=mk('div','nm','Your friend code: ');const cs=mk('b','',X.code());cs.style.cssText='font-size:18px;letter-spacing:.12em;color:#ffe9a8';nm.appendChild(cs);me.appendChild(nm);
-  me.appendChild(btn('Copy',()=>{try{navigator.clipboard.writeText(X.code());say('Code copied.')}catch(e){say('Your code: '+X.code())}}));body.appendChild(me);
-  const hid=mk('label','note');const cb=mk('input');cb.type='checkbox';cb.checked=!!db.hide;cb.onchange=()=>{db.hide=cb.checked;save()};hid.appendChild(cb);hid.appendChild(document.createTextNode(' Appear offline (friends can\u2019t see when you\u2019re online or your room)'));body.appendChild(hid);
-  body.appendChild(mk('h3','','Add a friend'));const ar=mk('div','row'),inp=mk('input');inp.type='text';inp.maxLength=12;inp.placeholder='Friend code, e.g. ABCD-2345';ar.appendChild(inp);const go=()=>{const v=inp.value;inp.value='';add(v)};ar.appendChild(btn('Add',go,'go'));inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});body.appendChild(ar);
+  const me=mk('div','code'),lab=mk('div','lab','Your friend code');lab.appendChild(mk('b','',X.code()));me.appendChild(lab);
+  me.appendChild(btn('Copy',()=>{try{navigator.clipboard.writeText(X.code());say('Code copied.')}catch(e){say('Your code: '+X.code())}},'sm'));body.appendChild(me);
+  const hid=mk('label','opt');const cb=mk('input');cb.type='checkbox';cb.checked=!!db.hide;cb.onchange=()=>{db.hide=cb.checked;save()};hid.appendChild(cb);hid.appendChild(mk('span','','Appear offline (friends can\u2019t see when you\u2019re online or your room)'));body.appendChild(hid);
+  body.appendChild(mk('h3','','Add a friend'));const ar=mk('div','row add'),inp=mk('input');inp.type='text';inp.maxLength=12;inp.placeholder='Friend code (ABCD-2345)';inp.autocomplete='off';inp.spellcheck=false;ar.appendChild(inp);const go=()=>{const v=inp.value;inp.value='';add(v)};ar.appendChild(btn('Add',go,'go'));inp.addEventListener('keydown',e=>{if(e.key==='Enter')go()});body.appendChild(ar);
   const here=[...(typeof Ctx!=='undefined'?Ctx.peers.values():[])].filter(p=>p.u&&!db.list.find(f=>f.u===p.u));
-  if(here.length){body.appendChild(mk('h3','','In this room'));for(const p of here){const r=mk('div','row'),d=mk('i');d.style.background=cc(p.c);r.appendChild(d);r.appendChild(mk('div','nm',p.n||'Player'));r.appendChild(btn('Add friend',()=>add(p.u,p.n),'go'));body.appendChild(r)}}
-  if(db.req.length){body.appendChild(mk('h3','','Requests'));for(const q of db.req){const r=mk('div','row'),d=mk('i');d.style.background=cc(q.c);r.appendChild(d);r.appendChild(mk('div','nm',q.n));r.appendChild(btn('Accept',()=>accept(q.u),'go'));r.appendChild(btn('Decline',()=>decline(q.u)));body.appendChild(r)}}
+  if(here.length){body.appendChild(mk('h3','','In this room'));for(const p of here){const r=mk('div','row');r.appendChild(av(p.n,p.c));r.appendChild(mk('div','nm',p.n||'Player'));const a=mk('div','acts');a.appendChild(btn('Add friend',()=>add(p.u,p.n),'go sm'));r.appendChild(a);body.appendChild(r)}}
+  if(db.req.length){body.appendChild(mk('h3','','Requests ('+db.req.length+')'));for(const q of db.req){const r=mk('div','row');r.appendChild(av(q.n,q.c));r.appendChild(mk('div','nm',q.n));const a=mk('div','acts');a.appendChild(btn('Accept',()=>accept(q.u),'go sm'));a.appendChild(btn('Decline',()=>decline(q.u),'sm'));r.appendChild(a);body.appendChild(r)}}
   body.appendChild(mk('h3','','Friends ('+db.list.filter(f=>f.ok).length+')'));
-  if(!db.list.length)body.appendChild(mk('div','note','No friends yet. Share your code, or add people you play with from \u201CIn this room\u201D.'));
+  if(!db.list.length)body.appendChild(mk('div','empty','No friends yet. Share your code, or add people you play with from \u201CIn this room\u201D.'));
   const order=f=>!f.ok?3:f.st==='host'?0:(f.st==='menu'||f.st==='solo'||f.st==='guest')?1:2;
-  for(const f of db.list.slice().sort((a,b)=>order(a)-order(b)||a.n.localeCompare(b.n))){const [col,txt]=statusOf(f),r=mk('div','row'),d=mk('i');d.style.background=col;r.appendChild(d);
-   const n=mk('div','nm',f.n);n.appendChild(mk('small','',txt));r.appendChild(n);
-   if(f.ok&&f.st==='host'&&f.room&&(f.np||1)<4)r.appendChild(btn('Join',()=>X.join(f.room),'go'));
-   if(f.ok&&(f.st==='menu'||f.st==='solo')&&Net.role==='host'&&Net.code)r.appendChild(btn('Invite',()=>invite(f)));
-   r.appendChild(btn('\u00D7',()=>{if(confirm('Remove '+f.n+' from your friends?'))remove(f.u)},'x'));body.appendChild(r)}
-  const foot=mk('div','note');foot.textContent=ppState==='open'?'Friends use the same free connection service as rooms. Status refreshes every few seconds while this window is open.':ppState==='dup'?'This friend code is already online in another tab, so presence is off here.':'Connecting to the friend service\u2026 (needs an internet connection)';body.appendChild(foot);
+  for(const f of db.list.slice().sort((a,b)=>order(a)-order(b)||a.n.localeCompare(b.n))){const [col,txt]=statusOf(f),r=mk('div','row');r.appendChild(av(f.n,f.c));
+   const n=mk('div','nm',f.n);n.title=f.n;const sm=mk('small'),dot=mk('i');dot.style.background=col;sm.appendChild(dot);sm.appendChild(document.createTextNode(txt));n.appendChild(sm);r.appendChild(n);
+   const a=mk('div','acts');
+   if(f.ok&&f.st==='host'&&f.room&&(f.np||1)<4)a.appendChild(btn('Join',()=>X.join(f.room),'go sm'));
+   if(f.ok&&(f.st==='menu'||f.st==='solo')&&Net.role==='host'&&Net.code)a.appendChild(btn('Invite',()=>invite(f),'sm'));
+   a.appendChild(btn('\u00D7',()=>{if(confirm('Remove '+f.n+' from your friends?'))remove(f.u)},'x sm'));r.appendChild(a);body.appendChild(r)}
   stEl=mk('div','st');body.appendChild(stEl);
-  body.appendChild(btn('Refresh',()=>{pollT=0;poll()}))}
+  const foot=mk('div','foot'),fn=mk('div','note');fn.style.margin='0';fn.textContent=ppState==='open'?'Status refreshes every few seconds while this window is open.':ppState==='dup'?'This friend code is already online in another tab, so presence is off here.':'Connecting to the friend service\u2026 (needs an internet connection)';foot.appendChild(fn);foot.appendChild(btn('Refresh',()=>{pollT=0;poll()},'sm'));body.appendChild(foot)}
  function close(){open=false;if(panel)panel.style.display='none'}
  X.open=()=>{buildUI();start();open=true;panel.style.display='flex';try{if(document.pointerLockElement)document.exitPointerLock()}catch(e){}render();poll()};
  X.frame=dt=>{if(open&&ppState==='open'){pollT-=dt;if(pollT<=0)poll()}};

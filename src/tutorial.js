@@ -36,7 +36,7 @@ const Tutorial=(()=>{
   if(!P.on||Zone.level!==1){T.pending=true;if(typeof Game!=='undefined'&&Game.msg)Game.msg('The tutorial starts when you press Play on Mountain 1',3);return}
   T.on=true;T.pending=false;T.i=0;T.moved=0;T.gain=0;T.base=null;T.start0=P.p.clone();
   // practice suitcase (pitons + a bandage) a few metres in front of you
-  try{const f=Ctx.V(-Math.sin(P.yaw),0,-Math.cos(P.yaw)),pos=P.p.clone().addScaledVector(f,3.2);pos.y=Ctx.floorAt?Ctx.floorAt(pos.x,pos.z):pos.y;Ctx.mkCase(pos,['Piton','Piton','Bandage'],'rare')}catch(e){console.warn('tutorial case',e)}
+  try{const f=Ctx.V(-Math.sin(P.yaw),0,-Math.cos(P.yaw)),pos=P.p.clone().addScaledVector(f,3.2);pos.y=Ctx.floorAt?Ctx.floorAt(pos.x,pos.z):pos.y;Ctx.mkCase(pos,['Piton','Piton','Bandages'],'rare')}catch(e){console.warn('tutorial case',e)}
   draw();Ctx.msg('Tutorial climb: follow the checklist',3)};
  T.stop=()=>{if(!T.on)return;T.on=false;draw();Ctx.msg('Tutorial closed',1.5)};
  T.input=code=>{if(!T.on)return;if(code==='Period'){Ctx.msg('Step skipped',.8);next()}else if(code==='Comma'){Store.set('tut_done',true);T.stop()}};

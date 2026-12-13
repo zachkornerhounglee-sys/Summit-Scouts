@@ -121,15 +121,29 @@ function tryUnlock(code){
 
 // ---------- one shared suspicion score ----------
 // Weights: tamper hits from the game (hp/inventory edits, replaced core functions) 2-8, decoy-global traps 8, webdriver/headless 4, replaced browser functions 3,
-// debugger/DevTools attached 2. Ambient signals count once per 10 min, tamper hits (repeat=true) count for 60 s. BAN_AT total = ban.
+// debugger/DevTools attached 2. Ambient signals count once per 10 min, tamper hits (repeat=true) count for 60 s. BAN_AT total = ban (see the v2.13 note below).
 var BAN_AT=8,sig=[];
+// v2.13: fewer false bans. Ambient signals (automation flag, headless UA, DevTools open, a privacy extension wrapping Math.random / Date.now, a paused page)
+// describe the ENVIRONMENT, not cheating, and real players trigger them (extensions, developers, screenshot tools). Together they are capped at AMBIENT_CAP, which is
+// below BAN_AT, so they can never ban on their own. Evidence (ScoutShield tamper hits from main.js, decoy-global traps, weight >= 8) still counts in full and can
+// combine with ambient hints. With WARN_FIRST the first time the score reaches BAN_AT is a warning (strike kept for STRIKE_DAYS); the second time bans the device.
+// Direct trigger() calls (confirmed tampering, e.g. the security module replaced) still ban immediately.
+var AMBIENT_CAP=5,WARN_FIRST=true,STRIKE_DAYS=7,SK='ss_k7q_w';
+function isEvidence(x){return x.rep||x.w>=8}
+function hasStrike(){try{var t=+localStorage.getItem(SK);return !!t&&Date.now()-t<STRIKE_DAYS*864e5}catch(e){return false}}
+function addStrike(){try{localStorage.setItem(SK,String(Date.now()))}catch(e){}}
+function warn(){try{var d=document.createElement('div');d.style.cssText='position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:2147483000;background:#2b1a0e;color:#f4ecd6;border:3px solid #f7d95e;border-radius:12px;padding:10px 16px;font:700 14px system-ui,sans-serif;max-width:90vw;text-align:center;box-shadow:0 4px 0 #0006';
+  d.textContent='Summit Scouts noticed unusual activity (edited game values or a modified browser). This is a warning: another one will ban this device.';document.body.appendChild(d);setTimeout(function(){d.remove()},12000)}catch(e){}}
 function signal(why,w,repeat){
- if(rec)return;var now=Date.now(),sum=0,i;
+ if(rec)return;var now=Date.now(),ev=0,amb=0,i;
  sig=sig.filter(function(x){return now-x.t<(x.rep?60000:600000)});
  if(!repeat&&sig.some(function(x){return x.k===why}))return;
- sig.push({t:now,w:w,k:why,rep:!!repeat});for(i=0;i<sig.length;i++)sum+=sig[i].w;
+ sig.push({t:now,w:w,k:why,rep:!!repeat});for(i=0;i<sig.length;i++){if(isEvidence(sig[i]))ev+=sig[i].w;else amb+=sig[i].w}
+ var sum=ev+Math.min(amb,AMBIENT_CAP);
  try{console.warn('[Summit Scouts integrity]',why)}catch(e){}
- if(sum>=BAN_AT)trigger(why+(sig.length>1?' (+'+(sig.length-1)+' more)':''))}
+ if(sum>=BAN_AT){
+  if(WARN_FIRST&&!hasStrike()){addStrike();sig=[];warn();return}
+  trigger(why+(sig.length>1?' (+'+(sig.length-1)+' more)':''))}}
 function isNative(f){try{return /\{\s*\[native code\]\s*\}\s*$/.test(Function.prototype.toString.call(f))}catch(e){return false}}
 // Looks for a browser driven from outside (PowerShell/CDP/Selenium launching Chrome with a debug port) and for the page's built-ins being wrapped.
 function scan(){

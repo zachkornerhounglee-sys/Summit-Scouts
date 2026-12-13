@@ -1,7 +1,7 @@
 // Death: what happens when a run ends. Global `Death`.
 //  Single player (and a multiplayer team wipe): you collapse where you died, the camera cranes up and drifts away from your body, then a
 //  run-stats card slides in with "Respawn" / "Main menu". Nothing teleports you until you choose.
-//  Multiplayer knocked-out state (a teammate can revive you) lives in gear.js (P.down); this only takes over when nobody is left to revive you.
+//  Multiplayer knocked-out state (a teammate must use a healing item on you) lives in gear.js (P.down); this only takes over when nobody is left to revive you.
 //  main.js hooks: Death.begin(kind) from the death check, Death.tick(dt) while P.death, Death.camera(cam,dt), Death.note('lava').
 const Death=(()=>{
  const D={on:false};
@@ -41,7 +41,9 @@ const Death=(()=>{
  `;document.head.appendChild(s)}
 
  function causeOf(){
-  if(kind==='giveup')return['You gave up','You stopped waiting for a revive.'];
+  if(kind==='giveup')return['You gave up','You stopped waiting for a healing item.'];
+  if(kind==='timeout')return['Ran out of time','The 60 s death timer ran out before anyone healed you.'];
+  if(kind==='sacrifice')return['Cursed Skull','You gave your life so your team could keep climbing.'];
   if(kind==='team')return['Team wiped out','Nobody was left standing to pull you back.'];
   const P=Ctx.P,recent=performance.now()-last.t<4500;
   if(last.k==='lava'&&recent)return['Burned in lava','The mountain bites back.'];

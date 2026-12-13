@@ -4,8 +4,7 @@
 //  player list: hold Tab for the room code, everybody's altitude, health and ping
 //  markers   : teammates who are off-screen get an edge arrow with their name and distance
 //  invite    : opening the game with ?room=1234 fills in (and joins) that room
-// Use var so MP is hoisted across the protected bundle closure. main.js starts its frame loop before this file loads.
-var MP=(()=>{
+const MP=(()=>{
  const X={};let box,logEl,inp,listEl,markEl,btn,typing=false,lastSent=0,pingT=0,listT=0,showList=false,joinedNote=0;
  const rtt=new Map(),held=new Set(),mk=new Map(),rate=new Map(),lines=[];
  const clean=s=>String(s==null?'':s).replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,140);
@@ -97,7 +96,7 @@ var MP=(()=>{
   if(!on){if(showList)setList(false);if(typing)close(false);btn.style.display='none';if(mk.size)markers();return}
   btn.style.display=(matchMedia('(pointer:coarse)').matches&&playing()&&!typing)?'block':'none';
   pingT-=dt;if(pingT<=0){pingT=3;if(Net.role==='guest')Net.send({t:'x',k:'$ping',s:performance.now()});else rtt.set(1,0)}
-  for(const [id,p] of Ctx.peers){if(p.dn&&!p._dnSeen){p._dnSeen=1;sys((p.n||'A teammate')+' is down! Get close and hold '+kn(Ctx.K.pickup)+' to revive')}else if(!p.dn)p._dnSeen=0}
+  for(const [id,p] of Ctx.peers){if(p.dn&&!p._dnSeen){p._dnSeen=1;sys((p.n||'A teammate')+' is down! Use Bandages, a First Aid Kit or a Cure-All on them within 60 s')}else if(!p.dn)p._dnSeen=0}
   markers();
   const now=performance.now();for(const o of lines){const age=(now-o.t)/1000,a=(typing||showList)?1:age<9?1:Math.max(0,1-(age-9)/2);o.d.style.opacity=a;o.d.style.display=a<=0?'none':'block'}
   if(showList){listT-=dt;if(listT<=0){listT=.5;buildList()}}

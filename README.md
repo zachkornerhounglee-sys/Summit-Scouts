@@ -111,8 +111,8 @@ Pressing **E** picks an item up into your inventory instead of using it. You hav
 | Item | Weight | Effect |
 |---|---|---|
 | Mushroom | 0.5 kg | Hunger and a little stamina (single use) |
-| Bandage | 0.3 kg | +20 health (single use) |
-| Medkit | 2 kg | +50 health (single use) |
+| Bandages | 0.3 kg | +30 health (single use) |
+| First Aid Kit | 2 kg | fully heals (single use) |
 | Lantern | 3 kg | Warmth, **reusable** (45 s refuel); also your light |
 | Compass | 0.5 kg | Arrow to the summit for 3 min, **reusable** |
 | Rope | 4 kg | Cheaper climbing for 90 s, **3 uses** |
@@ -143,6 +143,7 @@ These live in their own files and only use the terrain's public API (`sdf`, `gra
 | `life.js` | bird flocks, leaves, fireflies, dust, flakes, grass, wildlife (by level), charging mountain rams on selected expeditions, real rockfall and puffs |
 | `anim.js` | pose engine on the hiker rig (hands IK onto holds, feet plant on rock, fall / land / slip / cheer / sit / carry / emotes), weighted gait and climbing shifts, idle fidgets, cosmetics and finger-by-finger gloves |
 | `social.js` | emote wheel (**G**), pings (**X**), rope (**F**), help / revive (**T**), high-five, proximity voice (**V**), name tags |
+| `peak.js` | PEAK loot tables, the 38 extra PEAK items and their effects, procedural models |
 | `gear.js` | pitons (shared with teammates, catch falls), ice axe vs icy rock, crumbling holds, per-hand forearm pump, explicit campfire cooking and timed rests, gifts (**Y**), knocked-out and revive in multiplayer, twin-plate co-op puzzle |
 | `intro.js` | the lore intro: a ~30 s skippable cinematic over the live world (storm over the sea, the wreck, six mountains in the fog, the summit fire, title card), with captions, thunder and a low drone |
 | `hazards.js` | gusts (announced early, rip hands off holds), icy rock slipperiness, whiteout fog |
@@ -171,17 +172,19 @@ One bar like PEAK's: **green = stamina**. Hunger, cold, injury and weight show a
 - **Climbing:** easier mantle (12 stamina, ledges up to 1.6 m), step-up assist for small lips, unstick from rock, faster one-handed climbing, shorter regrab lockouts, keys reset on alt-tab.
 - **Falls hurt more:** walking landings start at 10 m/s (x6.5) and tumbling impacts (every fall above ~5 m) now do (speed-8)x6.5, roughly 30 hp at 5 m, 60 at 10 m, 100+ at 20 m on Expedition difficulty; red vignette and hints while falling fast; low health / stamina hints (settings: Warnings). New setting: sprint toggle.
 - **Rescue claw** (new item, found in suitcases): aim and press **H**. Rock: reel to it (land standing on flat ground, latch on steep rock). Teammate: reel to them, or haul them in if they are stuck (ragdolled, hanging, down). 5 s recharge, 8 stamina. Touch menu has a Claw button.
-- **Suitcase rarities:** white (basic) = 1-2 common items; orange (rare) = 2-3 better items and a light beam; ancient (dark stone, glowing runes, tall beam) = ONE powerful relic. Odds are roughly 66 / 28 / 6 % and improve higher up the mountain; cave cases are always rare (40% ancient). Each tier has its own opening animation (quick pop / shake + light burst / long rumble, slow lid, shockwave, relic floats out). New relics: **Golden elixir** (full health, stamina, food, warmth) and **Feather charm** (no fall damage for 90 s); they only come from ancient cases. Loot tables are `CASE_LOOT` and odds are `rollRarity` in `src/main.js`.
+- **Suitcases use PEAK's loot tables** (`src/peak.js`, weights from peak.wiki.gg Module:Loot table): white (basic) = Regular Luggage (1 item, 1 in 3 for a 2nd, no repeats, biome table: Shore / Tropics / Roots / Alpine / Mesa / Caldera-Kiln / Gloom-Citadel chosen from the level's zone and height); orange (rare) = Explorer's Luggage (exactly 2 items, repeats allowed); ancient = Ancient Luggage (1 relic). Solo runs drop PEAK's solo exclusions (Ritual Dagger, Cursed Skull, Scout Effigy, Bugle of Friendship, Fanny Pack, Blowgun). Items PEAK has that this game lacked are appended to `KINDS` by `Peak.install()` (never inserted, so item numbers stay valid).
 - **Menus:** grouped, two-column controls list; 3D-look menu (wooden plank buttons, slab cards; static so buttons never move under the cursor).
 - The current package includes `src/audio.js` and `src/anim.js`; do not replace them with older copies. Duplicate `scenery_1.js` / `social_1.js` files are not used.
 
 
 ## Anti-cheat ban
+**v2.13 note:** ambient signals (headless/webdriver, DevTools, wrapped browser functions) are capped below the ban limit and cannot ban on their own; the first evidence-based hit is a warning, the second bans. Tune `AMBIENT_CAP`, `WARN_FIRST`, `STRIKE_DAYS` in `src/ban.js`.
+
 Confirmed tampering (repeated within 60 s) bans the device: `src/ban.js` saves the ban in 5 places, `boot.js` refuses to start the game while it exists, and only the unlock code lifts it. Optional remote ban list: `server/ban-worker.js` (see comments). A purely local ban cannot stop someone who edits the game files; only the server list can.
 
 ## Dying, knocked-out state and the jump-plane lobby
 - **Single player / team wipe** (`src/death.js`): you collapse, the camera cranes up and away from your body, and a run-stats card (time, highest point, falls, damage, camps, badges...) offers *Respawn* (Enter) or *Main menu*. Nothing teleports you until you choose. Falling out of the world still respawns instantly.
-- **Multiplayer knocked out** (`src/gear.js`): at 0 hp (also when already ragdolled) you are knocked out with no timer. A teammate holds the help key next to you to revive you; Space spectates teammates; hold Enter for 2 s to give up. If nobody is left standing the team is wiped and everyone gets the stats card.
+- **Multiplayer knocked out, PEAK rules** (`src/gear.js`): damage past the bar (0 hp) knocks you out. You drop what is in your hands (the backpack stays on), cannot move or use items, and a **60 s death timer** runs. **A teammate must use a healing item on you** (Bandages +30, First Aid Kit, Cure-All, Scout Effigy, Ritual Dagger, Faerie Lantern, Book of Bones, Cursed Skull...): standing within ~4.5 m of a knocked-out teammate, any item with a `heal` value is used on them instead of you. The overflow damage counts (`P.down.over`): fall 30 past zero and one Bandage is not enough. Space cycles the view (starts on yourself, "spectating: YOURSELF"), hold **E** (or Enter) for 3 s to give up. If nobody is left standing, or the timer runs out, you die (a Checkpoint Flag catches that and gets you up at the flag). Pressing **E** next to a downed teammate (with no item to pick up) **carries** them: their death timer pauses, you move slower (it counts as 30 kg), and E puts them down. You let go if you get knocked out yourself or they get up.
 - **3D lobby** (`src/lobby.js`): hosting or joining a room puts you in a cargo plane high above the island. Everyone's scout stands in the aisle with a name tag; use the emote buttons, guests press Ready. **Start the game by clicking the jump door (or press E).** The host can open it any time; guests can once the host has started. The old Start buttons are hidden while you are in the lobby (the door presses them).
 
 ## Anti-cheat v2: protected build
@@ -208,3 +211,7 @@ The claw now has **3 uses**: each launch spends one (the message shows how many 
 
 ## Pitons
 Aim at rock and use a piton to hammer it in (it stays in the wall and teammates can use it too). Then look at it and press **grab** to hang on it: you don't lose stamina and recover about 16 per second, safe from slipping and crumbling rock. Let go (or jump) to continue climbing. Pitons also still catch falls (3 catches each, up to 8 in the world).
+
+
+## Tests
+`tests/` has browser tests that drive the real game in headless Chromium with simulated teammates (see `tests/README.md`). They print what they observe; run them after changing `gear.js`, `peak.js` or the item code.
